@@ -155,7 +155,9 @@ bool reedSolomonCoder::decode(QByteArray &ba,QString fn,QString &newFileName,QBy
       errorOut() << "bep_sizeaa: " << bep_size <<" coded size: " << (((unsigned char) ba[1]) + ((unsigned char)ba[2])*256 ) ;
       return false;
     }
-  coded_file_size = bep_size*rs_dsize - (int)tr_buf[0];
+  // easypal-next: the surplus byte is unsigned; read as a signed char, values above 127 (common
+  // with RS2-RS4) went negative and the file came out with the padding still on the end.
+  coded_file_size = bep_size*rs_dsize - (int)(unsigned char)tr_buf[0];
   strncpy(coded_file_ext, tr_buf.data()+3,3);
   coded_file_ext[3]=0;
 
@@ -166,6 +168,9 @@ bool reedSolomonCoder::decode(QByteArray &ba,QString fn,QString &newFileName,QBy
   baseName.append(coded_file_ext);
 
   tr_buf=tr_buf.right(tr_buf.count()-7);
+  // easypal-next: the encoder counts the surplus without the 7-byte header, so when the file
+  // leaves 1-6 bytes in the last block it adds a block and the size comes out one block too big.
+  if(coded_file_size>tr_buf.count()) coded_file_size-=rs_dsize;
   tr_buf=tr_buf.left(coded_file_size);
 
   newFileName=baseName;

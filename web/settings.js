@@ -11,6 +11,7 @@ export const defaults = {
   pttLeadMs: 200,         // key, wait, then start audio
   pttTailMs: 200,         // audio ends, wait, then unkey
   mode: 1, qam: 1, bandwidth: 1, interleave: 1,
+  reedSolomon: 0,         // 0 off, 1-4 = EasyPal's RS1-RS4
   picFormat: 'jp2',       // jp2 | jpeg | raw
   picMaxSide: 640,
   picTargetKb: 15,

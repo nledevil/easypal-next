@@ -37,7 +37,10 @@
       </div>
       <div class="row">
         <label class="inline">Decode a recording <input id="wav-file" type="file" accept="audio/*,.wav"></label>
+        <span class="grow"></span>
+        <button id="bsr-show" class="secondary">Ask for missing parts (BSR)…</button>
       </div>
+      <div id="bsr-list" hidden></div>
     </section>
 
     <section class="panel">
@@ -76,6 +79,15 @@
         <label>Interleave
           <select id="interleave" data-setting="interleave" data-number><option value="0">Long</option><option value="1">Short</option></select>
         </label>
+        <label>Error correction
+          <select id="reed-solomon" data-setting="reedSolomon" data-number>
+            <option value="0">Off</option>
+            <option value="1">RS1 (+14% airtime)</option>
+            <option value="2">RS2 (+33%)</option>
+            <option value="3">RS3 (+59%)</option>
+            <option value="4">RS4 (+99%)</option>
+          </select>
+        </label>
       </div>
       <p id="tx-summary" class="summary"></p>
       <div class="row">
@@ -83,6 +95,7 @@
         <a id="download" class="button secondary disabled" download>Download WAV</a>
       </div>
       <p id="tx-status" class="status"></p>
+      <div id="fix-requests"></div>
     </section>
 
     <section class="panel">

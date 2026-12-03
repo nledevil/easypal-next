@@ -4,12 +4,17 @@
 //      {type:'rxPort'} + MessagePort transfer      same, but straight from the capture worklet
 //      {type:'resetRx'}
 //      {type:'txActive', on}                           pause the receiver while we transmit
-//      {type:'encode', id, bytes: Uint8Array, name, opts}      -> result: Int16Array, 48 kHz audio
+//      {type:'encode', id, bytes: Uint8Array, name, opts}      -> result: {pcm: Int16Array 48 kHz, transportId}
+//            opts: mode, qam, bandwidth, interleave, protection, callsign, reedSolomon (0-4),
+//                  segments (FIX: only these body segments)
+//      {type:'incomplete', id}                         -> result: files received in part (for a BSR)
+//      {type:'makeBsr', id, transportId}               -> result: bsr.bin bytes, or null
 //      {type:'encodeJp2', id, rgba, width, height, maxBytes}   -> result: Uint8Array .jp2 file
 // out: {type:'ready', sampleRate}
 //      {type:'file', name, callsign, data: Uint8Array, preview?: Blob}   preview: PNG of a JPEG 2000 picture
 //      {type:'progress', name, callsign, received, total, preview?: Blob}   file being received;
 //                                                         preview: PNG of the picture so far
+//      {type:'bsr', transportId, segments: Int32Array, fileName, callsign}   someone asks for a FIX
 //      {type:'status', text}
 //      {type:'stats', snr, sync}
 //      {type:'result', id, value} | {type:'error', id, message}
@@ -70,6 +75,7 @@ function newReceiver() {
   if (rx) rx.delete();
   rx = new m.Receiver();
   rx.setProgressCallback((p) => inOrder(() => onProgress(p)));
+  rx.setBsrCallback((b) => inOrder(() => postMessage({ type: 'bsr', ...b }, [b.segments.buffer])));
   rx.setCallbacks(
     (f) => inOrder(() => deliverFile(f)),
     (text) => { if (text.trim()) postMessage({ type: 'status', text }); },
@@ -90,7 +96,8 @@ function pushRx(samples) {
 function reply(id, fn) {
   try {
     const value = fn();
-    postMessage({ type: 'result', id, value }, value?.buffer ? [value.buffer] : []);
+    const transfer = value?.buffer ? [value.buffer] : value?.pcm ? [value.pcm.buffer] : [];
+    postMessage({ type: 'result', id, value }, transfer);
   } catch (err) {
     postMessage({ type: 'error', id, message: err?.message || String(err) });
   }
@@ -112,7 +119,13 @@ onmessage = (e) => {
       txActive = !!msg.on;
       break;
     case 'encode':
-      reply(msg.id, () => m.encode(msg.bytes, msg.name, msg.opts));
+      reply(msg.id, () => m.encodeTx(msg.bytes, msg.name, msg.opts));
+      break;
+    case 'incomplete':
+      reply(msg.id, () => (rx ? rx.incompleteFiles() : []));
+      break;
+    case 'makeBsr':
+      reply(msg.id, () => rx?.makeBsr(msg.transportId, true) ?? null);
       break;
     case 'encodeJp2':
       reply(msg.id, () => {

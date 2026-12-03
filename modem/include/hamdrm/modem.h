@@ -26,11 +26,38 @@ struct TxParams {
     Interleave interleave = Interleave::Short;
     Protection protection = Protection::High;
     QString callsign = "N0CALL";
+    // Reed-Solomon coding, as EasyPal's RS1-RS4: 0 = off. Adds spare data so the file can be
+    // rebuilt with segments missing, sent as "<name>.rs1".."rs4" (the receiver restores the
+    // real extension). Data per 255-byte block: RS1 224, RS2 192, RS3 160, RS4 128, so the
+    // transmission grows by about 14%, 33%, 59% or 99%, and any ~88%, 75%, 63% or 50% of it is enough.
+    int reedSolomon = 0;
 };
 
 // Encode one file (picture or any binary) into a complete HamDRM transmission.
 // Returns 48 kHz mono 16-bit samples ready to play into the radio.
-std::vector<int16_t> encodeFile(const QByteArray& data, const QString& fileName, const TxParams& params);
+//
+// onlySegments: for a FIX (a re-send after a BSR), the body segment numbers to send; empty
+// sends everything. Re-send under the same file name and settings: the receiver matches
+// segments by transport ID, which is a hash of the name.
+// transportId: if given, receives the transmission's transport ID (what a BSR refers to).
+std::vector<int16_t> encodeFile(const QByteArray& data, const QString& fileName, const TxParams& params,
+                                const std::vector<int>& onlySegments = {}, unsigned* transportId = nullptr);
+
+// EasyPal and QSSTV put a UTC timestamp in front of every name they send ("150404195354-photo.jp2").
+// Transport IDs come from the name, so without it two stations sending "photo.jp2" would collide,
+// and a receiver would ignore the second as already received. Returns "yyMMddHHmmss-<fileName>".
+QString stampedFileName(const QString& fileName);
+
+// A BSR ("bad segment report") asks the sender to re-send missing segments. It travels as a
+// small file named bsr.bin; send it with encodeFile(bsr, "bsr.bin", params).
+struct BsrRequest {
+    unsigned transportId = 0;      // transmission it refers to
+    std::vector<int> segments;     // body segments wanted
+    QString fileName;              // EasyPal-format BSRs name the file (may be empty)
+    QString callsign;              // who sent the BSR, if decoded
+};
+// Parses a received bsr.bin. Returns false if it isn't one.
+bool parseBsr(const QByteArray& bsr, BsrRequest& out);
 
 struct ReceivedFile {
     QString fileName;      // name as sent
@@ -64,6 +91,16 @@ struct HybridRequest {
     QString localPath;     // where the decoder expects it to be saved
 };
 
+// A file this receiver has only part of: something to send a BSR for.
+struct IncompleteFile {
+    unsigned transportId = 0;
+    QString fileName;
+    QString callsign;
+    int received = 0;      // segments
+    int total = 0;
+    TxParams mode;         // how it was sent; a BSR should go back the same way
+};
+
 // Streaming receiver: push 48 kHz mono audio in, get completed files out.
 class Receiver {
 public:
@@ -80,6 +117,15 @@ public:
     std::function<void(const ReceivedFile&)> onFile;
     std::function<void(const QString&)> onStatus;
     std::function<void(const RxProgress&)> onProgress;   // optional
+    // A BSR addressed to whoever sent the file it names (check transportId against what you sent).
+    std::function<void(const BsrRequest&)> onBsr;
+
+    // Files received in part, newest last.
+    std::vector<IncompleteFile> incompleteFiles();
+    // The bsr.bin asking for the missing segments of one of them. easypalFormat adds the file
+    // name and mode, as EasyPal does; false gives QSSTV's older compact list. Empty if nothing
+    // is missing or the transport is unknown.
+    QByteArray makeBsr(unsigned transportId, bool easypalFormat = true);
 
     // Hybrid mode. Return true if the download was started, then call
     // hybridDownloadFinished() once it has been saved to request.localPath (or failed).

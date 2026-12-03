@@ -14,16 +14,19 @@ static std::vector<int16_t> g_tx;
 static std::function<void(const ReceivedFile&)> g_onFile;
 static std::function<void(const QString&)> g_onStatus;
 static std::function<bool(const HybridRequest&)> g_onHybrid;
+static std::function<void(const QByteArray&)> g_onBsr;
 
 std::vector<int16_t>& txCapture() { return g_tx; }
 
 void setReceiveCallbacks(std::function<void(const ReceivedFile&)> file,
                          std::function<void(const QString&)> status,
-                         std::function<bool(const HybridRequest&)> hybrid)
+                         std::function<bool(const HybridRequest&)> hybrid,
+                         std::function<void(const QByteArray&)> bsr)
 {
     g_onFile = std::move(file);
     g_onStatus = std::move(status);
     g_onHybrid = std::move(hybrid);
+    g_onBsr = std::move(bsr);
 }
 
 bool requestHybridDownload(const HybridRequest& req)
@@ -65,7 +68,9 @@ void dispatcher::customEvent(QEvent* e)
         if (g_onStatus) g_onStatus("Text: " + static_cast<displayTextEvent*>(ev)->getStr());
         break;
     case prepareFix:
+        // A received bsr.bin: someone asks for segments they missed (QSSTV would offer a FIX).
         if (g_onStatus) g_onStatus("BSR request received");
+        if (g_onBsr) g_onBsr(static_cast<prepareFixEvent*>(ev)->getData());
         break;
     default:
         break;

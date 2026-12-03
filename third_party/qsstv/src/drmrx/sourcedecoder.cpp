@@ -442,6 +442,9 @@ void sourceDecoder::addDataSegment()
   else
     {
       msc_valid=ALREADYRECEIVED;
+      // easypal-next: a repeat can still be what completes the file, when the header (with
+      // the name) arrived after every data segment. Seen with one-segment files like bsr.bin.
+      if(tbPtr->headerReceived) checkIt=true;
     }
   if(tbPtr->alreadyReceived)
     {
@@ -491,7 +494,8 @@ void sourceDecoder::writeData(transportBlock *tbPtr)
           tbPtr->segmentsReceived++;
         }
     }
-  if(tbPtr->isAlmostComplete()<63)
+  // easypal-next: was 63%, which is RS3's minimum; RS4 can rebuild a file from 50%.
+  if(tbPtr->isAlmostComplete()<50)
     {
       return ;
     }

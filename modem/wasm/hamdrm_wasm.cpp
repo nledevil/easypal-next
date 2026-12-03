@@ -6,6 +6,12 @@
 //   rx.setCallbacks((file) => {...}, (status) => {...});   // file: { name, callsign, data: Uint8Array }
 //   rx.setProgressCallback((p) => {...});   // p: { name, callsign, received, total, partial: Uint8Array }
 //   rx.push(float32Samples48k);
+//   const { pcm, transportId } = m.encodeTx(bytes, name, { ...opts, reedSolomon: 0-4, segments: [..] });
+//       segments: only these body segments (a FIX after a BSR); reedSolomon: EasyPal's RS1-RS4
+//   m.stampedFileName("photo.jp2")  // "yyMMddHHmmss-photo.jp2", as EasyPal names what it sends
+//   rx.setBsrCallback((bsr) => {...});   // { transportId, segments: [..], fileName, callsign }
+//   rx.incompleteFiles();   // [{ transportId, name, callsign, received, total, mode: {mode, qam, ...} }]
+//   rx.makeBsr(transportId, easypalFormat);   // bsr.bin bytes (Uint8Array) or null; send as "bsr.bin"
 //   const img = m.decodeJp2(bytes);   // JPEG 2000 -> { width, height, data: Uint8ClampedArray RGBA } or null
 //   const jp2 = m.encodeJp2(rgba, width, height, maxBytes);   // RGBA -> .jp2 bytes (Uint8Array), or null
 //
@@ -68,26 +74,52 @@ int intOr(const val& obj, const char* key, int fallback)
     return v.isUndefined() || v.isNull() ? fallback : v.as<int>();
 }
 
-val encode(const val& bytes, const std::string& fileName, const val& opts)
+hamdrm::TxParams txParams(const val& opts)
 {
-    ensureApp();
-    const std::vector<uint8_t> in = emscripten::convertJSArrayToNumberVector<uint8_t>(bytes);
-
     hamdrm::TxParams p;
     p.mode = static_cast<hamdrm::Mode>(intOr(opts, "mode", 1));
     p.qam = static_cast<hamdrm::Qam>(intOr(opts, "qam", 1));
     p.bandwidth = static_cast<hamdrm::Bandwidth>(intOr(opts, "bandwidth", 1));
     p.interleave = static_cast<hamdrm::Interleave>(intOr(opts, "interleave", 1));
     p.protection = static_cast<hamdrm::Protection>(intOr(opts, "protection", 0));
+    p.reedSolomon = intOr(opts, "reedSolomon", 0);
     if (!opts["callsign"].isUndefined()) p.callsign = QString::fromStdString(opts["callsign"].as<std::string>());
+    return p;
+}
 
-    const QByteArray data(reinterpret_cast<const char*>(in.data()), static_cast<qsizetype>(in.size()));
-    const std::vector<int16_t> pcm = hamdrm::encodeFile(data, QString::fromStdString(fileName), p);
-
-    // Copy out of wasm memory so the result stays valid after this call.
-    val out = val::global("Int16Array").new_(pcm.size());
-    out.call<void>("set", val(emscripten::typed_memory_view(pcm.size(), pcm.data())));
+template <typename T>
+val toTypedArray(const char* type, const T* data, size_t n)
+{
+    val out = val::global(type).new_(n);
+    out.call<void>("set", val(emscripten::typed_memory_view(n, data)));
     return out;
+}
+
+val encodeTx(const val& bytes, const std::string& fileName, const val& opts)
+{
+    ensureApp();
+    const std::vector<uint8_t> in = emscripten::convertJSArrayToNumberVector<uint8_t>(bytes);
+    std::vector<int> segments;
+    if (!opts["segments"].isUndefined() && !opts["segments"].isNull())
+        segments = emscripten::convertJSArrayToNumberVector<int>(opts["segments"]);
+    const QByteArray data(reinterpret_cast<const char*>(in.data()), static_cast<qsizetype>(in.size()));
+    unsigned transportId = 0;
+    const std::vector<int16_t> pcm =
+        hamdrm::encodeFile(data, QString::fromStdString(fileName), txParams(opts), segments, &transportId);
+    val out = val::object();
+    out.set("pcm", toTypedArray("Int16Array", pcm.data(), pcm.size()));  // copied out of wasm memory
+    out.set("transportId", transportId);
+    return out;
+}
+
+val encode(const val& bytes, const std::string& fileName, const val& opts)
+{
+    return encodeTx(bytes, fileName, opts)["pcm"];
+}
+
+std::string stampedFileName(const std::string& name)
+{
+    return hamdrm::stampedFileName(QString::fromStdString(name)).toStdString();
 }
 
 val decodeJp2Js(const val& bytes)
@@ -125,6 +157,15 @@ public:
         rx_->onStatus = [this](const QString& s) {
             if (!onStatus_.isUndefined()) onStatus_(val(s.toStdString()));
         };
+        rx_->onBsr = [this](const hamdrm::BsrRequest& r) {
+            if (onBsr_.isUndefined()) return;
+            val o = val::object();
+            o.set("transportId", r.transportId);
+            o.set("segments", toTypedArray("Int32Array", r.segments.data(), r.segments.size()));
+            o.set("fileName", r.fileName.toStdString());
+            o.set("callsign", r.callsign.toStdString());
+            onBsr_(o);
+        };
         rx_->onProgress = [this](const hamdrm::RxProgress& p) {
             if (onProgress_.isUndefined()) return;
             val obj = val::object();
@@ -153,6 +194,36 @@ public:
     }
 
     void setProgressCallback(val onProgress) { onProgress_ = std::move(onProgress); }
+    void setBsrCallback(val onBsr) { onBsr_ = std::move(onBsr); }
+
+    val incompleteFiles()
+    {
+        val list = val::array();
+        for (const hamdrm::IncompleteFile& f : rx_->incompleteFiles()) {
+            val o = val::object();
+            o.set("transportId", f.transportId);
+            o.set("name", f.fileName.toStdString());
+            o.set("callsign", f.callsign.toStdString());
+            o.set("received", f.received);
+            o.set("total", f.total);
+            val mode = val::object();
+            mode.set("mode", static_cast<int>(f.mode.mode));
+            mode.set("qam", static_cast<int>(f.mode.qam));
+            mode.set("bandwidth", static_cast<int>(f.mode.bandwidth));
+            mode.set("interleave", static_cast<int>(f.mode.interleave));
+            mode.set("protection", static_cast<int>(f.mode.protection));
+            o.set("mode", mode);
+            list.call<void>("push", o);
+        }
+        return list;
+    }
+
+    val makeBsr(unsigned transportId, bool easypalFormat)
+    {
+        const QByteArray bsr = rx_->makeBsr(transportId, easypalFormat);
+        if (bsr.isEmpty()) return val::null();
+        return toTypedArray("Uint8Array", reinterpret_cast<const uint8_t*>(bsr.constData()), bsr.size());
+    }
 
     double snr() const { return rx_->snr(); }
     bool frameSync() const { return rx_->frameSync(); }
@@ -182,6 +253,7 @@ private:
     val onFile_ = val::undefined();
     val onStatus_ = val::undefined();
     val onProgress_ = val::undefined();
+    val onBsr_ = val::undefined();
 };
 
 }  // namespace
@@ -189,6 +261,8 @@ private:
 EMSCRIPTEN_BINDINGS(hamdrm)
 {
     emscripten::function("encode", &encode);
+    emscripten::function("encodeTx", &encodeTx);
+    emscripten::function("stampedFileName", &stampedFileName);
     emscripten::function("decodeJp2", &decodeJp2Js);
     emscripten::function("encodeJp2", &encodeJp2Js);
     emscripten::constant("sampleRate", hamdrm::kAudioSampleRate);
@@ -196,6 +270,9 @@ EMSCRIPTEN_BINDINGS(hamdrm)
         .constructor<>()
         .function("setCallbacks", &Receiver::setCallbacks)
         .function("setProgressCallback", &Receiver::setProgressCallback)
+        .function("setBsrCallback", &Receiver::setBsrCallback)
+        .function("incompleteFiles", &Receiver::incompleteFiles)
+        .function("makeBsr", &Receiver::makeBsr)
         .function("push", &Receiver::push)
         .function("snr", &Receiver::snr)
         .function("frameSync", &Receiver::frameSync);

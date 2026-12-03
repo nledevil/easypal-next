@@ -2,7 +2,7 @@
 import { settings, bindSettings, refreshBound, onSettingsChange } from './settings.js';
 import { serialSupported, choosePttPort, restorePttPort, setPtt, pttNeedsPort, pttPortInfo } from './ptt.js';
 import { preparePicture } from './picture.js';
-import { addReceived, allReceived, deleteReceived, clearReceived } from './store.js';
+import { addReceived, allReceived, deleteReceived, clearReceived, addSent, findSent } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const SAMPLE_RATE = 48000;
@@ -32,6 +32,9 @@ worker.onmessage = (e) => {
       break;
     case 'progress':
       showProgress(msg);
+      break;
+    case 'bsr':
+      onBsrReceived(msg);
       break;
     case 'status':
       setStatus('rx-status', msg.text);
@@ -63,6 +66,7 @@ function request(msg, transfer = []) {
     worker.postMessage({ ...msg, id }, transfer);
   });
 }
+// -> { pcm: Int16Array, transportId }
 const encode = (bytes, name, opts) => request({ type: 'encode', bytes, name, opts });
 const encodeJp2 = (rgba, width, height, maxBytes) => request({ type: 'encodeJp2', rgba, width, height, maxBytes });
 
@@ -369,7 +373,7 @@ async function loadGallery() {
 }
 
 // ---------------------------------------------------------------- transmit
-let prepared = null;        // { bytes, name, width, height, pcm, seconds }
+let prepared = null;        // { bytes, name, width, height, pcm, seconds, transportId, opts }
 let prepareSeq = 0;
 let txRun = null;           // { source, stop() } while transmitting
 
@@ -377,8 +381,17 @@ function txOptions() {
   return {
     mode: settings.mode, qam: settings.qam, bandwidth: settings.bandwidth,
     interleave: settings.interleave, protection: 0, callsign: settings.callsign || 'N0CALL',
+    reedSolomon: settings.reedSolomon,
   };
 }
+
+// EasyPal and QSSTV put a UTC timestamp in front of every name they send. Transport IDs are a
+// hash of the name, so this keeps two stations' "photo.jp2" apart.
+function stamp(name) {
+  return new Date().toISOString().replace(/\D/g, '').slice(2, 14) + '-' + name;
+}
+
+const modeName = (o) => ['A', 'B', 'E'][o.mode] + '/' + [4, 16, 64][o.qam] + '-QAM/' + ['2.3', '2.5'][o.bandwidth] + ' kHz';
 
 // Re-encode whenever the file or a setting that changes the signal changes: encoding is fast,
 // and it gives the exact time on air.
@@ -403,19 +416,21 @@ async function prepareTx() {
     const pic = await preparePicture(file, {
       format: settings.picFormat, maxSide: settings.picMaxSide, targetKb: settings.picTargetKb,
     }, encodeJp2);
-    const pcm = await encode(pic.bytes, pic.name, txOptions());
+    const name = stamp(pic.name);
+    const opts = txOptions();
+    const { pcm, transportId } = await encode(pic.bytes, name, opts);
     if (seq !== prepareSeq) return;   // superseded by a newer change
-    prepared = { ...pic, pcm, seconds: pcm.length / SAMPLE_RATE };
+    prepared = { ...pic, name, pcm, transportId, opts, seconds: pcm.length / SAMPLE_RATE };
     const img = $('tx-preview').querySelector('img');
     if (img.src) URL.revokeObjectURL(img.src);
     if (pic.previewBlob) { img.src = URL.createObjectURL(pic.previewBlob); $('tx-preview').hidden = false; }
     else { img.removeAttribute('src'); $('tx-preview').hidden = true; }
     const dims = pic.width ? `${pic.width}×${pic.height}, ` : '';
-    const modeName = ['A', 'B', 'E'][settings.mode] + '/' + [4, 16, 64][settings.qam] + '-QAM/' + ['2.3', '2.5'][settings.bandwidth] + ' kHz';
     $('tx-summary').innerHTML = '';
-    $('tx-summary').append(`${pic.name}: ${dims}${(pic.bytes.length / 1024).toFixed(1)} KB → `,
+    const rs = opts.reedSolomon ? `, RS${opts.reedSolomon}` : '';
+    $('tx-summary').append(`${name}: ${dims}${(pic.bytes.length / 1024).toFixed(1)} KB → `,
       Object.assign(document.createElement('b'), { textContent: fmtTime(prepared.seconds) + ' on air' }),
-      ` in ${modeName}`);
+      ` in ${modeName(opts)}${rs}`);
     if (prepared.seconds > 300) {
       $('tx-summary').append(Object.assign(document.createElement('span'), {
         className: 'warn',
@@ -425,7 +440,7 @@ async function prepareTx() {
     const dl = $('download');
     if (dl.href) URL.revokeObjectURL(dl.href);
     dl.href = URL.createObjectURL(wavBlob(pcm));
-    dl.download = pic.name.replace(/\.[^.]*$/, '') + '.wav';
+    dl.download = name.replace(/\.[^.]*$/, '') + '.wav';
   } catch (err) {
     if (seq === prepareSeq) $('tx-summary').textContent = 'Could not prepare: ' + err.message;
   }
@@ -434,6 +449,7 @@ async function prepareTx() {
 
 function updateTxButtons() {
   const ready = !!prepared && !txRun;
+  for (const b of document.querySelectorAll('.needs-tx')) b.disabled = !!txRun;
   $('transmit').disabled = !(prepared || txRun);
   $('download').classList.toggle('disabled', !prepared);
   $('transmit').textContent = txRun ? 'Stop' : 'Transmit';
@@ -450,16 +466,18 @@ function setTxState(on) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function transmit() {
+// Plays one transmission into the radio with PTT. item: { pcm, seconds, name }.
+// Returns true if it went out in full.
+async function sendAudio(item) {
+  if (txRun) return false;
   if (!settings.callsign) {
     setStatus('tx-status', 'Set your callsign in Station setup before transmitting.', 'bad');
     $('callsign').focus();
-    return;
+    return false;
   }
-  const p = prepared;   // a settings change during TX re-prepares; keep sending what we started
   const ac = audioContext();
   await ac.resume();
-  let stopped = false;
+  let stopped = false, completed = false;
   const run = { source: null, stop: () => { stopped = true; run.source?.stop(); } };
   txRun = run;
   updateTxButtons();
@@ -469,8 +487,8 @@ async function transmit() {
     setStatus('tx-status', 'PTT on…');
     await sleep(settings.pttLeadMs);
     if (!stopped) {
-      const buf = ac.createBuffer(1, p.pcm.length, SAMPLE_RATE);
-      buf.copyToChannel(pcmToFloat(p.pcm), 0);
+      const buf = ac.createBuffer(1, item.pcm.length, SAMPLE_RATE);
+      buf.copyToChannel(pcmToFloat(item.pcm), 0);
       const src = ac.createBufferSource();
       const gain = ac.createGain();
       gain.gain.value = 10 ** (settings.txLevelDb / 20);
@@ -482,14 +500,15 @@ async function transmit() {
       src.start();
       const t0 = ac.currentTime;
       const tick = setInterval(() => {
-        const left = Math.max(0, p.seconds - (ac.currentTime - t0));
-        setStatus('tx-status', `Transmitting ${p.name}: ${fmtTime(left)} left`);
+        const left = Math.max(0, item.seconds - (ac.currentTime - t0));
+        setStatus('tx-status', `Transmitting ${item.name}: ${fmtTime(left)} left`);
       }, 500);
       await ended;
       clearInterval(tick);
       await sleep(settings.pttTailMs);
+      completed = !stopped;
     }
-    setStatus('tx-status', stopped ? 'Stopped.' : `Sent ${p.name} (${fmtTime(p.seconds)}).`, stopped ? '' : 'ok');
+    setStatus('tx-status', completed ? `Sent ${item.name} (${fmtTime(item.seconds)}).` : 'Stopped.', completed ? 'ok' : '');
   } catch (err) {
     setStatus('tx-status', err.message, 'bad');
   } finally {
@@ -498,9 +517,99 @@ async function transmit() {
     txRun = null;
     updateTxButtons();
   }
+  return completed;
 }
 
-$('transmit').onclick = () => (txRun ? txRun.stop() : transmit());
+async function transmitPrepared() {
+  const p = prepared;   // a settings change during TX re-prepares; keep what we started
+  if (!p) return;
+  if (await sendAudio(p)) {
+    // Keep it, so a BSR for it can be answered with a FIX.
+    addSent({ transportId: p.transportId, name: p.name, bytes: p.bytes, opts: p.opts, time: Date.now() })
+      .catch((err) => console.warn('not kept for FIX:', err));
+  }
+}
+
+// ---------------------------------------------------------------- BSR / FIX
+// A BSR (bad segment report) arrives as a small bsr.bin: a station lists the segments it missed
+// of something we sent. We answer with a FIX: the same file, name and mode, only those segments.
+async function onBsrReceived(b) {
+  const sent = await findSent(b.transportId).catch(() => null);
+  const who = b.callsign || 'A station';
+  if (!sent) {
+    setStatus('rx-status', `BSR received for ${b.fileName || 'a transmission'} not sent from this browser.`);
+    return;
+  }
+  const segments = Array.from(b.segments);
+  const card = document.createElement('div');
+  card.className = 'request';
+  card.innerHTML = `<div><b></b> asks for <b></b> missing segments of <span></span>.</div>
+    <div class="row"><button class="needs-tx">Send FIX</button><button class="secondary">Dismiss</button><span class="hint"></span></div>`;
+  const [whoEl, nEl] = card.querySelectorAll('b');
+  whoEl.textContent = who;
+  nEl.textContent = segments.length;
+  card.querySelector('span').textContent = sent.name;
+  const [fixBtn, dismissBtn] = card.querySelectorAll('button');
+  fixBtn.disabled = !!txRun;
+  dismissBtn.onclick = () => card.remove();
+  const hint = card.querySelector('.hint');
+  try {
+    const fix = await encode(sent.bytes, sent.name, { ...sent.opts, callsign: settings.callsign || sent.opts.callsign, segments });
+    hint.textContent = `${fmtTime(fix.pcm.length / SAMPLE_RATE)} on air`;
+    fixBtn.onclick = async () => {
+      if (await sendAudio({ pcm: fix.pcm, seconds: fix.pcm.length / SAMPLE_RATE, name: `FIX for ${sent.name}` })) card.remove();
+    };
+  } catch (err) {
+    hint.textContent = 'Could not prepare the FIX: ' + err.message;
+    fixBtn.disabled = true;
+  }
+  $('fix-requests').prepend(card);
+}
+
+// Files we have only part of: offer to send a BSR for each.
+async function showIncomplete() {
+  const list = $('bsr-list');
+  list.hidden = false;
+  list.textContent = 'Looking…';
+  const files = await request({ type: 'incomplete' }).catch(() => []);
+  list.innerHTML = '';
+  const usable = files.filter((f) => f.total > f.received);
+  if (!usable.length) {
+    list.innerHTML = '<p class="hint">Nothing received in part. A BSR asks the sender for the segments you missed of a picture that did not complete.</p>';
+    return;
+  }
+  for (const f of usable.reverse()) {   // newest first
+    const row = document.createElement('div');
+    row.className = 'request';
+    row.innerHTML = `<div><b></b> de <span></span>: <span></span></div>
+      <div class="row"><button class="needs-tx">Send BSR</button><span class="hint"></span></div>`;
+    row.querySelector('b').textContent = f.name || '(name not received)';
+    const [callEl, countEl] = row.querySelectorAll('div > span');
+    callEl.textContent = f.callsign || '?';
+    countEl.textContent = `${f.received} of ${f.total} segments, ${f.total - f.received} missing, sent in ${modeName(f.mode)}`;
+    const btn = row.querySelector('button');
+    btn.disabled = !!txRun;
+    btn.onclick = async () => {
+      const hint = row.querySelector('.hint');
+      try {
+        const bsr = await request({ type: 'makeBsr', transportId: f.transportId });
+        if (!bsr) throw new Error('nothing missing');
+        // Reply in the mode the file came in: the sender's settings suit the path.
+        const { pcm } = await encode(bsr, 'bsr.bin', { ...f.mode, callsign: settings.callsign || 'N0CALL' });
+        hint.textContent = `${fmtTime(pcm.length / SAMPLE_RATE)} on air`;
+        if (await sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name: `BSR for ${f.name || 'file'}` })) {
+          hint.textContent = 'BSR sent. A FIX from the sender will complete the file.';
+        }
+      } catch (err) {
+        hint.textContent = 'Could not make the BSR: ' + err.message;
+      }
+    };
+    list.append(row);
+  }
+}
+
+$('transmit').onclick = () => (txRun ? txRun.stop() : transmitPrepared());
+$('bsr-show').onclick = () => ($('bsr-list').hidden ? showIncomplete() : ($('bsr-list').hidden = true));
 $('tx-file').onchange = prepareTxSoon;
 
 // ---------------------------------------------------------------- station setup
@@ -552,7 +661,7 @@ onSettingsChange((changes) => {
   if ('pttMethod' in changes) showPttControls();
   if ('outputDevice' in changes) applyOutputDevice();
   if ('inputDevice' in changes) restartListening();
-  if (['picFormat', 'picMaxSide', 'picTargetKb', 'mode', 'qam', 'bandwidth', 'interleave', 'callsign'].some((k) => k in changes)) prepareTxSoon();
+  if (['picFormat', 'picMaxSide', 'picTargetKb', 'mode', 'qam', 'bandwidth', 'interleave', 'reedSolomon', 'callsign'].some((k) => k in changes)) prepareTxSoon();
 });
 
 // ---------------------------------------------------------------- self-test
@@ -576,7 +685,7 @@ $('selftest').onclick = async () => {
     const pic = await testPicture();
     setStatus('selftest-status', `Encoding ${pic.length} bytes…`);
     const t0 = performance.now();
-    const pcm = await encode(pic, name, { mode: 1, qam: 1, bandwidth: 1, callsign: 'SELFTEST' });
+    const { pcm } = await encode(pic, name, { mode: 1, qam: 1, bandwidth: 1, callsign: 'SELFTEST' });
     const t1 = performance.now();
     setStatus('selftest-status', `Decoding ${(pcm.length / SAMPLE_RATE).toFixed(1)} s of audio…`);
     worker.postMessage({ type: 'resetRx' });

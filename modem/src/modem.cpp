@@ -3,6 +3,7 @@
 
 #include <QCoreApplication>
 #include <QRegularExpression>
+#include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
 #include <algorithm>
@@ -19,12 +20,14 @@
 #include "downsamplefilter.h"
 #include "filters.h"
 #include "ftpfunctions.h"
+#include "reedsolomoncoder.h"
 #include "sinks.h"
 #include "sourcedecoder.h"
 
 namespace hamdrm {
 
-std::vector<int16_t> encodeFile(const QByteArray& data, const QString& fileName, const TxParams& p)
+std::vector<int16_t> encodeFile(const QByteArray& data, const QString& fileName, const TxParams& p,
+                                const std::vector<int>& onlySegments, unsigned* transportId)
 {
     drmTxParams params;
     params.robMode = static_cast<int>(p.mode);
@@ -33,16 +36,82 @@ std::vector<int16_t> encodeFile(const QByteArray& data, const QString& fileName,
     params.interleaver = static_cast<int>(p.interleave);
     params.protection = static_cast<int>(p.protection);
     params.callsign = p.callsign;
-    params.reedSolomon = 0;
+    params.reedSolomon = (p.reedSolomon >= RST1 && p.reedSolomon <= RST4) ? p.reedSolomon : RSTNONE;
 
     QFileInfo fi(fileName);
     QByteArray payload = data;  // QSSTV's encoder takes a non-const pointer
+    QString base = fi.completeBaseName();
+    QString format = fi.suffix();
+    if (params.reedSolomon != RSTNONE) {
+        // As QSSTV's drmTx::initDRMImage: the real extension goes inside the coded data,
+        // and the file is sent as <name>.rsN.
+        reedSolomonCoder rs;
+        rs.encode(payload, format, static_cast<eRSType>(params.reedSolomon));
+        format = rsTypeStr[params.reedSolomon];
+    }
+
+    // QSSTV's MOT encoder sends only the segments in fixBlockList (all if it is empty).
+    fixBlockList.clear();
+    for (int seg : onlySegments)
+        if (seg >= 0 && seg < 65536) fixBlockList.append(static_cast<unsigned short>(seg));
 
     detail::txCapture().clear();
     drmTransmitter tx;
-    tx.init(&payload, fi.completeBaseName(), fi.suffix(), params);
+    tx.init(&payload, base, format, params);
     tx.start(true);  // runs synchronously until the whole transmission is generated
+    fixBlockList.clear();
+    if (transportId) *transportId = txTransportID;
     return std::move(detail::txCapture());
+}
+
+QString stampedFileName(const QString& fileName)
+{
+    return QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyMMddHHmmss")) + '-' + fileName;
+}
+
+bool parseBsr(const QByteArray& bsr, BsrRequest& out)
+{
+    // Same format QSSTV's drmTx::processFIX reads: transport ID, "H_OK", segment size, then the
+    // missing segments one per line, where -1 means "and every segment up to the next number",
+    // ended by -99. EasyPal's format then has the file name and a 5-digit mode code.
+    QString text = QString::fromLatin1(bsr);
+    text.remove('\r');
+    const QStringList lines = text.split('\n', Qt::SkipEmptyParts);
+    if (lines.size() < 4 || lines.at(1).trimmed() != QLatin1String("H_OK")) return false;
+    bool ok = false;
+    out = BsrRequest();
+    out.transportId = lines.at(0).trimmed().toUInt(&ok);
+    if (!ok) return false;
+    int next = lines.at(3).trimmed().toInt(&ok);
+    if (!ok || next < 0) return false;
+    out.segments.push_back(next++);
+    bool series = false;
+    int i = 4;
+    for (; i < lines.size(); ++i) {
+        const int v = lines.at(i).trimmed().toInt(&ok);
+        if (!ok) return false;
+        if (v == -99) { ++i; break; }
+        if (v < 0) { series = true; continue; }
+        if (series) {
+            for (int j = next; j < v; ++j) out.segments.push_back(j);
+            series = false;
+        }
+        out.segments.push_back(v);
+        next = v + 1;
+    }
+    if (i < lines.size()) out.fileName = lines.at(i).trimmed();
+    return true;
+}
+
+static TxParams fromDrmParams(const drmTxParams& d)
+{
+    TxParams t;
+    t.mode = static_cast<Mode>(std::clamp(d.robMode, 0, 2));
+    t.qam = static_cast<Qam>(std::clamp(d.qam, 0, 2));
+    t.bandwidth = static_cast<Bandwidth>(std::clamp(d.bandwith, 0, 1));
+    t.interleave = static_cast<Interleave>(std::clamp(d.interleaver, 0, 1));
+    t.protection = static_cast<Protection>(std::clamp(d.protection, 0, 1));
+    return t;
 }
 
 // ---------------------------------------------------------------------------
@@ -57,6 +126,8 @@ struct Receiver::Impl {
     int lastReceived = -1;
     int lastTotal = -1;
     QString lastName;
+    QByteArray lastBsr;          // last BSR passed on, to drop a duplicate
+    qint64 lastBsrAt = 0;
 };
 
 static Receiver* activeReceiver = nullptr;
@@ -72,7 +143,22 @@ Receiver::Receiver(const QString& saveDir) : d(new Impl)
     detail::setReceiveCallbacks(
         [this](const ReceivedFile& f) { if (onFile) onFile(f); },
         [this](const QString& s) { if (onStatus) onStatus(s); },
-        [this](const HybridRequest& r) { return onHybridRequest && onHybridRequest(r); });
+        [this](const HybridRequest& r) { return onHybridRequest && onHybridRequest(r); },
+        [this](const QByteArray& bsr) {
+            // QSSTV can complete bsr.bin twice from one transmission (it drops bsr.bin transport
+            // records, then rebuilds one from the repeats): pass on each distinct request once.
+            const qint64 now = QDateTime::currentMSecsSinceEpoch();
+            if (bsr == d->lastBsr && now - d->lastBsrAt < 60000) return;
+            d->lastBsr = bsr;
+            d->lastBsrAt = now;
+            BsrRequest req;
+            if (!parseBsr(bsr, req)) {
+                if (onStatus) onStatus("Received a BSR that could not be read");
+                return;
+            }
+            req.callsign = callsignValid ? drmCallsign : QString();
+            if (onBsr) onBsr(req);
+        });
 
     // Same start-up sequence as QSSTV's drmRx::init().
     srcDecoder = new sourceDecoder;
@@ -92,7 +178,7 @@ Receiver::Receiver(const QString& saveDir) : d(new Impl)
 
 Receiver::~Receiver()
 {
-    detail::setReceiveCallbacks(nullptr, nullptr, nullptr);
+    detail::setReceiveCallbacks(nullptr, nullptr, nullptr, nullptr);
     delete srcDecoder;
     srcDecoder = nullptr;
     delete demodulatorPtr;
@@ -153,6 +239,35 @@ void Receiver::reportProgress()
     out.total = p.total;
     if (usable) out.partial = p.prefix;
     onProgress(out);
+}
+
+std::vector<IncompleteFile> Receiver::incompleteFiles()
+{
+    std::vector<IncompleteFile> out;
+    for (const bsrBlock& b : *srcDecoder->getBSR()) {
+        const transportBlock* tb = b.tbPtr;
+        IncompleteFile f;
+        f.transportId = tb->transportID;
+        f.fileName = tb->fileName;
+        f.callsign = tb->callsign;
+        f.received = tb->segmentsReceived;
+        f.total = tb->totalSegments;
+        f.mode = fromDrmParams(modeToParams(tb->modeCode));
+        // modeToParams leaves the interleaver out; it is the code's last digit (0 long, 1 short).
+        f.mode.interleave = static_cast<Interleave>(std::clamp(static_cast<int>(tb->modeCode % 10), 0, 1));
+        out.push_back(f);
+    }
+    return out;
+}
+
+QByteArray Receiver::makeBsr(unsigned transportId, bool easypalFormat)
+{
+    for (const bsrBlock& b : *srcDecoder->getBSR()) {
+        if (b.tbPtr->transportID != transportId) continue;
+        if (!srcDecoder->storeBSR(b.tbPtr, !easypalFormat)) return {};
+        return b.tbPtr->baBSR;
+    }
+    return {};
 }
 
 void Receiver::hybridDownloadFinished(bool ok)

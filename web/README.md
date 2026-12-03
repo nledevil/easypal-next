@@ -4,7 +4,8 @@ Browser front end for the HamDRM modem. The modem (`../modem`, compiled to WebAs
 
 - **Receive:** live from the sound card with a waterfall, or from a recording. While a file arrives, a strip shows its progress. A JPEG 2000 picture fills in as segments arrive, decoded from the part received so far (the worker re-renders after each further 1.5 KB). If segments are lost, the partial picture stays on screen.
 - **Gallery:** received files are kept in the browser (IndexedDB). JPEG 2000 pictures, EasyPal's format, are decoded to PNG for display.
-- **Transmit:** a picture is scaled and compressed to a target size, as JPEG 2000 (the default) or JPEG. Other files are sent unchanged. The page shows the exact airtime and keys the radio.
+- **Transmit:** a picture is scaled and compressed to a target size, as JPEG 2000 (the default) or JPEG. Other files are sent unchanged. The page shows the exact airtime and keys the radio. Names get EasyPal's UTC timestamp in front (`261203213439-photo.jp2`). Error correction (Reed-Solomon RS1–RS4) adds airtime, but lets the receiver rebuild the file with up to half the segments lost.
+- **Missing parts (BSR/FIX):** "Ask for missing parts" lists files received in part, and sends the sender a BSR (bad segment report) in the mode the file came in. When a BSR for one of our last 20 transmissions arrives, a card offers to send a FIX: the same file, only the missing segments.
 - **Station setup:** callsign, audio in and out, TX level, and PTT. Everything is saved in the browser (localStorage).
 
 ## Run
@@ -24,7 +25,7 @@ node web/serve.mjs 8080        # then open http://localhost:8080/
 - `settings.js`: station settings in localStorage. Inputs with `data-setting="key"` are bound to them.
 - `ptt.js`: PTT. The methods are none, VOX, and the RTS or DTR line of a serial port via Web Serial (a USB interface or the radio's own USB port). Lines are dropped as soon as a port opens, because many systems raise them on open, which would key some radios. PTT is also released when the page closes.
 - `picture.js`: scaling and compression. JPEG 2000 uses OpenJPEG's rate control. For JPEG, the browser's encoder has no size target, so it searches for the highest quality that fits.
-- `store.js`: the received-files store in IndexedDB.
+- `store.js`: IndexedDB stores for received files and for the last 20 files sent (kept to answer a BSR).
 
 ## Notes
 
@@ -38,5 +39,6 @@ node web/serve.mjs 8080        # then open http://localhost:8080/
   - the off-air EasyPal recording;
   - settings and gallery surviving a reload;
   - PTT error handling with no port;
-  - the picture filling in during reception, progress-only display for Reed-Solomon files, and a lossy recording that never completes.
+  - the picture filling in during reception, progress-only display for Reed-Solomon files, and a lossy recording that never completes;
+  - RS2 picture preparation and decode; a damaged recording listed for a BSR (105 of 132 segments); a BSR recording turned into a FIX card for a stored transmission (27 segments, 26.8 s on air).
 - **Not tested yet:** real radio TX audio, serial PTT on hardware, live sound-card RX on the air, Safari and Firefox.
