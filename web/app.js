@@ -1,26 +1,33 @@
-// EasyPal Next modem test page.
+// EasyPal Next web app.
+import { settings, bindSettings, refreshBound, onSettingsChange } from './settings.js';
+import { serialSupported, choosePttPort, restorePttPort, setPtt, pttNeedsPort, pttPortInfo } from './ptt.js';
+import { preparePicture } from './picture.js';
+import { addReceived, allReceived, deleteReceived, clearReceived } from './store.js';
+
 const $ = (id) => document.getElementById(id);
 const SAMPLE_RATE = 48000;
 const IMAGE_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp' };
 
 // ---------------------------------------------------------------- modem worker
 const worker = new Worker(new URL('./hamdrm-worker.js', import.meta.url), { type: 'module' });
-const pending = new Map();          // encode id -> {resolve, reject}
+const pending = new Map();          // request id -> {resolve, reject}
 const fileWaiters = [];             // resolvers waiting for the next received file
 let nextId = 1;
+let modemReady = false;
 
 worker.onmessage = (e) => {
   const msg = e.data;
   switch (msg.type) {
     case 'ready':
+      modemReady = true;
       $('modem-state').textContent = 'Modem ready';
       $('modem-state').className = 'pill ok';
-      for (const id of ['encode', 'selftest']) $(id).disabled = false;
+      $('selftest').disabled = false;
+      prepareTx();
       break;
     case 'file':
-      addToGallery(msg);
+      onReceived(msg);
       fileWaiters.splice(0).forEach((r) => r(msg));
-      setStatus('rx-status', `Received ${msg.name} from ${msg.callsign || 'unknown'}`, 'ok');
       break;
     case 'status':
       setStatus('rx-status', msg.text);
@@ -29,8 +36,8 @@ worker.onmessage = (e) => {
       $('snr').textContent = msg.snr > 0 ? msg.snr.toFixed(1) : '–';
       $('sync').classList.toggle('on', msg.sync);
       break;
-    case 'encoded':
-      pending.get(msg.id)?.resolve(msg.pcm);
+    case 'result':
+      pending.get(msg.id)?.resolve(msg.value);
       pending.delete(msg.id);
       break;
     case 'error':
@@ -45,13 +52,15 @@ worker.onerror = (e) => {
   console.error(e);
 };
 
-function encode(bytes, name, opts) {
+function request(msg, transfer = []) {
   const id = nextId++;
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
-    worker.postMessage({ type: 'encode', id, bytes, name, opts });
+    worker.postMessage({ ...msg, id }, transfer);
   });
 }
+const encode = (bytes, name, opts) => request({ type: 'encode', bytes, name, opts });
+const encodeJp2 = (rgba, width, height, maxBytes) => request({ type: 'encodeJp2', rgba, width, height, maxBytes });
 
 function nextFile(timeoutMs) {
   return new Promise((resolve, reject) => {
@@ -62,14 +71,28 @@ function nextFile(timeoutMs) {
 
 function setStatus(id, text, kind = '') {
   $(id).textContent = text;
-  $(id).className = 'status ' + kind;
+  $(id).className = 'status ' + kind + ($(id).classList.contains('grow') ? ' grow' : '');
 }
 
-// ---------------------------------------------------------------- audio helpers
+const fmtTime = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${s.toFixed(1)} s`);
+
+// ---------------------------------------------------------------- audio
 let ctx = null;
 function audioContext() {
-  if (!ctx) ctx = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: 'interactive' });
+  if (!ctx) {
+    ctx = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: 'interactive' });
+    applyOutputDevice();
+  }
   return ctx;
+}
+
+async function applyOutputDevice() {
+  if (!ctx || typeof ctx.setSinkId !== 'function') return;
+  try {
+    await ctx.setSinkId(settings.outputDevice || '');
+  } catch (err) {
+    setStatus('tx-status', `Audio out: ${err.message}`, 'bad');
+  }
 }
 
 function pcmToFloat(pcm) {
@@ -88,7 +111,7 @@ function wavBlob(pcm) {
   return new Blob([h, pcm], { type: 'audio/wav' });
 }
 
-// Any WAV/audio file -> mono Float32Array at 48 kHz (the browser resamples).
+// Any audio file -> mono Float32Array at 48 kHz (the browser resamples).
 async function decodeAudioFile(file) {
   const off = new OfflineAudioContext(1, 1, SAMPLE_RATE);
   const buf = await off.decodeAudioData(await file.arrayBuffer());
@@ -127,8 +150,7 @@ function startWaterfall() {
     const hzPerBin = audioContext().sampleRate / analyser.fftSize;
     for (let x = 0; x < wf.width; x++) {
       const bin = Math.min(spec.length - 1, Math.round((x / wf.width) * 3000 / hzPerBin));
-      const v = (spec[bin] + 110) / 70;  // map roughly -110..-40 dBFS
-      const [r, g, b] = colour(v);
+      const [r, g, b] = colour((spec[bin] + 110) / 70);  // roughly -110..-40 dBFS
       row.data.set([r, g, b, 255], x * 4);
     }
     wfCtx.drawImage(wf, 0, 0, wf.width, wf.height - 1, 0, 1, wf.width, wf.height - 1);
@@ -148,22 +170,42 @@ function ensureAnalyser() {
   return analyser;
 }
 
+// ---------------------------------------------------------------- devices
+async function listDevices() {
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const fill = (sel, kind, key) => {
+    const list = devices.filter((d) => d.kind === kind && d.deviceId !== 'default' && d.deviceId !== '');
+    sel.innerHTML = '<option value="">Default</option>' + list.map((d, i) => `<option></option>`).join('');
+    list.forEach((d, i) => {
+      const opt = sel.options[i + 1];
+      opt.value = d.deviceId;
+      opt.textContent = d.label || `${kind === 'audioinput' ? 'Input' : 'Output'} ${i + 1}`;
+    });
+    // A remembered device that is not plugged in now: keep it selectable so the choice isn't lost.
+    if (settings[key] && !list.some((d) => d.deviceId === settings[key])) {
+      sel.add(new Option('(saved device, not connected)', settings[key]));
+    }
+    refreshBound(key);
+  };
+  fill($('input-device'), 'audioinput', 'inputDevice');
+  fill($('output-device'), 'audiooutput', 'outputDevice');
+  const labelled = devices.some((d) => d.label);
+  $('devices-hint').hidden = labelled;
+  if (typeof AudioContext.prototype.setSinkId !== 'function') {
+    $('output-device').disabled = true;
+    $('devices-hint').hidden = false;
+    $('devices-hint').textContent = 'This browser can only play to the system default output. Set the radio interface as the default output, or use Chrome or Edge.';
+  }
+}
+navigator.mediaDevices?.addEventListener?.('devicechange', listDevices);
+
 // ---------------------------------------------------------------- live receive
 let mic = null;
-
-async function listDevices() {
-  const sel = $('input-device');
-  const keep = sel.value;
-  const inputs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
-  sel.innerHTML = '<option value="">Default</option>' +
-    inputs.map((d) => `<option value="${d.deviceId}">${d.label || 'Input ' + d.deviceId.slice(0, 6)}</option>`).join('');
-  sel.value = keep;
-}
 
 async function startListening() {
   const ac = audioContext();
   await ac.resume();
-  const deviceId = $('input-device').value;
+  const deviceId = settings.inputDevice;
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       deviceId: deviceId ? { exact: deviceId } : undefined,
@@ -184,7 +226,8 @@ async function startListening() {
   await listDevices();
   $('listen').textContent = 'Stop listening';
   $('listen').classList.add('active');
-  setStatus('rx-status', `Listening (${ac.sampleRate} Hz)…`);
+  const label = stream.getAudioTracks()[0]?.label;
+  setStatus('rx-status', `Listening${label ? ' on ' + label : ''}…`);
 }
 
 function stopListening() {
@@ -197,6 +240,12 @@ function stopListening() {
   $('listen').textContent = 'Start listening';
   $('listen').classList.remove('active');
   setStatus('rx-status', 'Stopped');
+}
+
+async function restartListening() {
+  if (!mic) return;
+  stopListening();
+  await startListening().catch((err) => setStatus('rx-status', err.message, 'bad'));
 }
 
 $('listen').onclick = () => (mic ? stopListening() : startListening().catch((err) => setStatus('rx-status', err.message, 'bad')));
@@ -216,68 +265,257 @@ $('wav-file').onchange = async (e) => {
 };
 
 // ---------------------------------------------------------------- gallery
-function addToGallery({ name, callsign, data, preview }) {
+async function onReceived(msg) {
+  setStatus('rx-status', `Received ${msg.name} from ${msg.callsign || 'unknown'}`, 'ok');
+  const rec = {
+    name: msg.name, callsign: msg.callsign || '', time: Date.now(),
+    data: new Blob([msg.data]), preview: msg.preview || null,
+  };
+  try {
+    rec.id = await addReceived(rec);
+  } catch (err) {
+    console.warn('gallery not saved:', err);   // still show it
+  }
+  showInGallery(rec);
+}
+
+function showInGallery(rec) {
   const gallery = $('gallery');
   gallery.querySelector('.hint')?.remove();
-  const ext = name.split('.').pop().toLowerCase();
-  const url = URL.createObjectURL(new Blob([data], { type: IMAGE_TYPES[ext] || 'application/octet-stream' }));
+  const ext = rec.name.split('.').pop().toLowerCase();
+  const file = new Blob([rec.data], { type: IMAGE_TYPES[ext] || 'application/octet-stream' });
+  const url = URL.createObjectURL(file);
   // preview: PNG the worker made from a JPEG 2000 picture; "save" still gives the file as received.
-  const imgUrl = preview ? URL.createObjectURL(preview) : IMAGE_TYPES[ext] ? url : null;
+  const imgUrl = rec.preview ? URL.createObjectURL(rec.preview) : IMAGE_TYPES[ext] ? url : null;
   const fig = document.createElement('figure');
-  const time = new Date().toISOString().slice(11, 19) + 'Z';
-  fig.innerHTML = (imgUrl ? `<img alt="">` : '') +
-    `<figcaption><b></b> de <span></span> · ${time} · <a download>save</a></figcaption>`;
-  if (imgUrl) fig.querySelector('img').src = imgUrl;
-  fig.querySelector('b').textContent = name;
-  fig.querySelector('span').textContent = callsign || '?';
-  Object.assign(fig.querySelector('a'), { href: url, download: name });
+  const when = new Date(rec.time);
+  const time = when.toISOString().slice(0, 16).replace('T', ' ') + 'Z';
+  fig.innerHTML = (imgUrl ? `<a class="open" target="_blank"><img alt=""></a>` : '<div class="nofile">file</div>') +
+    `<figcaption><b></b><br>de <span></span> · ${time}<br><a class="save" download>save</a> · <a class="del" href="#">delete</a></figcaption>`;
+  if (imgUrl) { fig.querySelector('img').src = imgUrl; fig.querySelector('a.open').href = imgUrl; }
+  fig.querySelector('b').textContent = rec.name;
+  fig.querySelector('span').textContent = rec.callsign || '?';
+  Object.assign(fig.querySelector('a.save'), { href: url, download: rec.name });
+  fig.querySelector('a.del').onclick = async (e) => {
+    e.preventDefault();
+    if (rec.id != null) await deleteReceived(rec.id);
+    URL.revokeObjectURL(url);
+    if (imgUrl && imgUrl !== url) URL.revokeObjectURL(imgUrl);
+    fig.remove();
+    updateGalleryCount();
+  };
   gallery.prepend(fig);
+  updateGalleryCount();
+}
+
+function updateGalleryCount() {
+  const n = $('gallery').querySelectorAll('figure').length;
+  $('gallery-count').textContent = n ? `${n} file${n === 1 ? '' : 's'}, kept in this browser` : '';
+  $('gallery-clear').disabled = n === 0;
+  if (!n && !$('gallery').querySelector('.hint')) $('gallery').innerHTML = '<p class="hint">Nothing received yet.</p>';
+}
+
+$('gallery-clear').onclick = async () => {
+  if (!confirm('Delete every received file from this browser?')) return;
+  await clearReceived();
+  $('gallery').innerHTML = '';
+  updateGalleryCount();
+};
+
+async function loadGallery() {
+  try {
+    for (const rec of await allReceived()) showInGallery(rec);
+  } catch (err) {
+    console.warn('gallery not loaded:', err);
+  }
 }
 
 // ---------------------------------------------------------------- transmit
-let txPcm = null;
-let txSource = null;
+let prepared = null;        // { bytes, name, width, height, pcm, seconds }
+let prepareSeq = 0;
+let txRun = null;           // { source, stop() } while transmitting
 
 function txOptions() {
   return {
-    mode: +$('mode').value, qam: +$('qam').value, bandwidth: +$('bandwidth').value,
-    interleave: 1, protection: 0, callsign: $('callsign').value.trim().toUpperCase() || 'N0CALL',
+    mode: settings.mode, qam: settings.qam, bandwidth: settings.bandwidth,
+    interleave: settings.interleave, protection: 0, callsign: settings.callsign || 'N0CALL',
   };
 }
 
-$('encode').onclick = async () => {
+// Re-encode whenever the file or a setting that changes the signal changes: encoding is fast,
+// and it gives the exact time on air.
+let prepareTimer = 0;
+function prepareTxSoon() {
+  clearTimeout(prepareTimer);
+  prepareTimer = setTimeout(prepareTx, 250);
+}
+
+async function prepareTx() {
   const file = $('tx-file').files[0];
-  if (!file) return setStatus('tx-status', 'Choose a picture or file first.', 'bad');
-  setStatus('tx-status', 'Encoding…');
+  const seq = ++prepareSeq;
+  prepared = null;
+  updateTxButtons();
+  if (!file || !modemReady) {
+    $('tx-summary').textContent = file ? 'Waiting for the modem…' : '';
+    $('tx-preview').hidden = true;
+    return;
+  }
+  $('tx-summary').textContent = 'Preparing…';
   try {
-    txPcm = await encode(new Uint8Array(await file.arrayBuffer()), file.name, txOptions());
+    const pic = await preparePicture(file, {
+      format: settings.picFormat, maxSide: settings.picMaxSide, targetKb: settings.picTargetKb,
+    }, encodeJp2);
+    const pcm = await encode(pic.bytes, pic.name, txOptions());
+    if (seq !== prepareSeq) return;   // superseded by a newer change
+    prepared = { ...pic, pcm, seconds: pcm.length / SAMPLE_RATE };
+    const img = $('tx-preview').querySelector('img');
+    if (img.src) URL.revokeObjectURL(img.src);
+    if (pic.previewBlob) { img.src = URL.createObjectURL(pic.previewBlob); $('tx-preview').hidden = false; }
+    else { img.removeAttribute('src'); $('tx-preview').hidden = true; }
+    const dims = pic.width ? `${pic.width}×${pic.height}, ` : '';
+    const modeName = ['A', 'B', 'E'][settings.mode] + '/' + [4, 16, 64][settings.qam] + '-QAM/' + ['2.3', '2.5'][settings.bandwidth] + ' kHz';
+    $('tx-summary').innerHTML = '';
+    $('tx-summary').append(`${pic.name}: ${dims}${(pic.bytes.length / 1024).toFixed(1)} KB → `,
+      Object.assign(document.createElement('b'), { textContent: fmtTime(prepared.seconds) + ' on air' }),
+      ` in ${modeName}`);
+    if (prepared.seconds > 300) {
+      $('tx-summary').append(Object.assign(document.createElement('span'), {
+        className: 'warn',
+        textContent: ' Long transmission: lower the size or target, and check your radio can run full duty that long.',
+      }));
+    }
     const dl = $('download');
     if (dl.href) URL.revokeObjectURL(dl.href);
-    dl.href = URL.createObjectURL(wavBlob(txPcm));
-    dl.download = file.name.replace(/\.[^.]*$/, '') + '.wav';
-    dl.classList.remove('disabled');
-    $('play').disabled = false;
-    setStatus('tx-status', `${file.name}: ${(file.size / 1024).toFixed(1)} KB → ${(txPcm.length / SAMPLE_RATE).toFixed(1)} s on air`, 'ok');
+    dl.href = URL.createObjectURL(wavBlob(pcm));
+    dl.download = pic.name.replace(/\.[^.]*$/, '') + '.wav';
+  } catch (err) {
+    if (seq === prepareSeq) $('tx-summary').textContent = 'Could not prepare: ' + err.message;
+  }
+  updateTxButtons();
+}
+
+function updateTxButtons() {
+  const ready = !!prepared && !txRun;
+  $('transmit').disabled = !(prepared || txRun);
+  $('download').classList.toggle('disabled', !prepared);
+  $('transmit').textContent = txRun ? 'Stop' : 'Transmit';
+  $('transmit').classList.toggle('active', !!txRun);
+  if (ready && !settings.callsign) $('transmit').title = 'Set your callsign in Station setup first';
+  else $('transmit').removeAttribute('title');
+}
+
+function setTxState(on) {
+  $('tx-state').textContent = on ? 'TX' : 'RX';
+  $('tx-state').className = 'pill' + (on ? ' bad' : '');
+  worker.postMessage({ type: 'txActive', on });
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function transmit() {
+  if (!settings.callsign) {
+    setStatus('tx-status', 'Set your callsign in Station setup before transmitting.', 'bad');
+    $('callsign').focus();
+    return;
+  }
+  const p = prepared;   // a settings change during TX re-prepares; keep sending what we started
+  const ac = audioContext();
+  await ac.resume();
+  let stopped = false;
+  const run = { source: null, stop: () => { stopped = true; run.source?.stop(); } };
+  txRun = run;
+  updateTxButtons();
+  try {
+    setTxState(true);
+    await setPtt(true);
+    setStatus('tx-status', 'PTT on…');
+    await sleep(settings.pttLeadMs);
+    if (!stopped) {
+      const buf = ac.createBuffer(1, p.pcm.length, SAMPLE_RATE);
+      buf.copyToChannel(pcmToFloat(p.pcm), 0);
+      const src = ac.createBufferSource();
+      const gain = ac.createGain();
+      gain.gain.value = 10 ** (settings.txLevelDb / 20);
+      src.buffer = buf;
+      src.connect(gain).connect(ac.destination);
+      gain.connect(ensureAnalyser());
+      run.source = src;
+      const ended = new Promise((r) => { src.onended = r; });
+      src.start();
+      const t0 = ac.currentTime;
+      const tick = setInterval(() => {
+        const left = Math.max(0, p.seconds - (ac.currentTime - t0));
+        setStatus('tx-status', `Transmitting ${p.name}: ${fmtTime(left)} left`);
+      }, 500);
+      await ended;
+      clearInterval(tick);
+      await sleep(settings.pttTailMs);
+    }
+    setStatus('tx-status', stopped ? 'Stopped.' : `Sent ${p.name} (${fmtTime(p.seconds)}).`, stopped ? '' : 'ok');
   } catch (err) {
     setStatus('tx-status', err.message, 'bad');
+  } finally {
+    try { await setPtt(false); } catch (err) { setStatus('tx-status', 'Could not release PTT: ' + err.message, 'bad'); }
+    setTxState(false);
+    txRun = null;
+    updateTxButtons();
+  }
+}
+
+$('transmit').onclick = () => (txRun ? txRun.stop() : transmit());
+$('tx-file').onchange = prepareTxSoon;
+
+// ---------------------------------------------------------------- station setup
+function showCallsign() {
+  $('station-call').textContent = settings.callsign || 'No callsign set';
+  $('station-call').className = 'pill' + (settings.callsign ? ' ok' : ' bad');
+}
+
+function showTxLevel() { $('tx-level-db').textContent = `${settings.txLevelDb} dB`; }
+
+function showPttControls() {
+  const needsPort = pttNeedsPort();
+  $('ptt-port').disabled = !needsPort || !serialSupported;
+  $('ptt-test').disabled = settings.pttMethod === 'none' || settings.pttMethod === 'vox';
+  if (needsPort && !serialSupported) $('ptt-port-name').textContent = 'Needs Chrome or Edge (Web Serial)';
+  else $('ptt-port-name').textContent = needsPort ? (pttPortInfo() || 'none chosen') : '';
+}
+
+$('ptt-port').onclick = async () => {
+  try {
+    await choosePttPort();
+    setStatus('ptt-status', 'Port open, PTT off.', 'ok');
+  } catch (err) {
+    if (err.name !== 'NotFoundError') setStatus('ptt-status', err.message, 'bad');   // NotFoundError: dialog cancelled
+  }
+  showPttControls();
+};
+
+$('ptt-test').onclick = async () => {
+  $('ptt-test').disabled = true;
+  try {
+    await setPtt(true);
+    setTxState(true);
+    setStatus('ptt-status', 'PTT on (no audio)…');
+    await sleep(1000);
+    setStatus('ptt-status', 'PTT test done.', 'ok');
+  } catch (err) {
+    setStatus('ptt-status', err.message, 'bad');
+  } finally {
+    await setPtt(false).catch(() => {});
+    setTxState(false);
+    showPttControls();
   }
 };
 
-$('play').onclick = async () => {
-  const ac = audioContext();
-  await ac.resume();
-  if (txSource) { txSource.stop(); return; }
-  const buf = ac.createBuffer(1, txPcm.length, SAMPLE_RATE);
-  buf.copyToChannel(pcmToFloat(txPcm), 0);
-  txSource = ac.createBufferSource();
-  txSource.buffer = buf;
-  txSource.connect(ac.destination);
-  txSource.connect(ensureAnalyser());
-  txSource.onended = () => { txSource = null; $('play').textContent = 'Play to radio'; $('play').classList.remove('active'); };
-  txSource.start();
-  $('play').textContent = 'Stop';
-  $('play').classList.add('active');
-};
+onSettingsChange((changes) => {
+  if ('callsign' in changes) { showCallsign(); updateTxButtons(); }
+  if ('txLevelDb' in changes) showTxLevel();
+  if ('pttMethod' in changes) showPttControls();
+  if ('outputDevice' in changes) applyOutputDevice();
+  if ('inputDevice' in changes) restartListening();
+  if (['picFormat', 'picMaxSide', 'picTargetKb', 'mode', 'qam', 'bandwidth', 'interleave', 'callsign'].some((k) => k in changes)) prepareTxSoon();
+});
 
 // ---------------------------------------------------------------- self-test
 async function testPicture() {
@@ -288,15 +526,15 @@ async function testPicture() {
   g.fillStyle = grad; g.fillRect(0, 0, 320, 240);
   g.fillStyle = '#fff'; g.font = 'bold 28px system-ui'; g.fillText('EasyPal Next', 70, 110);
   g.font = '16px system-ui'; g.fillText(new Date().toISOString().slice(0, 19) + 'Z', 70, 140);
-  const blob = await c.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
-  return new Uint8Array(await blob.arrayBuffer());
+  const rgba = g.getImageData(0, 0, 320, 240).data;
+  return encodeJp2(rgba, 320, 240, 6 * 1024);
 }
 
 $('selftest').onclick = async () => {
   const btn = $('selftest');
   btn.disabled = true;
   try {
-    const name = `selftest-${Date.now() % 100000}.jpg`;
+    const name = `selftest-${Date.now() % 100000}.jp2`;
     const pic = await testPicture();
     setStatus('selftest-status', `Encoding ${pic.length} bytes…`);
     const t0 = performance.now();
@@ -310,7 +548,7 @@ $('selftest').onclick = async () => {
     const t2 = performance.now();
     const same = f.name === name && f.data.length === pic.length && f.data.every((b, i) => b === pic[i]);
     setStatus('selftest-status',
-      same ? `PASS: ${pic.length} bytes back intact (encode ${(t1 - t0).toFixed(0)} ms, decode ${(t2 - t1).toFixed(0)} ms for ${(pcm.length / SAMPLE_RATE).toFixed(1)} s of audio)`
+      same ? `PASS: ${pic.length}-byte JPEG 2000 back intact (encode ${(t1 - t0).toFixed(0)} ms, decode ${(t2 - t1).toFixed(0)} ms for ${(pcm.length / SAMPLE_RATE).toFixed(1)} s of audio)`
            : `FAIL: got ${f.name}, ${f.data.length} bytes`,
       same ? 'ok' : 'bad');
   } catch (err) {
@@ -318,3 +556,13 @@ $('selftest').onclick = async () => {
   }
   btn.disabled = false;
 };
+
+// ---------------------------------------------------------------- start
+bindSettings();
+showCallsign();
+showTxLevel();
+showPttControls();
+updateTxButtons();
+listDevices().catch(() => {});
+loadGallery();
+if (pttNeedsPort()) restorePttPort().then((name) => { if (name) setStatus('ptt-status', `Port reopened (${name}), PTT off.`, 'ok'); showPttControls(); });

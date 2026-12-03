@@ -83,7 +83,7 @@ target_link_libraries(hamdrm PUBLIC Qt6::Core ${HAMDRM_FFTW})
 
 if(EMSCRIPTEN)
   # ES module exposing createHamdrm(); see wasm/hamdrm_wasm.cpp for the JS API.
-  add_executable(hamdrm-web wasm/hamdrm_wasm.cpp wasm/jp2_decode.cpp)
+  add_executable(hamdrm-web wasm/hamdrm_wasm.cpp wasm/jp2.cpp)
   target_link_libraries(hamdrm-web PRIVATE hamdrm openjpeg_wasm)
   set_target_properties(hamdrm-web PROPERTIES OUTPUT_NAME hamdrm SUFFIX ".mjs")
   target_link_options(hamdrm-web PRIVATE

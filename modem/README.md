@@ -30,7 +30,7 @@ node wasm/test/roundtrip.mjs build-wasm/hamdrm.mjs picture.jpg native-tx.wav out
 
 The JS API is documented at the top of `wasm/hamdrm_wasm.cpp`. `hamdrm.wasm` is 8.1 MB, most of it Qt Core.
 
-The web build also has `decodeJp2(bytes)`, which uses OpenJPEG (BSD-2-Clause) to decode JPEG 2000 to RGBA. EasyPal sends pictures as JPEG 2000, which browsers can't display. Its output matches `opj_decompress` pixel for pixel. Non-strict mode is on, so a truncated file still decodes at lower quality: with a third of the BBC test card's bytes, the picture is recognisable.
+The web build also has `decodeJp2(bytes)` and `encodeJp2(rgba, width, height, maxBytes)` (`wasm/jp2.cpp`). They use OpenJPEG (BSD-2-Clause) to convert between JPEG 2000 and RGBA. The encoder makes a lossy (9/7 wavelet) .jp2 file just under `maxBytes`: the 640×480 BBC test card comes out at 7.9 KB for an 8 KB target, and other tools decode it. EasyPal sends pictures as JPEG 2000, which browsers can't display. Its output matches `opj_decompress` pixel for pixel. Non-strict mode is on, so a truncated file still decodes at lower quality: with a third of the BBC test card's bytes, the picture is recognisable.
 
 ## Test CLI
 

@@ -78,7 +78,17 @@ Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfal
 1. **Modem spike: done for macOS** (2026-12-03, `modem/`). QSSTV's HamDRM builds as a library with a test CLI, and loopback is byte-identical across modes A/B/E, 4/16/64-QAM and 2.3/2.5 kHz. A Windows build is still to do.
 2. **Modem in the browser: done** (2026-12-03, `web/`). The WebAssembly build's TX audio is bit-identical to native. The test page (self-test, encode → WAV → decode) passes in Chromium. Live sound-card use, Safari and Firefox are untested.
 3. **Interop test:** decode a WAV recorded from real EasyPal, and have EasyPal (running under Wine/CrossOver or on a Windows PC) decode our TX WAV. Repeat for RS1–RS4 and BSR.
-4. **Web MVP:** live sound card RX/TX, waterfall, PTT (VOX/Web Serial), received-file gallery, setup.
+4. **Web MVP: mostly built** (2026-12-03, `web/`). Done:
+   - station setup saved in the browser: callsign, audio in/out, TX level;
+   - PTT: none, VOX, or serial RTS/DTR through Web Serial;
+   - picture preparation as JPEG 2000 (EasyPal's format, OpenJPEG in wasm) or JPEG, at a target size, with exact airtime;
+   - received gallery kept in IndexedDB.
+
+   Still to do:
+   - on-air test with a real radio and a PTT interface;
+   - CAT PTT (CI-V and Kenwood/Yaesu text commands);
+   - showing a picture while it is still being received (JPEG 2000 decodes from a partial file; the modem would need to report partial data);
+   - a mobile-friendly layout.
 5. **Hybrid mode:** FTP upload/download, the encrypted over-the-air header, and an interop test with EasyPal/QSSTV against a test FTP server.
 6. Remaining EasyPal features (forms, chat, BSR UI, repeater), then multi-mode phases 2–5.
 7. Desktop wrapper, packaging and signing.

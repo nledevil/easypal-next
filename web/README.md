@@ -1,6 +1,11 @@
-# Web app (modem test page for now)
+# Web app
 
-Browser front end for the HamDRM modem. The modem (`../modem`, compiled to WebAssembly) runs in a Web Worker; the page provides live receive from the sound card with a waterfall, WAV decode, encode and playback, and a self-test.
+Browser front end for the HamDRM modem. The modem (`../modem`, compiled to WebAssembly) runs in a Web Worker.
+
+- **Receive:** live from the sound card with a waterfall, or from a recording.
+- **Gallery:** received files are kept in the browser (IndexedDB). JPEG 2000 pictures, EasyPal's format, are decoded to PNG for display.
+- **Transmit:** a picture is scaled and compressed to a target size, as JPEG 2000 (the default) or JPEG. Other files are sent unchanged. The page shows the exact airtime and keys the radio.
+- **Station setup:** callsign, audio in and out, TX level, and PTT. Everything is saved in the browser (localStorage).
 
 ## Run
 
@@ -9,15 +14,28 @@ Browser front end for the HamDRM modem. The modem (`../modem`, compiled to WebAs
 node web/serve.mjs 8080        # then open http://localhost:8080/
 ```
 
-`serve.mjs` serves this folder and maps `/wasm/*` to `../modem/build-wasm/`. Browsers allow microphone access on `localhost` without HTTPS. Any other host needs HTTPS.
+`serve.mjs` serves this folder and maps `/wasm/*` to `../modem/build-wasm/`. Browsers allow microphone access and Web Serial on `localhost` without HTTPS. Any other host needs HTTPS.
 
 ## Files
 
-- `hamdrm-worker.js`: loads `hamdrm.mjs` and runs the receiver and encoder off the main thread.
+- `app.js`, `index.html`, `style.css`: the UI.
+- `hamdrm-worker.js`: loads `hamdrm.mjs` and runs the receiver, the modem encoder and the JPEG 2000 codec off the main thread. It ignores incoming audio while we transmit, so our own signal isn't decoded back through the radio's monitor.
 - `capture-worklet.js`: AudioWorklet that sends sound-card audio to the worker in 100 ms chunks, resampling to 48 kHz if needed.
-- `app.js`, `index.html`, `style.css`: the test UI.
+- `settings.js`: station settings in localStorage. Inputs with `data-setting="key"` are bound to them.
+- `ptt.js`: PTT. The methods are none, VOX, and the RTS or DTR line of a serial port via Web Serial (a USB interface or the radio's own USB port). Lines are dropped as soon as a port opens, because many systems raise them on open, which would key some radios. PTT is also released when the page closes.
+- `picture.js`: scaling and compression. JPEG 2000 uses OpenJPEG's rate control. For JPEG, the browser's encoder has no size target, so it searches for the highest quality that fits.
+- `store.js`: the received-files store in IndexedDB.
 
 ## Notes
 
 - Capture switches off echo cancellation, noise suppression and auto-gain. Those filters are built for voice and would wreck a data signal.
-- Tested so far in Chromium (the Claude desktop browser pane): self-test, encode → WAV → decode. Live sound-card RX/TX, Safari and Firefox are untested.
+- Choosing the output device needs `AudioContext.setSinkId` (Chrome and Edge). Other browsers play to the system default output, and the page says so.
+- Web Serial PTT needs Chrome or Edge on a desktop OS.
+- **Tested** in Chromium (the Claude desktop browser pane):
+  - self-test (JPEG 2000);
+  - picture preparation in each format, size and mode;
+  - our own TX decoded back;
+  - the off-air EasyPal recording;
+  - settings and gallery surviving a reload;
+  - PTT error handling with no port.
+- **Not tested yet:** real radio TX audio, serial PTT on hardware, live sound-card RX on the air, Safari and Firefox.

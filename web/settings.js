@@ -1,0 +1,57 @@
+// Station settings, kept in localStorage. Inputs with data-setting="key" are bound both ways.
+const KEY = 'easypal-next.settings';
+
+export const defaults = {
+  callsign: '',
+  inputDevice: '',
+  outputDevice: '',
+  txLevelDb: -6,
+  pttMethod: 'none',      // none | vox | rts | dtr
+  pttBaud: 9600,
+  pttLeadMs: 200,         // key, wait, then start audio
+  pttTailMs: 200,         // audio ends, wait, then unkey
+  mode: 1, qam: 1, bandwidth: 1, interleave: 1,
+  picFormat: 'jp2',       // jp2 | jpeg | raw
+  picMaxSide: 640,
+  picTargetKb: 15,
+};
+
+export const settings = { ...defaults, ...safeLoad() };
+
+function safeLoad() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
+}
+
+const listeners = new Set();
+export function onSettingsChange(fn) { listeners.add(fn); }
+
+export function save(changes = {}) {
+  Object.assign(settings, changes);
+  try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* private mode: keep in memory */ }
+  listeners.forEach((fn) => fn(changes));
+}
+
+function readInput(el) {
+  if (el.type === 'checkbox') return el.checked;
+  if (el.type === 'number' || el.type === 'range' || el.dataset.number !== undefined) return Number(el.value);
+  return el.value;
+}
+
+// Fill bound inputs from settings and save on change.
+export function bindSettings(root = document) {
+  for (const el of root.querySelectorAll('[data-setting]')) {
+    const key = el.dataset.setting;
+    if (el.type === 'checkbox') el.checked = !!settings[key];
+    else el.value = settings[key];
+    el.addEventListener(el.tagName === 'INPUT' && el.type !== 'checkbox' ? 'input' : 'change', () => {
+      let v = readInput(el);
+      if (key === 'callsign') { v = v.toUpperCase().replace(/[^A-Z0-9/]/g, ''); el.value = v; }
+      save({ [key]: v });
+    });
+  }
+}
+
+// Re-apply a setting to its inputs, e.g. after a device list is rebuilt.
+export function refreshBound(key, root = document) {
+  for (const el of root.querySelectorAll(`[data-setting="${key}"]`)) el.value = settings[key];
+}

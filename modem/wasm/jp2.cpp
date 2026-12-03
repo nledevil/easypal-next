@@ -1,8 +1,8 @@
-// JPEG 2000 (.jp2 / .j2k) to 8-bit RGBA with OpenJPEG. EasyPal sends pictures as JPEG 2000,
+// JPEG 2000 (.jp2 / .j2k) to and from 8-bit RGBA with OpenJPEG. EasyPal sends pictures as JPEG 2000,
 // which browsers cannot show; the web app turns the result into a PNG.
 // Truncated files (missing segments) still decode, at lower quality, as JPEG 2000 allows.
 
-#include "jp2_decode.h"
+#include "jp2.h"
 
 #include <openjpeg.h>
 
@@ -135,4 +135,98 @@ bool decodeJp2(const uint8_t* data, size_t size, Jp2Image& out)
     opj_destroy_codec(codec);
     opj_stream_destroy(stream);
     return ok;
+}
+
+// ---------------------------------------------------------------- encoder
+
+namespace {
+
+struct OutStream {
+    std::vector<uint8_t> bytes;
+    size_t pos = 0;
+};
+
+OPJ_SIZE_T writeFn(void* buf, OPJ_SIZE_T n, void* user)
+{
+    auto* s = static_cast<OutStream*>(user);
+    if (s->pos + n > s->bytes.size()) s->bytes.resize(s->pos + n);
+    std::memcpy(s->bytes.data() + s->pos, buf, n);
+    s->pos += n;
+    return n;
+}
+
+OPJ_OFF_T outSkipFn(OPJ_OFF_T n, void* user)
+{
+    auto* s = static_cast<OutStream*>(user);
+    if (n < 0 && static_cast<size_t>(-n) > s->pos) return -1;
+    s->pos += n;
+    if (s->pos > s->bytes.size()) s->bytes.resize(s->pos);
+    return n;
+}
+
+OPJ_BOOL outSeekFn(OPJ_OFF_T n, void* user)
+{
+    auto* s = static_cast<OutStream*>(user);
+    if (n < 0) return OPJ_FALSE;
+    s->pos = static_cast<size_t>(n);
+    if (s->pos > s->bytes.size()) s->bytes.resize(s->pos);
+    return OPJ_TRUE;
+}
+
+}  // namespace
+
+std::vector<uint8_t> encodeJp2(const uint8_t* rgba, unsigned width, unsigned height, size_t maxBytes)
+{
+    if (width == 0 || height == 0 || maxBytes < 256) return {};
+
+    opj_image_cmptparm_t comp[3];
+    std::memset(comp, 0, sizeof comp);
+    for (auto& c : comp) {
+        c.dx = c.dy = 1;
+        c.w = width;
+        c.h = height;
+        c.prec = 8;
+        c.sgnd = 0;
+    }
+    opj_image_t* img = opj_image_create(3, comp, OPJ_CLRSPC_SRGB);
+    if (!img) return {};
+    img->x0 = img->y0 = 0;
+    img->x1 = width;
+    img->y1 = height;
+    const size_t n = static_cast<size_t>(width) * height;
+    for (size_t i = 0; i < n; ++i)
+        for (int c = 0; c < 3; ++c) img->comps[c].data[i] = rgba[i * 4 + c];
+
+    opj_cparameters_t p;
+    opj_set_default_encoder_parameters(&p);
+    p.tcp_numlayers = 1;
+    p.cp_disto_alloc = 1;  // rate given as a compression ratio
+    p.tcp_rates[0] = std::max(1.0f, static_cast<float>(n * 3) / static_cast<float>(maxBytes));
+    p.max_cs_size = static_cast<int>(maxBytes - 128);  // hard cap on the codestream; the JP2 boxes add ~100 bytes
+    p.irreversible = 1;                         // 9/7 wavelet: lossy, better at low rates
+    p.tcp_mct = 1;                              // RGB -> YCC
+    // Each resolution level halves the picture; the smallest must stay at least a few pixels.
+    int levels = 6;
+    while (levels > 1 && ((width >> (levels - 1)) < 4 || (height >> (levels - 1)) < 4)) --levels;
+    p.numresolution = levels;
+
+    OutStream out;
+    opj_codec_t* codec = opj_create_compress(OPJ_CODEC_JP2);
+    opj_set_info_handler(codec, quiet, nullptr);
+    opj_set_warning_handler(codec, quiet, nullptr);
+    opj_set_error_handler(codec, quiet, nullptr);
+    opj_stream_t* stream = opj_stream_default_create(OPJ_FALSE);
+    opj_stream_set_user_data(stream, &out, nullptr);
+    opj_stream_set_write_function(stream, writeFn);
+    opj_stream_set_skip_function(stream, outSkipFn);
+    opj_stream_set_seek_function(stream, outSeekFn);
+
+    const bool ok = opj_setup_encoder(codec, &p, img) && opj_start_compress(codec, img, stream) &&
+                    opj_encode(codec, stream) && opj_end_compress(codec, stream);
+
+    opj_stream_destroy(stream);
+    opj_destroy_codec(codec);
+    opj_image_destroy(img);
+    if (!ok) return {};
+    return out.bytes;
 }

@@ -6,6 +6,7 @@
 //   rx.setCallbacks((file) => {...}, (status) => {...});   // file: { name, callsign, data: Uint8Array }
 //   rx.push(float32Samples48k);
 //   const img = m.decodeJp2(bytes);   // JPEG 2000 -> { width, height, data: Uint8ClampedArray RGBA } or null
+//   const jp2 = m.encodeJp2(rgba, width, height, maxBytes);   // RGBA -> .jp2 bytes (Uint8Array), or null
 //
 // Run it in a Web Worker: push() does the DSP synchronously.
 
@@ -20,7 +21,7 @@
 #include <memory>
 
 #include "hamdrm/modem.h"
-#include "jp2_decode.h"
+#include "jp2.h"
 
 using emscripten::val;
 
@@ -102,6 +103,17 @@ val decodeJp2Js(const val& bytes)
     return out;
 }
 
+val encodeJp2Js(const val& rgba, unsigned width, unsigned height, double maxBytes)
+{
+    const std::vector<uint8_t> in = emscripten::convertJSArrayToNumberVector<uint8_t>(rgba);
+    if (in.size() < static_cast<size_t>(width) * height * 4) return val::null();
+    const std::vector<uint8_t> jp2 = encodeJp2(in.data(), width, height, static_cast<size_t>(maxBytes));
+    if (jp2.empty()) return val::null();
+    val out = val::global("Uint8Array").new_(jp2.size());
+    out.call<void>("set", val(emscripten::typed_memory_view(jp2.size(), jp2.data())));
+    return out;
+}
+
 class Receiver {
 public:
     Receiver()
@@ -161,6 +173,7 @@ EMSCRIPTEN_BINDINGS(hamdrm)
 {
     emscripten::function("encode", &encode);
     emscripten::function("decodeJp2", &decodeJp2Js);
+    emscripten::function("encodeJp2", &encodeJp2Js);
     emscripten::constant("sampleRate", hamdrm::kAudioSampleRate);
     emscripten::class_<Receiver>("Receiver")
         .constructor<>()

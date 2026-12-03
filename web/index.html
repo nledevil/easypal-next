@@ -3,13 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>EasyPal Next — modem test</title>
+  <title>EasyPal Next</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header>
-    <h1>EasyPal Next <span class="sub">HamDRM modem test page</span></h1>
-    <div id="modem-state" class="pill">Loading modem…</div>
+    <h1>EasyPal Next <span class="sub">HamDRM digital SSTV</span></h1>
+    <div class="row">
+      <span id="station-call" class="pill">No callsign set</span>
+      <span id="tx-state" class="pill">RX</span>
+      <div id="modem-state" class="pill">Loading modem…</div>
+    </div>
   </header>
 
   <main>
@@ -17,59 +21,112 @@
       <div class="row">
         <h2>Receive</h2>
         <button id="listen">Start listening</button>
-        <label class="inline">Input <select id="input-device"><option value="">Default</option></select></label>
         <span class="meter">SNR <b id="snr">–</b> dB</span>
         <span class="meter">Sync <b id="sync" class="dot"></b></span>
+        <span id="rx-status" class="status grow"></span>
       </div>
-      <canvas id="waterfall" width="1024" height="220" aria-label="Waterfall, 0 to 3 kHz"></canvas>
+      <canvas id="waterfall" width="1024" height="200" aria-label="Waterfall, 0 to 3 kHz"></canvas>
       <div class="scale"><span>0</span><span>500</span><span>1000</span><span>1500</span><span>2000</span><span>2500</span><span>3000 Hz</span></div>
       <div class="row">
-        <label class="file">Decode a WAV file <input id="wav-file" type="file" accept=".wav,audio/wav"></label>
-        <span id="rx-status" class="status"></span>
+        <label class="inline">Decode a recording <input id="wav-file" type="file" accept="audio/*,.wav"></label>
       </div>
     </section>
 
     <section class="panel">
       <h2>Transmit</h2>
       <label>Picture or file <input id="tx-file" type="file"></label>
+      <div id="tx-preview" class="preview" hidden><img alt="Picture as it will be sent"></div>
       <div class="grid">
-        <label>Callsign <input id="callsign" value="N0CALL" maxlength="9" autocapitalize="characters"></label>
+        <label>Format
+          <select id="pic-format" data-setting="picFormat">
+            <option value="jp2">JPEG 2000 (EasyPal)</option>
+            <option value="jpeg">JPEG</option>
+            <option value="raw">Send file unchanged</option>
+          </select>
+        </label>
+        <label>Largest side
+          <select id="pic-max" data-setting="picMaxSide" data-number>
+            <option value="320">320 px</option><option value="480">480 px</option>
+            <option value="640">640 px</option><option value="800">800 px</option>
+            <option value="1024">1024 px</option><option value="0">Keep size</option>
+          </select>
+        </label>
+        <label>Target size <span class="inline-input"><input id="pic-kb" type="number" min="2" max="500" step="1" data-setting="picTargetKb"> KB</span></label>
         <label>Mode
-          <select id="mode">
+          <select id="mode" data-setting="mode" data-number>
             <option value="0">A — good conditions</option>
-            <option value="1" selected>B — default</option>
+            <option value="1">B — default</option>
             <option value="2">E — bad multipath</option>
           </select>
         </label>
         <label>QAM
-          <select id="qam"><option value="0">4</option><option value="1" selected>16</option><option value="2">64</option></select>
+          <select id="qam" data-setting="qam" data-number><option value="0">4</option><option value="1">16</option><option value="2">64</option></select>
         </label>
         <label>Bandwidth
-          <select id="bandwidth"><option value="0">2.3 kHz</option><option value="1" selected>2.5 kHz</option></select>
+          <select id="bandwidth" data-setting="bandwidth" data-number><option value="0">2.3 kHz</option><option value="1">2.5 kHz</option></select>
+        </label>
+        <label>Interleave
+          <select id="interleave" data-setting="interleave" data-number><option value="0">Long</option><option value="1">Short</option></select>
         </label>
       </div>
+      <p id="tx-summary" class="summary"></p>
       <div class="row">
-        <button id="encode" disabled>Encode</button>
-        <button id="play" disabled>Play to radio</button>
-        <a id="download" class="button disabled" download>Download WAV</a>
+        <button id="transmit" disabled>Transmit</button>
+        <a id="download" class="button secondary disabled" download>Download WAV</a>
       </div>
       <p id="tx-status" class="status"></p>
     </section>
 
     <section class="panel">
-      <h2>Self-test</h2>
-      <p class="hint">Draws a test picture, encodes it, decodes the audio, and checks the result matches. Runs entirely in this browser; no radio needed.</p>
-      <button id="selftest" disabled>Run self-test</button>
-      <p id="selftest-status" class="status"></p>
+      <h2>Station setup</h2>
+      <div class="grid">
+        <label>Callsign <input id="callsign" data-setting="callsign" maxlength="9" autocapitalize="characters" placeholder="Required to transmit"></label>
+        <label>TX level <span class="inline-input"><input id="tx-level" type="range" min="-30" max="0" step="1" data-setting="txLevelDb"> <b id="tx-level-db"></b></span></label>
+        <label>Audio in (from radio) <select id="input-device" data-setting="inputDevice"><option value="">Default</option></select></label>
+        <label>Audio out (to radio) <select id="output-device" data-setting="outputDevice"><option value="">Default</option></select></label>
+      </div>
+      <p id="devices-hint" class="hint">Device names appear after you allow microphone access (Start listening).</p>
+      <div class="grid">
+        <label>PTT
+          <select id="ptt-method" data-setting="pttMethod">
+            <option value="none">None (key by hand)</option>
+            <option value="vox">VOX (radio keys on audio)</option>
+            <option value="rts">Serial port RTS</option>
+            <option value="dtr">Serial port DTR</option>
+          </select>
+        </label>
+        <label>PTT port
+          <span class="inline-input"><button id="ptt-port" class="secondary">Choose port…</button> <span id="ptt-port-name" class="hint"></span></span>
+        </label>
+        <label>Key-up delay <span class="inline-input"><input type="number" min="0" max="2000" step="50" data-setting="pttLeadMs"> ms</span></label>
+        <label>Release delay <span class="inline-input"><input type="number" min="0" max="2000" step="50" data-setting="pttTailMs"> ms</span></label>
+      </div>
+      <div class="row">
+        <button id="ptt-test" class="secondary">Test PTT (1 s)</button>
+        <span id="ptt-status" class="status"></span>
+      </div>
     </section>
 
     <section class="panel wide">
-      <h2>Received</h2>
+      <div class="row">
+        <h2>Received</h2>
+        <span id="gallery-count" class="hint grow"></span>
+        <button id="gallery-clear" class="secondary" disabled>Clear all</button>
+      </div>
       <div id="gallery" class="gallery"><p class="hint">Nothing received yet.</p></div>
     </section>
+
+    <details class="panel wide">
+      <summary><h2>Self-test</h2></summary>
+      <p class="hint">Draws a test picture, encodes it, decodes the audio, and checks the result matches. Runs entirely in this browser; nothing is transmitted.</p>
+      <div class="row">
+        <button id="selftest" disabled>Run self-test</button>
+        <span id="selftest-status" class="status"></span>
+      </div>
+    </details>
   </main>
 
-  <footer>GPL-3.0. Modem from QSSTV (ON4QZ), based on Dream (TU Darmstadt) and RXAMADRM (PA0MBO). EasyPal by Erik Sundstrup VK4AES.</footer>
+  <footer>GPL-3.0. Modem from QSSTV (ON4QZ), based on Dream (TU Darmstadt) and RXAMADRM (PA0MBO). JPEG 2000 by OpenJPEG. EasyPal by Erik Sundstrup VK4AES.</footer>
   <script type="module" src="app.js"></script>
 </body>
 </html>

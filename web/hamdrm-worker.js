@@ -3,18 +3,21 @@
 // in:  {type:'rx', samples: Float32Array}         48 kHz audio for the receiver
 //      {type:'rxPort'} + MessagePort transfer      same, but straight from the capture worklet
 //      {type:'resetRx'}
-//      {type:'encode', id, bytes: Uint8Array, name, opts}
+//      {type:'txActive', on}                           pause the receiver while we transmit
+//      {type:'encode', id, bytes: Uint8Array, name, opts}      -> result: Int16Array, 48 kHz audio
+//      {type:'encodeJp2', id, rgba, width, height, maxBytes}   -> result: Uint8Array .jp2 file
 // out: {type:'ready', sampleRate}
 //      {type:'file', name, callsign, data: Uint8Array, preview?: Blob}   preview: PNG of a JPEG 2000 picture
 //      {type:'status', text}
 //      {type:'stats', snr, sync}
-//      {type:'encoded', id, pcm: Int16Array} | {type:'error', id, message}
+//      {type:'result', id, value} | {type:'error', id, message}
 
 import createHamdrm from './wasm/hamdrm.mjs';
 
 const m = await createHamdrm();
 let rx = null;
 let lastStats = 0;
+let txActive = false;
 
 // EasyPal sends pictures as JPEG 2000, which browsers cannot show: decode them to PNG here.
 async function jp2Preview(name, data) {
@@ -42,12 +45,22 @@ function newReceiver() {
 }
 
 function pushRx(samples) {
+  if (txActive) return;   // our own signal coming back through the radio's monitor
   if (!rx) newReceiver();
   rx.push(samples);
   const now = performance.now();
   if (now - lastStats > 250) {
     lastStats = now;
     postMessage({ type: 'stats', snr: rx.snr(), sync: rx.frameSync() });
+  }
+}
+
+function reply(id, fn) {
+  try {
+    const value = fn();
+    postMessage({ type: 'result', id, value }, value?.buffer ? [value.buffer] : []);
+  } catch (err) {
+    postMessage({ type: 'error', id, message: err?.message || String(err) });
   }
 }
 
@@ -63,13 +76,18 @@ onmessage = (e) => {
     case 'resetRx':
       newReceiver();
       break;
+    case 'txActive':
+      txActive = !!msg.on;
+      break;
     case 'encode':
-      try {
-        const pcm = m.encode(msg.bytes, msg.name, msg.opts);
-        postMessage({ type: 'encoded', id: msg.id, pcm }, [pcm.buffer]);
-      } catch (err) {
-        postMessage({ type: 'error', id: msg.id, message: String(err) });
-      }
+      reply(msg.id, () => m.encode(msg.bytes, msg.name, msg.opts));
+      break;
+    case 'encodeJp2':
+      reply(msg.id, () => {
+        const out = m.encodeJp2(msg.rgba, msg.width, msg.height, msg.maxBytes);
+        if (!out) throw new Error('JPEG 2000 encoding failed');
+        return out;
+      });
       break;
   }
 };
