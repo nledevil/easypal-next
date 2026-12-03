@@ -1,0 +1,100 @@
+# EasyPal Next — plan
+
+EasyPal (last release 07-Oct-2014) is a Windows-only Delphi app for sending pictures and files over HF radio using HamDRM, a digital mode adapted from Digital Radio Mondiale. Its developer has died and the program is unmaintained. This project rebuilds it and stays compatible on the air with stations still running EasyPal.
+
+**Direction (decided 2026-12-03):** a **multi-mode web app** that runs in any modern browser using the computer's sound card. It has one shell (waterfall, audio, PTT/CAT, log, settings) with the digital modes as plugins. **EasyPal comes first**, then the other modes in phases (see "Multi-mode roadmap"). Desktop builds come later, as the same web app in a thin native wrapper.
+
+## What the original is made of
+
+| File | What it is | Rebuild approach |
+|---|---|---|
+| `EasyPal.exe` | Delphi 7-era GUI: screens, file handling, BSR, chat, repeater, FTP, forms | Rewrite. Use `reference/forms/*.dfm` and `reference/event-handlers.txt` as the feature spec |
+| `run.dll` | Really `hamdrm.dll` (Francesco Lanza HB9TLK), the OFDM modem, derived from Dream | Replace with the HamDRM code from QSSTV (GPL-3) |
+| `rscoder.dll` | Reed-Solomon file protection (RS1–RS4) | Reimplement; the format must match EasyPal's on the air |
+| `inpout32.dll` | Raw parallel/serial port I/O for PTT | Drop. Use serial RTS/DTR, CAT (Hamlib), or VOX |
+| `c16/c32/zip/unzip/ftps/iview.exe` | Helper tools | Replace with libraries (zlib/libzip, libcurl, Qt image I/O) |
+
+The `run.dll` exports are the modem API that the GUI was written against. Mirror them in the new modem layer: `SetParams/GetParams`, `SetFileTX`, `ControlTX/ControlRX`, `GetState`, `GetSNR`, `GetSpectrum`, `GetFAC/GetMSC`, `SendBSR/GetBSR`, `SetPTT`, `SetCall`, audio-device enumeration, and others.
+
+## Stack
+
+- **Modems:** C/C++ compiled to WebAssembly with Emscripten. Each mode runs in a Web Worker behind one interface: audio in → decodes and events out; message or file in → audio out. The same code also builds natively, for the CLI tests and the desktop wrapper.
+- **Web shell:** TypeScript. Web Audio (`getUserMedia` with echo cancellation, noise suppression and auto-gain off; AudioWorklet for capture and playback), a canvas waterfall, IndexedDB/OPFS for received files and the log.
+- **PTT/CAT:** VOX everywhere, plus Web Serial (Chrome/Edge) for RTS/DTR and CAT. Hamlib does not run in a browser, so either common radios get their own CAT code or an optional local helper bridges to rigctld.
+- **Companion server (small, optional):** FTP relay for hybrid mode, UDP relay for PSK Reporter spots, and a time reference for the slotted modes.
+- **Desktop later:** the web app inside a native wrapper (for example Tauri) that adds native FTP, serial and audio-device selection.
+- **Licence: GPL-3.0.** The QSSTV, fldigi and WSJT-X code is GPL-3, and ft8_lib is MIT.
+
+Modem sources to evaluate: upstream https://github.com/ON4QZ/QSSTV, the Qt 6 fork https://github.com/tomtastic/QSSTV and the macOS fork https://github.com/MarioKlebsch/QSSTV-macos.
+
+## Feature inventory (from the recovered menus and forms)
+
+**Core (MVP)**
+- Setup: callsign, soundcard in/out, PTT (serial RTS/DTR, CAT, VOX)
+- TX modes: quick presets A/B/E with 2.4 kHz bandwidth, HI/LO, QAM 4/16/64, interleave 12/24
+- Picture TX/RX with downsize options, progressive RX display, actual-size view
+- Reed-Solomon encode levels RS1–RS4
+- BSR (bad segment report): automatic mode, send BSR, fix/repair from replies
+- Repeat header, "wait TX while QRM", tag RX files with callsign/time/mode
+- Waterfall, SNR, spectrum, level meters
+- RX/TX file folders, replay last RX, session and station logs, tune, CW ID
+
+**Phase 2**
+- Text messages, chat, add text overlay to TX pictures
+- Forms: Default, ICS-213 (three variants), MARS
+- Picture in waterfall, effects and colour adjust, print, scanner capture (TWAIN)
+- Languages: EN, ZH, DA, NL, FR, DE, IT, JA, PL, PT, RU, ES, user-defined (original files are in `reference/original-files/sd/.../misc/Language.*`)
+
+**Hybrid mode (required; built right after the MVP)**
+
+How it works: the sender uploads the encoded file to an FTP server, and only a short HamDRM transmission goes over the air. That transmission carries the file name plus the server host, login, password and directory, all encrypted. The receiving station decodes it, downloads the file from the server, and treats it as a normal received file. A full picture then takes seconds of airtime instead of minutes.
+
+- Server layout (from the QSSTV docs): root-level directories `HybridFiles1/`, plus `RxOkNotifications1/` and `OnlineCallsigns1/` for QSSTV extras. EasyPal itself only used `HybridFiles1`. The binary confirms `/HybridFiles1/` and `cd /HybridFiles1`.
+- Original EasyPal options to reproduce: Hybrid on/off, "User Defined Server", "TX with received server", "Do NOT upload Hybrid pics to my site", "Ignore Hybrid pics in normal mode", "Upload direct to FTP. No TX", accept/reject incoming hybrid files, the `\Hybrid\` receive folder and purge-on-shutdown. Handlers: `Hybrid1Click`, `hybridPics1Click`, `RejectHybrid1Click`.
+- **The default server is gone.** EasyPal used Erik's own server (vk4aes.com), which was switched off after he died. The new app must ship with no hard-coded server: users configure their own, such as a qsl.net callsign account (`ftp.qsl.net`) or a club server. We could optionally run a community server.
+- **Interop:** because the server details travel inside the transmission, old EasyPal and QSSTV stations can fetch our hybrid files from any server, and we can fetch theirs. The encryption and header format must match bit-for-bit. Take it from QSSTV's source, which made BSR and hybrid compatible with EasyPal, and verify it against a real EasyPal hybrid recording.
+- **Security:** the over-the-air "encryption" is obfuscation, and anyone running the software can recover the credentials. Recommend a dedicated, low-privilege, upload-only FTP account and say so in the UI.
+- **Protocol constraint:** old stations only speak plain FTP. Keep plain FTP for compatibility, and consider an optional HTTPS/SFTP transport later, used only when both stations run EasyPal Next.
+
+**Phase 3 (network and repeater; the old web endpoints need verifying because they may be gone)**
+- Digital repeater mode: interrogate, directories, remote control, beacon. EasyPal does not allow repeater and hybrid modes at the same time.
+- FTP auto-upload of received pictures, ONAIR status, banned callsigns
+- Webcam picture TX, email via repeater, weather maps (the original used Australian state maps)
+
+## Multi-mode roadmap
+
+| Phase | Modes | Source | Notes |
+|---|---|---|---|
+| 1 | EasyPal / HamDRM | QSSTV (vendored) | In progress |
+| 2 | FT8, FT4 | ft8_lib (MIT, C) or ft8ts (GPL-3, TS port of WSJT-X 2.7) | Benchmark decode sensitivity against WSJT-X on the same recordings before choosing. Needs UTC accurate to well under a second (measure and correct the offset) |
+| 3 | CW, RTTY, PSK31/63, Olivia, Contestia, MFSK, THOR | fldigi modems (C++, GPL-3) | Same shim approach as QSSTV |
+| 4 | WSPR | WSJT-X `wsprd` (C, GPL-3) | 2-minute slots, WSPRnet upload |
+| 5 | Rest of fldigi (DominoEX, MT63, Hell, FSQ, IFKP, NAVTEX, WEFAX…), analog SSTV (QSSTV), JT65/JT9 | fldigi, QSSTV, WSJT-X | JT65/JT9 are Fortran and need porting; low use today |
+
+Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfall, beta June 2026) and e04's ft8js (MIT, ft8_lib compiled to WebAssembly).
+
+## Milestones
+
+1. **Modem spike: done for macOS** (2026-12-03, `modem/`). QSSTV's HamDRM builds as a library with a test CLI, and loopback is byte-identical across modes A/B/E, 4/16/64-QAM and 2.3/2.5 kHz. A Windows build is still to do.
+2. **Modem in the browser: done** (2026-12-03, `web/`). The WebAssembly build's TX audio is bit-identical to native. The test page (self-test, encode → WAV → decode) passes in Chromium. Live sound-card use, Safari and Firefox are untested.
+3. **Interop test:** decode a WAV recorded from real EasyPal, and have EasyPal (running under Wine/CrossOver or on a Windows PC) decode our TX WAV. Repeat for RS1–RS4 and BSR.
+4. **Web MVP:** live sound card RX/TX, waterfall, PTT (VOX/Web Serial), received-file gallery, setup.
+5. **Hybrid mode:** FTP upload/download, the encrypted over-the-air header, and an interop test with EasyPal/QSSTV against a test FTP server.
+6. Remaining EasyPal features (forms, chat, BSR UI, repeater), then multi-mode phases 2–5.
+7. Desktop wrapper, packaging and signing.
+
+## Reference material in this repo
+
+- `reference/forms/` contains all 19 recovered Delphi form layouts as text DFM. `TFORM1.dfm` is the main window.
+- `reference/event-handlers.txt` lists every UI event and the handler name it maps to.
+- `reference/original-files/` holds the unpacked installer, which is kept out of git because the binaries are not ours to redistribute.
+- `reference/tools/dfm_extract.py` is the DFM resource extractor (needs `pefile`).
+
+## Notes
+
+- **Licensing (open question).** The user reports that EasyPal is MIT-licensed, but the source of that hasn't been recorded here yet. Save the licence text and where it came from in `reference/LICENSE-EasyPal.txt`. The 2014 binary contains no MIT text. Its About box credits the Dream DRM software (TU Darmstadt), then HB9TLK's HamDRM, and then says "This software is governed by the GNU General Public License (GPL)".
+  - Either way the new app can be GPL-3, since MIT and GPL-2+ code can both go into a GPL-3 project. If EasyPal's own code is MIT, porting its logic (hybrid header, BSR, file handling) from the decompiled binary or any released source is fine with attribution.
+  - The modem is GPL regardless, because HamDRM is derived from Dream.
+  - The binary also bundles third-party pieces that any EasyPal licence does not cover: ImageEn (commercial Delphi imaging library; not needed, Qt replaces it), IrfanView (freeware, external), Info-ZIP, libpng and zlib.
+- **Licence problem in QSSTV's receiver:** `drmrx/ludcmp.cpp`, `lubksb.cpp` and `nrutil.cpp` are Numerical Recipes routines. Their licence does not allow redistributing them as source, so they are not GPL-compatible. Replace them with our own LU solver or Eigen (MPL-2) before any release.
+- Credit the original authors in About: Erik Sundstrup VK4AES (EasyPal; confirm credits before release), Francesco Lanza HB9TLK (HamDRM) and the Dream project. Third-party libraries: QSSTV (GPL-3), FFTW (GPL-2+), Qt (LGPL-3), and OpenJPEG (BSD-2-Clause), which decodes JPEG 2000 in the browser.

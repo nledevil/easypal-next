@@ -1,0 +1,59 @@
+# hamdrm modem
+
+The HamDRM modem used by EasyPal Next. It wraps QSSTV's DRM code (vendored, unmodified apart from marked fixes, in `../third_party/qsstv`) behind a small API: `include/hamdrm/modem.h`.
+
+- **TX:** `hamdrm::encodeFile(data, name, params)` returns 48 kHz mono int16 audio. QSSTV's Dream-derived transmitter.
+- **RX:** `hamdrm::Receiver` takes 48 kHz audio through `push()` and calls `onFile` for each completed file. QSSTV's receiver, based on PA0MBO's RXAMADRM. It uses global state, so only one `Receiver` can exist at a time.
+
+## Build
+
+```bash
+brew install cmake fftw qt
+cmake -S . -B build -DCMAKE_PREFIX_PATH=/opt/homebrew/opt/qt
+cmake --build build -j8
+```
+
+## WebAssembly build
+
+Needs Emscripten 5.0.5 (`~/emsdk`) and Qt 6.12.1 for WebAssembly (`~/Qt/6.12.1/wasm_singlethread`, installed with `aqt install-qt all_os wasm 6.12.1 wasm_singlethread`). The Emscripten version must match the one Qt was built with (`QT_EMCC_VERSION`).
+
+```bash
+source ~/emsdk/emsdk_env.sh
+wasm/build-fftw.sh                       # once: FFTW 3.3.10 for wasm -> wasm/deps/fftw
+wasm/build-openjpeg.sh                   # once: OpenJPEG 2.5.4 for wasm -> wasm/deps/openjpeg
+cmake -S . -B build-wasm \
+  -DCMAKE_TOOLCHAIN_FILE=$HOME/Qt/6.12.1/wasm_singlethread/lib/cmake/Qt6/qt.toolchain.cmake \
+  -DQT_HOST_PATH=/opt/homebrew/opt/qt -DCMAKE_BUILD_TYPE=Release
+cmake --build build-wasm -j8             # -> build-wasm/hamdrm.mjs + hamdrm.wasm
+node wasm/test/roundtrip.mjs build-wasm/hamdrm.mjs picture.jpg native-tx.wav out/
+```
+
+The JS API is documented at the top of `wasm/hamdrm_wasm.cpp`. `hamdrm.wasm` is 8.1 MB, most of it Qt Core.
+
+The web build also has `decodeJp2(bytes)`, which uses OpenJPEG (BSD-2-Clause) to decode JPEG 2000 to RGBA. EasyPal sends pictures as JPEG 2000, which browsers can't display. Its output matches `opj_decompress` pixel for pixel. Non-strict mode is on, so a truncated file still decodes at lower quality: with a third of the BBC test card's bytes, the picture is recognisable.
+
+## Test CLI
+
+```bash
+./build/hamdrm-cli encode picture.jpg tx.wav --mode B --qam 16 --bw 2500 --call N0CALL
+./build/hamdrm-cli decode tx.wav received/
+```
+
+Set `HAMDRM_DEBUG=1` to print receiver state once a second, QSSTV's internal log lines, and decoder events.
+
+## How it is wired
+
+- `shim/` holds stand-ins for QSSTV application headers (config, dispatcher, logbook, synth, sound). They sit ahead of QSSTV's headers on the include path, so the modem sources compile without QSSTV's GUI.
+- `src/sinks.cpp` captures TX samples (QSSTV's `synthesizer::writeBuffer`) and turns the decoder's Qt events into callbacks.
+- `src/modem.cpp` repeats QSSTV's `soundBase` capture and `drmRx::run()` steps without the GUI.
+
+## Status (2026-12-03)
+
+- Loopback is byte-identical for modes A/B/E, 4/16/64-QAM, and 2.3/2.5 kHz bandwidth.
+- Fixed a Qt 6 bug in QSSTV's MOT header parser (`sourcedecoder.cpp`): a pointer went stale after `QByteArray::remove(0,n)`, so every received file name was empty.
+- Real off-air recording decoded: SigIDWiki's EasyPal sample ([WinDRM page](https://www.sigidwiki.com/wiki/WinDRM), `Digitalsstv.mp3`, 14.236 MHz). Result: `150404195354-BBC-Test.jp2` from BBCT3ST, mode A / 2.5 kHz / 64-QAM / long interleave, all 199 segments, MER 24–30 dB. Native and wasm give identical bytes. The picture is JPEG 2000. macOS `sips` won't open it; OpenJPEG decodes it cleanly, and the web gallery now shows it.
+- A second SigIDWiki sample (`2020-12-04T18_30_38Z_3729.8kHz.wav`, ["Digital SSTV?"](https://www.sigidwiki.com/wiki/Digital_SSTV%3F)) never locks. Its signal is about 3.1 kHz wide, wider than HamDRM's 2.5 kHz, so it is probably a different mode.
+- Not yet tested: noise and fading, Reed-Solomon (`.rs1`–`.rs4`), BSR, hybrid, and EasyPal decoding our TX.
+- Depends on Qt Core and FFTW only. Gui, Widgets and Network were removed with small shims: `QApplication` maps to `QCoreApplication`, a file-extension `QImage` check stands in for the real one, and the FTP helper is replaced by the `onHybridRequest` callback.
+- WebAssembly build works: its TX audio is bit-identical to native, it decodes native TX byte-for-byte, and it decodes at about 230× real time. Qt's wasm event dispatcher uses `window.setTimeout`, which a Web Worker lacks, so the browser build installs a manual dispatcher instead.
+- Vendored QSSTV patches so far (all marked `easypal-next:`): the Qt 6 stale-pointer fix in the MOT header parser, and one include swap in `sourcedecoder.cpp`.

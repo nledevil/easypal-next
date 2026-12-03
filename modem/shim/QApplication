@@ -1,0 +1,6 @@
+#pragma once
+// QSSTV's modem only uses QApplication for postEvent/processEvents/qApp, which Qt Core
+// provides. Mapping it here keeps the modem free of Qt Widgets (needed for WebAssembly).
+// A macro rather than an alias, because some QSSTV headers forward-declare QApplication.
+#include <QCoreApplication>
+#define QApplication QCoreApplication

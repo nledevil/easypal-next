@@ -1,0 +1,13 @@
+#pragma once
+// QSSTV's decoder only uses QImage::load() to tell received pictures from text files.
+// This stand-in keeps the modem free of Qt Gui; the app renders images itself.
+#include <QFileInfo>
+#include <QString>
+class QImage {
+public:
+    bool load(const QString& fileName)
+    {
+        const QString ext = QFileInfo(fileName).suffix().toLower();
+        return ext != "txt" && ext != "chat";
+    }
+};
