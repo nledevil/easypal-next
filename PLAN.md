@@ -82,12 +82,12 @@ Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfal
    - station setup saved in the browser: callsign, audio in/out, TX level;
    - PTT: none, VOX, or serial RTS/DTR through Web Serial;
    - picture preparation as JPEG 2000 (EasyPal's format, OpenJPEG in wasm) or JPEG, at a target size, with exact airtime;
-   - received gallery kept in IndexedDB.
+   - received gallery kept in IndexedDB;
+   - live reception progress, with the JPEG 2000 picture filling in as segments arrive. Reed-Solomon coded files (`.rs1`–`.rs4`) show progress only, because their data is interleaved across the whole transmission.
 
    Still to do:
    - on-air test with a real radio and a PTT interface;
    - CAT PTT (CI-V and Kenwood/Yaesu text commands);
-   - showing a picture while it is still being received (JPEG 2000 decodes from a partial file; the modem would need to report partial data);
    - a mobile-friendly layout.
 5. **Hybrid mode:** FTP upload/download, the encrypted over-the-air header, and an interop test with EasyPal/QSSTV against a test FTP server.
 6. Remaining EasyPal features (forms, chat, BSR UI, repeater), then multi-mode phases 2–5.

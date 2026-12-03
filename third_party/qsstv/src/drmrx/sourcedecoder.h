@@ -193,6 +193,19 @@ public:
   bool checkSaveImage(QByteArray ba, transportBlock *tbPtr);
   void saveImage(transportBlock *tbPtr);
   bool storeBSR(transportBlock *tb,bool compat);
+  // easypal-next: what has arrived so far of the file now being received, so it can be shown
+  // while it arrives. Read-only. prefix: the segments in order up to the first missing one.
+  struct rxProgress
+  {
+    unsigned int transportID;
+    QString fileName;
+    QString callsign;
+    int received;      // segments with good data
+    int total;         // 0 while unknown
+    bool done;         // already saved
+    QByteArray prefix;
+  };
+  bool currentProgress(rxProgress &p, bool wantPrefix);
 //  bool rxNotifySetup();
 //  bool rxNotifyCheck(QString fn);
 private slots:

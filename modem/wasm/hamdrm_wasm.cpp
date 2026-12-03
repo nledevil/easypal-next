@@ -4,6 +4,7 @@
 //   const pcm = m.encode(bytes, "photo.jpg", { mode: 1, qam: 1, bandwidth: 1, callsign: "N0CALL" }); // Int16Array @ 48 kHz
 //   const rx = new m.Receiver();
 //   rx.setCallbacks((file) => {...}, (status) => {...});   // file: { name, callsign, data: Uint8Array }
+//   rx.setProgressCallback((p) => {...});   // p: { name, callsign, received, total, partial: Uint8Array }
 //   rx.push(float32Samples48k);
 //   const img = m.decodeJp2(bytes);   // JPEG 2000 -> { width, height, data: Uint8ClampedArray RGBA } or null
 //   const jp2 = m.encodeJp2(rgba, width, height, maxBytes);   // RGBA -> .jp2 bytes (Uint8Array), or null
@@ -124,6 +125,19 @@ public:
         rx_->onStatus = [this](const QString& s) {
             if (!onStatus_.isUndefined()) onStatus_(val(s.toStdString()));
         };
+        rx_->onProgress = [this](const hamdrm::RxProgress& p) {
+            if (onProgress_.isUndefined()) return;
+            val obj = val::object();
+            obj.set("name", p.fileName.toStdString());
+            obj.set("callsign", p.callsign.toStdString());
+            obj.set("received", p.received);
+            obj.set("total", p.total);
+            val partial = val::global("Uint8Array").new_(p.partial.size());
+            partial.call<void>("set", val(emscripten::typed_memory_view(
+                p.partial.size(), reinterpret_cast<const uint8_t*>(p.partial.constData()))));
+            obj.set("partial", partial);
+            onProgress_(obj);
+        };
     }
 
     void setCallbacks(val onFile, val onStatus)
@@ -137,6 +151,8 @@ public:
         const std::vector<float> s = emscripten::convertJSArrayToNumberVector<float>(samples);
         rx_->push(s.data(), s.size());
     }
+
+    void setProgressCallback(val onProgress) { onProgress_ = std::move(onProgress); }
 
     double snr() const { return rx_->snr(); }
     bool frameSync() const { return rx_->frameSync(); }
@@ -165,6 +181,7 @@ private:
     std::unique_ptr<hamdrm::Receiver> rx_;
     val onFile_ = val::undefined();
     val onStatus_ = val::undefined();
+    val onProgress_ = val::undefined();
 };
 
 }  // namespace
@@ -178,6 +195,7 @@ EMSCRIPTEN_BINDINGS(hamdrm)
     emscripten::class_<Receiver>("Receiver")
         .constructor<>()
         .function("setCallbacks", &Receiver::setCallbacks)
+        .function("setProgressCallback", &Receiver::setProgressCallback)
         .function("push", &Receiver::push)
         .function("snr", &Receiver::snr)
         .function("frameSync", &Receiver::frameSync);

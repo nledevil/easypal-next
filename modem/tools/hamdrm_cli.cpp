@@ -103,6 +103,15 @@ int main(int argc, char** argv)
         int files = 0;
         hamdrm::Receiver rx(a[3]);
         rx.onStatus = [](const QString& m) { std::printf("  %s\n", qPrintable(m)); };
+        int lastDecile = -1;
+        rx.onProgress = [&](const hamdrm::RxProgress& p) {
+            const int decile = p.total ? p.received * 10 / p.total : -1;   // print every 10%
+            if (decile == lastDecile) return;
+            lastDecile = decile;
+            std::printf("  progress: %s %d/%d segments, %lld bytes usable so far\n",
+                        p.fileName.isEmpty() ? "(name not yet received)" : qPrintable(p.fileName),
+                        p.received, p.total, static_cast<long long>(p.partial.size()));
+        };
         rx.onFile = [&](const hamdrm::ReceivedFile& f) {
             ++files;
             std::printf("RECEIVED %s from %s -> %s\n", qPrintable(f.fileName), qPrintable(f.callsign), qPrintable(f.savedPath));

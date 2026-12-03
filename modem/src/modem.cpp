@@ -2,6 +2,7 @@
 #include "hamdrm/modem.h"
 
 #include <QCoreApplication>
+#include <QRegularExpression>
 #include <QDir>
 #include <QFileInfo>
 #include <algorithm>
@@ -51,6 +52,11 @@ struct Receiver::Impl {
     downsampleFilter decimator{DOWNSAMPLESIZE, true};   // same 48 -> 12 kHz filter QSSTV's sound input uses
     std::vector<short> block;                          // 48 kHz samples waiting for a full block
     float resampled[2 * DRMBUFSIZE];
+    // Last progress reported, so onProgress fires only when something changed.
+    unsigned int lastTransport = ~0u;
+    int lastReceived = -1;
+    int lastTotal = -1;
+    QString lastName;
 };
 
 static Receiver* activeReceiver = nullptr;
@@ -120,6 +126,33 @@ void Receiver::push(const float* samples, size_t count)
     }
     // Deliver the events QSSTV's decoder posted (status, saved files).
     QCoreApplication::sendPostedEvents(dispatcherPtr);
+    if (onProgress) reportProgress();
+}
+
+void Receiver::reportProgress()
+{
+    sourceDecoder::rxProgress p;
+    if (!srcDecoder->currentProgress(p, false) || p.done) return;
+    if (p.transportID == d->lastTransport && p.received == d->lastReceived && p.total == d->lastTotal &&
+        p.fileName == d->lastName)
+        return;
+    d->lastTransport = p.transportID;
+    d->lastReceived = p.received;
+    d->lastTotal = p.total;
+    d->lastName = p.fileName;
+
+    static const QRegularExpression coded(QStringLiteral("\\.rs[1-4]$|^bsr\\.bin$"),
+                                          QRegularExpression::CaseInsensitiveOption);
+    // Before the header arrives the name is unknown: pass the bytes on, the app can sniff them.
+    const bool usable = !coded.match(p.fileName).hasMatch();
+    if (usable) srcDecoder->currentProgress(p, true);
+    RxProgress out;
+    out.fileName = p.fileName;
+    out.callsign = p.callsign;
+    out.received = p.received;
+    out.total = p.total;
+    if (usable) out.partial = p.prefix;
+    onProgress(out);
 }
 
 void Receiver::hybridDownloadFinished(bool ok)

@@ -2,7 +2,7 @@
 
 Browser front end for the HamDRM modem. The modem (`../modem`, compiled to WebAssembly) runs in a Web Worker.
 
-- **Receive:** live from the sound card with a waterfall, or from a recording.
+- **Receive:** live from the sound card with a waterfall, or from a recording. While a file arrives, a strip shows its progress. A JPEG 2000 picture fills in as segments arrive, decoded from the part received so far (the worker re-renders after each further 1.5 KB). If segments are lost, the partial picture stays on screen.
 - **Gallery:** received files are kept in the browser (IndexedDB). JPEG 2000 pictures, EasyPal's format, are decoded to PNG for display.
 - **Transmit:** a picture is scaled and compressed to a target size, as JPEG 2000 (the default) or JPEG. Other files are sent unchanged. The page shows the exact airtime and keys the radio.
 - **Station setup:** callsign, audio in and out, TX level, and PTT. Everything is saved in the browser (localStorage).
@@ -37,5 +37,6 @@ node web/serve.mjs 8080        # then open http://localhost:8080/
   - our own TX decoded back;
   - the off-air EasyPal recording;
   - settings and gallery surviving a reload;
-  - PTT error handling with no port.
+  - PTT error handling with no port;
+  - the picture filling in during reception, progress-only display for Reed-Solomon files, and a lossy recording that never completes.
 - **Not tested yet:** real radio TX audio, serial PTT on hardware, live sound-card RX on the air, Safari and Firefox.

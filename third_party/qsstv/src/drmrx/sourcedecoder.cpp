@@ -850,6 +850,45 @@ transportBlock *sourceDecoder::getTransporPtr(unsigned short tId,bool create)
   return lastTransportBlockPtr;
 }
 
+// easypal-next: see sourcedecoder.h.
+bool sourceDecoder::currentProgress(rxProgress &p, bool wantPrefix)
+{
+  transportBlock *tb=0;
+  for(int i=0;i<transportBlockPtrList.count();i++)
+    {
+      if(transportBlockPtrList.at(i)->transportID==rxTransportID)
+        {
+          tb=transportBlockPtrList.at(i);
+          break;
+        }
+    }
+  if(!tb) return false;
+  p.transportID=tb->transportID;
+  p.fileName=tb->fileName;
+  p.callsign=tb->callsign;
+  p.done=tb->alreadyReceived;
+  p.received=0;
+  for(int i=0;i<tb->dataSegmentPtrList.count();i++)
+    {
+      if(tb->dataSegmentPtrList.at(i)->hasData()) p.received++;
+    }
+  p.total=tb->lastSegmentReceived ? tb->totalSegments : 0;
+  if(p.total==0 && tb->headerReceived && tb->bodySize>0 && tb->defaultSegmentSize>0)
+    {
+      p.total=(tb->bodySize+tb->defaultSegmentSize-1)/tb->defaultSegmentSize;
+    }
+  p.prefix.clear();
+  if(wantPrefix && !p.done)
+    {
+      for(int i=0;i<tb->dataSegmentPtrList.count();i++)
+        {
+          if(!tb->dataSegmentPtrList.at(i)->hasData()) break;
+          p.prefix.append(tb->dataSegmentPtrList.at(i)->data);
+        }
+    }
+  return true;
+}
+
 void sourceDecoder::removeTransporPtr(transportBlock * ptr)
 {
   int i;

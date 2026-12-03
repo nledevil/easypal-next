@@ -26,8 +26,12 @@ worker.onmessage = (e) => {
       prepareTx();
       break;
     case 'file':
+      hideProgress();
       onReceived(msg);
       fileWaiters.splice(0).forEach((r) => r(msg));
+      break;
+    case 'progress':
+      showProgress(msg);
       break;
     case 'status':
       setStatus('rx-status', msg.text);
@@ -255,6 +259,7 @@ $('wav-file').onchange = async (e) => {
   if (!file) return;
   try {
     setStatus('rx-status', `Decoding ${file.name}…`);
+    hideProgress();
     worker.postMessage({ type: 'resetRx' });
     feedReceiver(await decodeAudioFile(file));
     await nextFile(15000);
@@ -263,6 +268,39 @@ $('wav-file').onchange = async (e) => {
   }
   e.target.value = '';
 };
+
+// ---------------------------------------------------------------- file being received
+function showProgress(p) {
+  $('rx-now').hidden = false;
+  $('rx-now-name').textContent = p.name || 'Receiving…';
+  $('rx-now-call').textContent = p.callsign || '?';
+  const bar = $('rx-now-bar');
+  let text;
+  if (p.total > 0) {
+    bar.value = Math.min(1, p.received / p.total);
+    text = `${p.received} of ${p.total} segments (${Math.floor((100 * p.received) / p.total)}%)`;
+  } else {
+    bar.removeAttribute('value');   // size not known yet
+    text = `${p.received} segment${p.received === 1 ? '' : 's'}`;
+  }
+  // Reed-Solomon coded files (.rs1-.rs4) carry spare data, so they can finish before 100%.
+  if (/\.rs[1-4]$/i.test(p.name)) text += ' · error-corrected, can finish early';
+  $('rx-now-count').textContent = text;
+  if (p.preview) {
+    const img = $('rx-now-img');
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.src = URL.createObjectURL(p.preview);
+    img.hidden = false;
+  }
+}
+
+function hideProgress() {
+  $('rx-now').hidden = true;
+  const img = $('rx-now-img');
+  if (img.src) URL.revokeObjectURL(img.src);
+  img.removeAttribute('src');
+  img.hidden = true;
+}
 
 // ---------------------------------------------------------------- gallery
 async function onReceived(msg) {

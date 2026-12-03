@@ -8,6 +8,8 @@
 //      {type:'encodeJp2', id, rgba, width, height, maxBytes}   -> result: Uint8Array .jp2 file
 // out: {type:'ready', sampleRate}
 //      {type:'file', name, callsign, data: Uint8Array, preview?: Blob}   preview: PNG of a JPEG 2000 picture
+//      {type:'progress', name, callsign, received, total, preview?: Blob}   file being received;
+//                                                         preview: PNG of the picture so far
 //      {type:'status', text}
 //      {type:'stats', snr, sync}
 //      {type:'result', id, value} | {type:'error', id, message}
@@ -22,11 +24,7 @@ let txActive = false;
 // EasyPal sends pictures as JPEG 2000, which browsers cannot show: decode them to PNG here.
 async function jp2Preview(name, data) {
   if (!/\.(jp2|j2k|j2c)$/i.test(name)) return undefined;
-  const img = m.decodeJp2(data);
-  if (!img) return undefined;
-  const canvas = new OffscreenCanvas(img.width, img.height);
-  canvas.getContext('2d').putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
-  return canvas.convertToBlob({ type: 'image/png' });
+  return jp2Png(m.decodeJp2(data));
 }
 
 async function deliverFile(f) {
@@ -35,11 +33,45 @@ async function deliverFile(f) {
   postMessage({ type: 'file', name: f.name, callsign: f.callsign, data: f.data, preview }, [f.data.buffer]);
 }
 
+// While a file arrives, the modem reports how many segments are in and the file's first bytes
+// (up to the first missing segment). A JPEG 2000 picture can be decoded from those at reduced
+// quality, so it builds up on screen as EasyPal's did.
+const JP2_MAGIC = [0, 0, 0, 0x0c, 0x6a, 0x50, 0x20, 0x20];
+const isJp2 = (b) => b.length > 12 && JP2_MAGIC.every((v, i) => b[i] === v);
+let shown = { key: '', bytes: 0 };   // the partial picture last rendered
+
+async function onProgress(p) {
+  const key = `${p.total}|${p.callsign}`;   // the name may arrive mid-file, so not part of the key
+  if (key !== shown.key) shown = { key, bytes: 0 };
+  let preview;
+  // Re-render when at least 1.5 KB more has arrived (and the picture header is complete).
+  if (isJp2(p.partial) && p.partial.length >= 400 && p.partial.length - shown.bytes >= 1500) {
+    try {
+      preview = await jp2Png(m.decodeJp2(p.partial));
+      if (preview) shown.bytes = p.partial.length;
+    } catch { /* not decodable yet */ }
+  }
+  postMessage({ type: 'progress', name: p.name, callsign: p.callsign, received: p.received, total: p.total, preview });
+}
+
+async function jp2Png(img) {
+  if (!img) return undefined;
+  const canvas = new OffscreenCanvas(img.width, img.height);
+  canvas.getContext('2d').putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
+  return canvas.convertToBlob({ type: 'image/png' });
+}
+
+// Progress and finished files involve async steps (PNG encoding); run them one at a time so
+// the page sees them in order, never a stale preview after the finished file.
+let queue = Promise.resolve();
+const inOrder = (fn) => { queue = queue.then(fn).catch((err) => console.error(err)); };
+
 function newReceiver() {
   if (rx) rx.delete();
   rx = new m.Receiver();
+  rx.setProgressCallback((p) => inOrder(() => onProgress(p)));
   rx.setCallbacks(
-    (f) => { deliverFile(f); },
+    (f) => inOrder(() => deliverFile(f)),
     (text) => { if (text.trim()) postMessage({ type: 'status', text }); },
   );
 }

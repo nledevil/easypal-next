@@ -38,6 +38,19 @@ struct ReceivedFile {
     QString callsign;      // sender, if decoded
 };
 
+// The file being received, reported each time more of it arrives.
+struct RxProgress {
+    QString fileName;      // empty until the header has been received
+    QString callsign;      // sender, if decoded
+    int received = 0;      // segments received
+    int total = 0;         // segments in the file; 0 while unknown
+    // The file's first bytes: every segment up to the first one still missing. Empty for
+    // Reed-Solomon coded files (.rs1-.rs4), whose bytes are only usable once decoded; while
+    // the name is still unknown that can't be told, so check the bytes (e.g. a JPEG 2000
+    // signature) before using them. A JPEG 2000 picture can be shown from this at reduced quality.
+    QByteArray partial;
+};
+
 // A hybrid-mode transmission carries encrypted FTP details instead of the file.
 // The decoder decrypts them and asks the app to fetch the file (directly over FTP
 // on desktop, or through the relay server in a browser).
@@ -66,6 +79,7 @@ public:
 
     std::function<void(const ReceivedFile&)> onFile;
     std::function<void(const QString&)> onStatus;
+    std::function<void(const RxProgress&)> onProgress;   // optional
 
     // Hybrid mode. Return true if the download was started, then call
     // hybridDownloadFinished() once it has been saved to request.localPath (or failed).
@@ -76,6 +90,7 @@ public:
     void setHybridEnabled(bool on);
 
 private:
+    void reportProgress();
     struct Impl;
     Impl* d;
 };

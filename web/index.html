@@ -27,6 +27,14 @@
       </div>
       <canvas id="waterfall" width="1024" height="200" aria-label="Waterfall, 0 to 3 kHz"></canvas>
       <div class="scale"><span>0</span><span>500</span><span>1000</span><span>1500</span><span>2000</span><span>2500</span><span>3000 Hz</span></div>
+      <div id="rx-now" class="rx-now" hidden>
+        <img id="rx-now-img" alt="Picture received so far" hidden>
+        <div class="rx-now-info">
+          <div><b id="rx-now-name"></b> <span class="hint">de</span> <span id="rx-now-call"></span></div>
+          <progress id="rx-now-bar" max="1"></progress>
+          <span id="rx-now-count" class="hint"></span>
+        </div>
+      </div>
       <div class="row">
         <label class="inline">Decode a recording <input id="wav-file" type="file" accept="audio/*,.wav"></label>
       </div>
