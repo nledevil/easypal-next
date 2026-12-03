@@ -6,7 +6,8 @@ Browser front end for the HamDRM modem. The modem (`../modem`, compiled to WebAs
 - **Gallery:** received files are kept in the browser (IndexedDB). JPEG 2000 pictures, EasyPal's format, are decoded to PNG for display.
 - **Transmit:** a picture is scaled and compressed to a target size, as JPEG 2000 (the default) or JPEG. Other files are sent unchanged. The page shows the exact airtime and keys the radio. Names get EasyPal's UTC timestamp in front (`261203213439-photo.jp2`). Error correction (Reed-Solomon RS1–RS4) adds airtime, but lets the receiver rebuild the file with up to half the segments lost.
 - **Missing parts (BSR/FIX):** "Ask for missing parts" lists files received in part, and sends the sender a BSR (bad segment report) in the mode the file came in. When a BSR for one of our last 20 transmissions arrives, a card offers to send a FIX: the same file, only the missing segments.
-- **Station setup:** callsign, audio in and out, TX level, and PTT. Everything is saved in the browser (localStorage).
+- **Station setup:** callsign, audio in and out, TX level, PTT, and radio control (CAT). Everything is saved in the browser (localStorage).
+- **Radio control (CAT):** over the radio's USB or CI-V port, the page can key the transmitter and read the frequency. The frequency shows in the header and is stored with each received file. Supported: Icom CI-V (IC-7300, IC-705, IC-9700, IC-7610 and others with the PTT command), Kenwood and Elecraft (`TX;`, or `TX1;` for the TS-590/890/2000 rear or USB audio), newer Yaesu (FT-991, FT-710, FTDX10, FTDX101), and the older 5-byte Yaesu protocol (FT-817/818/857/897).
 
 ## Run
 
@@ -23,7 +24,9 @@ node web/serve.mjs 8080        # then open http://localhost:8080/
 - `hamdrm-worker.js`: loads `hamdrm.mjs` and runs the receiver, the modem encoder and the JPEG 2000 codec off the main thread. It ignores incoming audio while we transmit, so our own signal isn't decoded back through the radio's monitor.
 - `capture-worklet.js`: AudioWorklet that sends sound-card audio to the worker in 100 ms chunks, resampling to 48 kHz if needed.
 - `settings.js`: station settings in localStorage. Inputs with `data-setting="key"` are bound to them.
-- `ptt.js`: PTT. The methods are none, VOX, and the RTS or DTR line of a serial port via Web Serial (a USB interface or the radio's own USB port). Lines are dropped as soon as a port opens, because many systems raise them on open, which would key some radios. PTT is also released when the page closes.
+- `ptt.js`: the radio connection. PTT methods are none, VOX, a CAT command, and the RTS or DTR line of a serial port, all through Web Serial (a USB interface or the radio's own USB port). Lines are dropped as soon as a port opens, because many systems raise them on open, which would key some radios. PTT is also released when the page closes. With CAT on, it reads the frequency every 2 s.
+- `cat.js`: the CAT protocols and `CatLink`, which sends one command at a time and matches replies. CI-V's echo of our own frames is skipped, and frequencies an Icom announces by itself (CI-V transceive) are picked up. No browser APIs apart from streams, so it runs in Node.
+- `test/cat.test.mjs`: `node web/test/cat.test.mjs` tests every protocol against `test/fake-radio.js`, a pretend radio behind a pretend serial port: frequency, PTT, queued commands, replies split across reads, stray bytes, a wrong CI-V address, and a radio that stops answering.
 - `picture.js`: scaling and compression. JPEG 2000 uses OpenJPEG's rate control. For JPEG, the browser's encoder has no size target, so it searches for the highest quality that fits.
 - `store.js`: IndexedDB stores for received files and for the last 20 files sent (kept to answer a BSR).
 
@@ -40,5 +43,6 @@ node web/serve.mjs 8080        # then open http://localhost:8080/
   - settings and gallery surviving a reload;
   - PTT error handling with no port;
   - the picture filling in during reception, progress-only display for Reed-Solomon files, and a lossy recording that never completes;
+  - CAT in the page against the pretend Icom: frequency in the header and in the gallery, PTT test, a changed CI-V address, a dial change announced by the radio;
   - RS2 picture preparation and decode; a damaged recording listed for a BSR (105 of 132 segments); a BSR recording turned into a FIX card for a stored transmission (27 segments, 26.8 s on air).
-- **Not tested yet:** real radio TX audio, serial PTT on hardware, live sound-card RX on the air, Safari and Firefox.
+- **Not tested yet:** real radio TX audio, serial and CAT PTT on hardware, live sound-card RX on the air, Safari and Firefox.

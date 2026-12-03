@@ -11,6 +11,7 @@
     <h1>EasyPal Next <span class="sub">HamDRM digital SSTV</span></h1>
     <div class="row">
       <span id="station-call" class="pill">No callsign set</span>
+      <span id="radio-freq" class="pill" hidden></span>
       <span id="tx-state" class="pill">RX</span>
       <div id="modem-state" class="pill">Loading modem…</div>
     </div>
@@ -108,22 +109,37 @@
       </div>
       <p id="devices-hint" class="hint">Device names appear after you allow microphone access (Start listening).</p>
       <div class="grid">
+        <label>Radio control (CAT)
+          <select id="cat-rig" data-setting="catRig">
+            <option value="none">None</option>
+          </select>
+        </label>
+        <label id="civ-row">CI-V address
+          <span class="inline-input"><input id="civ-address" maxlength="2" size="3" spellcheck="false"> <span class="hint" title="IC-7300 94, IC-705 A4, IC-9700 A2, IC-7610 98, IC-7100 88">hex, IC-7300: 94</span></span>
+        </label>
         <label>PTT
           <select id="ptt-method" data-setting="pttMethod">
             <option value="none">None (key by hand)</option>
             <option value="vox">VOX (radio keys on audio)</option>
+            <option value="cat">CAT command</option>
             <option value="rts">Serial port RTS</option>
             <option value="dtr">Serial port DTR</option>
           </select>
         </label>
-        <label>PTT port
+        <label>Serial port
           <span class="inline-input"><button id="ptt-port" class="secondary">Choose port…</button> <span id="ptt-port-name" class="hint"></span></span>
+        </label>
+        <label>Baud rate
+          <select id="serial-baud" data-setting="pttBaud" data-number>
+            <option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option>115200</option>
+          </select>
         </label>
         <label>Key-up delay <span class="inline-input"><input type="number" min="0" max="2000" step="50" data-setting="pttLeadMs"> ms</span></label>
         <label>Release delay <span class="inline-input"><input type="number" min="0" max="2000" step="50" data-setting="pttTailMs"> ms</span></label>
       </div>
       <div class="row">
         <button id="ptt-test" class="secondary">Test PTT (1 s)</button>
+        <button id="cat-test" class="secondary">Read frequency</button>
         <span id="ptt-status" class="status"></span>
       </div>
     </section>

@@ -1,6 +1,10 @@
 // EasyPal Next web app.
-import { settings, bindSettings, refreshBound, onSettingsChange } from './settings.js';
-import { serialSupported, choosePttPort, restorePttPort, setPtt, pttNeedsPort, pttPortInfo } from './ptt.js';
+import { settings, save, bindSettings, refreshBound, onSettingsChange } from './settings.js';
+import {
+  serialSupported, choosePort, restorePort, reconfigure, setPtt, needsPort, portInfo,
+  catEnabled, catProtocols, onFrequency, currentFrequency, readFrequencyNow,
+} from './ptt.js';
+import { formatFrequency } from './cat.js';
 import { preparePicture } from './picture.js';
 import { addReceived, allReceived, deleteReceived, clearReceived, addSent, findSent } from './store.js';
 
@@ -26,12 +30,14 @@ worker.onmessage = (e) => {
       prepareTx();
       break;
     case 'file':
+      completedName = msg.name;
       hideProgress();
       onReceived(msg);
       fileWaiters.splice(0).forEach((r) => r(msg));
       break;
     case 'progress':
-      showProgress(msg);
+      // a partial-picture update can still be on its way after the file completes
+      if (msg.name !== completedName) showProgress(msg);
       break;
     case 'bsr':
       onBsrReceived(msg);
@@ -274,6 +280,8 @@ $('wav-file').onchange = async (e) => {
 };
 
 // ---------------------------------------------------------------- file being received
+let completedName = null;
+
 function showProgress(p) {
   $('rx-now').hidden = false;
   $('rx-now-name').textContent = p.name || 'Receiving…';
@@ -310,7 +318,7 @@ function hideProgress() {
 async function onReceived(msg) {
   setStatus('rx-status', `Received ${msg.name} from ${msg.callsign || 'unknown'}`, 'ok');
   const rec = {
-    name: msg.name, callsign: msg.callsign || '', time: Date.now(),
+    name: msg.name, callsign: msg.callsign || '', time: Date.now(), freqHz: currentFrequency() || null,
     data: new Blob([msg.data]), preview: msg.preview || null,
   };
   try {
@@ -333,7 +341,7 @@ function showInGallery(rec) {
   const when = new Date(rec.time);
   const time = when.toISOString().slice(0, 16).replace('T', ' ') + 'Z';
   fig.innerHTML = (imgUrl ? `<a class="open" target="_blank"><img alt=""></a>` : '<div class="nofile">file</div>') +
-    `<figcaption><b></b><br>de <span></span> · ${time}<br><a class="save" download>save</a> · <a class="del" href="#">delete</a></figcaption>`;
+    `<figcaption><b></b><br>de <span></span> · ${time}${rec.freqHz ? ' · ' + formatFrequency(rec.freqHz) : ''}<br><a class="save" download>save</a> · <a class="del" href="#">delete</a></figcaption>`;
   if (imgUrl) { fig.querySelector('img').src = imgUrl; fig.querySelector('a.open').href = imgUrl; }
   fig.querySelector('b').textContent = rec.name;
   fig.querySelector('span').textContent = rec.callsign || '?';
@@ -621,16 +629,38 @@ function showCallsign() {
 function showTxLevel() { $('tx-level-db').textContent = `${settings.txLevelDb} dB`; }
 
 function showPttControls() {
-  const needsPort = pttNeedsPort();
-  $('ptt-port').disabled = !needsPort || !serialSupported;
+  const port = needsPort();
+  const cat = catEnabled();
+  $('ptt-port').disabled = !port || !serialSupported;
+  $('serial-baud').disabled = !port;
+  $('civ-row').hidden = settings.catRig !== 'civ';
   $('ptt-test').disabled = settings.pttMethod === 'none' || settings.pttMethod === 'vox';
-  if (needsPort && !serialSupported) $('ptt-port-name').textContent = 'Needs Chrome or Edge (Web Serial)';
-  else $('ptt-port-name').textContent = needsPort ? (pttPortInfo() || 'none chosen') : '';
+  $('cat-test').disabled = !cat || !portInfo();
+  if (port && !serialSupported) $('ptt-port-name').textContent = 'Needs Chrome or Edge (Web Serial)';
+  else $('ptt-port-name').textContent = port ? (portInfo() || 'none chosen') : '';
 }
+
+// Radio types for the CAT menu, from cat.js.
+for (const [key, p] of Object.entries(catProtocols)) {
+  $('cat-rig').append(new Option(p.label, key));
+}
+
+const civHex = () => settings.civAddress.toString(16).toUpperCase().padStart(2, '0');
+$('civ-address').value = civHex();
+$('civ-address').onchange = () => {
+  const v = parseInt($('civ-address').value, 16);
+  if (v >= 1 && v <= 0xdf) save({ civAddress: v });
+  $('civ-address').value = civHex();
+};
+
+onFrequency((hz) => {
+  $('radio-freq').hidden = !hz;
+  $('radio-freq').textContent = formatFrequency(hz);
+});
 
 $('ptt-port').onclick = async () => {
   try {
-    await choosePttPort();
+    await choosePort();
     setStatus('ptt-status', 'Port open, PTT off.', 'ok');
   } catch (err) {
     if (err.name !== 'NotFoundError') setStatus('ptt-status', err.message, 'bad');   // NotFoundError: dialog cancelled
@@ -655,10 +685,32 @@ $('ptt-test').onclick = async () => {
   }
 };
 
+$('cat-test').onclick = async () => {
+  try {
+    setStatus('ptt-status', `Radio is on ${formatFrequency(await readFrequencyNow())}.`, 'ok');
+  } catch (err) {
+    setStatus('ptt-status', err.message, 'bad');
+  }
+};
+
+// Settings that change how the port is opened or spoken to.
+let reconfiguring = Promise.resolve();
+function reopenPort() {
+  reconfiguring = reconfiguring.then(() => reconfigure()).catch((err) => setStatus('ptt-status', err.message, 'bad')).then(showPttControls);
+}
+
 onSettingsChange((changes) => {
   if ('callsign' in changes) { showCallsign(); updateTxButtons(); }
   if ('txLevelDb' in changes) showTxLevel();
-  if ('pttMethod' in changes) showPttControls();
+  if ('catRig' in changes && catProtocols[changes.catRig]) {
+    save({ pttBaud: catProtocols[changes.catRig].baud });   // the usual default for that radio
+    refreshBound('pttBaud');
+    if (settings.pttMethod === 'none' || settings.pttMethod === 'vox') save({ pttMethod: 'cat' }), refreshBound('pttMethod');
+  }
+  if (['pttMethod', 'catRig', 'pttBaud', 'civAddress'].some((k) => k in changes)) {
+    if (['catRig', 'pttBaud', 'civAddress', 'pttMethod'].some((k) => k in changes)) reopenPort();
+    showPttControls();
+  }
   if ('outputDevice' in changes) applyOutputDevice();
   if ('inputDevice' in changes) restartListening();
   if (['picFormat', 'picMaxSide', 'picTargetKb', 'mode', 'qam', 'bandwidth', 'interleave', 'reedSolomon', 'callsign'].some((k) => k in changes)) prepareTxSoon();
@@ -712,4 +764,4 @@ showPttControls();
 updateTxButtons();
 listDevices().catch(() => {});
 loadGallery();
-if (pttNeedsPort()) restorePttPort().then((name) => { if (name) setStatus('ptt-status', `Port reopened (${name}), PTT off.`, 'ok'); showPttControls(); });
+if (needsPort()) restorePort().then((name) => { if (name) setStatus('ptt-status', `Port reopened (${name}), PTT off.`, 'ok'); showPttControls(); });
