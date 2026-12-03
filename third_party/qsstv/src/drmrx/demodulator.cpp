@@ -3,7 +3,7 @@
 #include "drm.h"
 #include <math.h>
 #include <float.h>
-#include "nrutil.h"
+#include "matinv.h"  // easypal-next: was nrutil.h (Numerical Recipes)
 #include "supportfunctions.h"
 
 #include <QDebug>
@@ -11,8 +11,6 @@
 
 demodulator *demodulatorPtr;
 
-void ludcmp(float **, int, int *, float *);
-void lubksb(float **, int, int *, float *);
 
 int Ts_list[DRMNUMMODES] = { Ts_A, Ts_B, Ts_C, Ts_D };
 int Tu_list[DRMNUMMODES] = { Tu_A, Tu_B, Tu_C, Tu_D };
@@ -536,9 +534,6 @@ bool demodulator::channelEstimation()
   double f_cut_t, f_cut_k;
   //  double f_D_max;
   //  double tau_max;
-  int *indxlu;
-  float dlu = 0.0, *collu;
-  float **amatrix;
   int NP,sortbrkpnt;
   //  float freq_offset_log[100];
   //  float time_offset_log[100];
@@ -789,25 +784,9 @@ bool demodulator::channelEstimation()
               PHI[i][i] += sigmaq_noise * 2.0 /((gain_ref_cells_a[gain_ref_cells_subset_index[nnn][i]]) * (gain_ref_cells_a[gain_ref_cells_subset_index[nnn][i]]));
             }
 
-          //   now the matrix inversion from numerical recipes
+          // easypal-next: the Numerical Recipes LU routines were replaced by invertMatrix (matinv.cpp).
           NP = gain_ref_cells_per_window;
-          amatrix = matrix(1, NP, 1, NP);
-          indxlu = ivector(1, NP);
-          collu = fvector(1, NP);
-          for (i = 1; i <= NP; i++)
-            for (j = 1; j <= NP; j++)
-              amatrix[i][j] = PHI[i - 1][j - 1];
-          ludcmp(amatrix, NP, indxlu, &dlu);	/* decompose just once */
-          for (j = 1; j <= NP; j++)
-            {
-              for (i = 1; i <= NP; i++) collu[i] = 0.0;
-              collu[j] = 1.0;
-              lubksb(amatrix, NP, indxlu, collu);
-              for (i = 1; i <= NP; i++) PHI_INV[i - 1][j - 1] = collu[i];
-            }
-          free_fvector(collu, 1, NP);
-          free_ivector(indxlu, 1, NP);
-          free_matrix(amatrix, 1, NP, 1, NP);
+          invertMatrix(&PHI[0][0], 208, &PHI_INV[0][0], 208, NP);
 
           for (k_index1 = 0; k_index1 < (K_max - K_min + 1); k_index1++)
             {

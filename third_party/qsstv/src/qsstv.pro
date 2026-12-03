@@ -83,16 +83,14 @@ SOURCES += main.cpp\
     drmrx/getfoffsint.cpp \
     drmrx/getmode.cpp \
     drmrx/getofdm.cpp \
+    drmrx/matinv.cpp \
     drmrx/getofdmsync.cpp \
     drmrx/getsymbolidx.cpp \
-    drmrx/lubksb.cpp \
-    drmrx/ludcmp.cpp \
     drmrx/mkfacmap.cpp \
     drmrx/mkmscmap.cpp \
     drmrx/msdhardfac.cpp \
     drmrx/msdhardmsc.cpp \
     drmrx/newfft.cpp \
-    drmrx/nrutil.cpp \
     drmrx/psdcmean.cpp \
     drmrx/psdmean.cpp \
     drmrx/sourcedecoder.cpp \
@@ -250,7 +248,7 @@ HEADERS  += mainwindow.h \
     drmrx/mkmap.h \
     drmrx/msd_hard.h \
     drmrx/msd_hard_sdc.h \
-    drmrx/nrutil.h \
+    drmrx/matinv.h \
     drmrx/resamplefilter.h \
     drmrx/sourcedecoder.h \
     drmrx/structtemplates.h \
