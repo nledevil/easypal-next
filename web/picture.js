@@ -6,7 +6,7 @@ const PICTURE = /^image\/(jpeg|png|gif|bmp|webp|avif)$/;
 
 // File name for the header: short, plain ASCII, with the right extension.
 export function airName(fileName, ext) {
-  const base = fileName.replace(/\.[^.]*$/, '').normalize('NFKD').replace(/[^A-Za-z0-9_-]+/g, '_')
+  const base = fileName.replace(/\.[^.]*$/, '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_')
     .replace(/^_+|_+$/g, '').slice(0, 20) || 'picture';
   return ext ? `${base}.${ext}` : base;
 }
@@ -15,7 +15,98 @@ export function isPicture(file) {
   return PICTURE.test(file.type);
 }
 
-// opts: { format: 'jp2'|'jpeg'|'raw', maxSide (0 = keep), targetKb }
+// ---------------------------------------------------------------- text on the picture
+// EasyPal's "Add TX Text": a line or two drawn onto the picture before it is compressed.
+// Template fields: {call}, {date} (UTC, 2026-12-03), {time} (UTC, 21:34Z), {freq} (14.233 MHz, if
+// the radio reports it). -> lines to draw, empty ones dropped.
+export function expandTemplate(template, { call = '', date = new Date(), freqHz = 0 } = {}) {
+  const iso = date.toISOString();
+  const values = {
+    call, date: iso.slice(0, 10), time: iso.slice(11, 16) + 'Z',
+    freq: freqHz ? `${(freqHz / 1e6).toFixed(3)} MHz` : '',
+  };
+  return template.replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m))
+    .split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 4);
+}
+
+// Font size that fits every line in maxWidth: start from wanted px and scale down.
+// measure(text, px) -> width in px.
+export function fitFontPx(lines, maxWidth, wantedPx, measure, minPx = 8) {
+  let px = wantedPx;
+  for (const line of lines) {
+    const w = measure(line, px);
+    if (w > maxWidth) px = Math.min(px, Math.floor((px * maxWidth) / w));
+  }
+  return Math.max(minPx, px);
+}
+
+// Word-wrap lines to maxWidth at px. -> wrapped lines (a single word wider than maxWidth stays whole).
+export function wrapLines(lines, maxWidth, px, measure) {
+  const out = [];
+  for (const line of lines) {
+    let cur = '';
+    for (const word of line.split(' ')) {
+      const next = cur ? `${cur} ${word}` : word;
+      if (cur && measure(next, px) > maxWidth) { out.push(cur); cur = word; } else cur = next;
+    }
+    if (cur) out.push(cur);
+  }
+  return out;
+}
+
+// Long text wraps first; if it still takes more than maxLines, or one word is too wide, the size
+// comes down. -> { lines, px }
+export function layoutText(lines, maxWidth, wantedPx, measure, maxLines = 4) {
+  let px = wantedPx, wrapped = wrapLines(lines, maxWidth, px, measure);
+  while (wrapped.length > maxLines && px > 8) {
+    px = Math.max(8, Math.floor(px * 0.9));
+    wrapped = wrapLines(lines, maxWidth, px, measure);
+  }
+  if (wrapped.length > maxLines) wrapped = wrapped.slice(0, maxLines);
+  return { lines: wrapped, px: fitFontPx(wrapped, maxWidth, px, measure) };
+}
+
+// overlay: { lines, position: 'top'|'bottom', color, style: 'band'|'outline', sizePct }
+export function drawOverlay(g, width, height, overlay) {
+  if (!overlay?.lines?.length) return;
+  const font = (px) => `bold ${px}px system-ui, -apple-system, "Segoe UI", Arial, sans-serif`;
+  const pad = Math.max(2, Math.round(width * 0.02));
+  const measure = (t, px) => { g.font = font(px); return g.measureText(t).width; };
+  const { lines, px } = layoutText(overlay.lines, width - 2 * pad, Math.max(8, Math.round((height * overlay.sizePct) / 100)), measure);
+  const lineH = Math.round(px * 1.2);
+  const block = lineH * lines.length + pad;
+  const top = overlay.position === 'top' ? 0 : height - block;
+  g.save();
+  g.font = font(px);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  if (overlay.style === 'band') {
+    g.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    g.fillRect(0, top, width, block);
+  }
+  lines.forEach((line, i) => {
+    const y = top + pad / 2 + lineH * (i + 0.5);
+    if (overlay.style !== 'band') {
+      // An outline in the opposite shade keeps the text readable on any picture.
+      g.lineJoin = 'round';
+      g.lineWidth = Math.max(2, px / 8);
+      g.strokeStyle = isLight(overlay.color) ? '#000' : '#fff';
+      g.strokeText(line, width / 2, y);
+    }
+    g.fillStyle = overlay.color;
+    g.fillText(line, width / 2, y);
+  });
+  g.restore();
+}
+
+function isLight(hex) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+  if (!m) return true;
+  const [r, gr, b] = m.slice(1).map((h) => parseInt(h, 16));
+  return 0.299 * r + 0.587 * gr + 0.114 * b > 140;
+}
+
+// opts: { format: 'jp2'|'jpeg'|'raw', maxSide (0 = keep), targetKb, overlay? (see drawOverlay) }
 // encodeJp2(rgba, w, h, maxBytes) -> Promise<Uint8Array>
 // Returns { bytes: Uint8Array, name, width, height, previewBlob }
 export async function preparePicture(file, opts, encodeJp2) {
@@ -36,6 +127,7 @@ export async function preparePicture(file, opts, encodeJp2) {
   g.imageSmoothingQuality = 'high';
   g.drawImage(bmp, 0, 0, width, height);
   bmp.close();
+  drawOverlay(g, width, height, opts.overlay);
   const maxBytes = Math.max(1, opts.targetKb) * 1024;
 
   if (opts.format === 'jp2') {

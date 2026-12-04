@@ -95,3 +95,7 @@ details.panel > summary .hint { display: inline; margin-left: 6px; }
 .compose textarea { flex: 1; font: inherit; font-size: 14px; color: var(--text); padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); resize: vertical; }
 @keyframes flash { from { box-shadow: 0 0 0 3px var(--ok); } to { box-shadow: 0 0 0 0 transparent; } }
 .panel.flash { animation: flash 2s ease-out; }
+.span2 { grid-column: 1 / -1; }
+.span2 .hint { font-size: 12px; }
+#overlay-text { font: inherit; font-size: 14px; color: var(--text); padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); resize: vertical; }
+input[type=color] { width: 60px; height: 30px; padding: 2px; }

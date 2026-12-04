@@ -102,6 +102,24 @@
           </select>
         </label>
       </div>
+      <label class="inline"><input type="checkbox" id="overlay-on" data-setting="overlayOn"> Add text to the picture</label>
+      <div id="overlay-options" class="grid" hidden>
+        <label class="span2">Text <span class="hint">{call} {date} {time} {freq}, times in UTC; up to 4 lines</span>
+          <textarea id="overlay-text" rows="2" data-setting="overlayText" spellcheck="false"></textarea>
+        </label>
+        <label>Where
+          <select data-setting="overlayPosition"><option value="bottom">Bottom</option><option value="top">Top</option></select>
+        </label>
+        <label>Style
+          <select data-setting="overlayStyle"><option value="band">On a dark strip</option><option value="outline">Outlined</option></select>
+        </label>
+        <label>Size
+          <select data-setting="overlaySize" data-number>
+            <option value="5">Small</option><option value="8">Medium</option><option value="12">Large</option><option value="18">Very large</option>
+          </select>
+        </label>
+        <label>Colour <input type="color" data-setting="overlayColor"></label>
+      </div>
       <label class="inline"><input type="checkbox" id="tx-hybrid" data-setting="txHybrid"> Hybrid: upload the picture to the FTP server and send only where to fetch it</label>
       <p id="tx-summary" class="summary"></p>
       <div class="row">

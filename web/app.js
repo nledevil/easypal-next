@@ -5,7 +5,7 @@ import {
   catEnabled, catProtocols, onFrequency, currentFrequency, readFrequencyNow,
 } from './ptt.js';
 import { formatFrequency } from './cat.js';
-import { preparePicture } from './picture.js';
+import { preparePicture, expandTemplate } from './picture.js';
 import { addReceived, allReceived, deleteReceived, clearReceived, addSent, findSent, addLog, allLog, clearLog, onStoreBlocked } from './store.js';
 import {
   tonePcm, morsePcm, joinPcm, ChannelMonitor, bandPowerDb, toAdif, toCsv,
@@ -474,7 +474,7 @@ async function prepareTx() {
   $('tx-summary').textContent = 'Preparing…';
   try {
     const pic = await preparePicture(file, {
-      format: settings.picFormat, maxSide: settings.picMaxSide, targetKb: settings.picTargetKb,
+      format: settings.picFormat, maxSide: settings.picMaxSide, targetKb: settings.picTargetKb, overlay: overlay(),
     }, encodeJp2);
     const hybrid = settings.txHybrid;
     if (hybrid && !hybridConfigured()) throw new Error('hybrid mode needs an FTP server: set one under Hybrid mode in Station setup.');
@@ -485,7 +485,7 @@ async function prepareTx() {
       : await encode(pic.bytes, name, opts);
     if (seq !== prepareSeq) return;   // superseded by a newer change
     prepared = {
-      ...pic, name, pcm, transportId, opts, hybrid, seconds: pcm.length / SAMPLE_RATE,
+      ...pic, name, pcm, transportId, opts, hybrid, seconds: pcm.length / SAMPLE_RATE, preparedAt: Date.now(),
       kind: hybrid ? 'hybrid' : pic.width ? 'picture' : 'file',
       mode: hybrid ? 'E/4-QAM announcement' : modeName(opts) + (opts.reedSolomon ? ` RS${opts.reedSolomon}` : ''),
     };
@@ -515,6 +515,16 @@ async function prepareTx() {
   }
   updateTxButtons();
 }
+
+// Text to draw on the picture, from the template, or null.
+function overlay() {
+  if (!settings.overlayOn) return null;
+  const lines = expandTemplate(settings.overlayText, { call: settings.callsign || 'N0CALL', date: new Date(), freqHz: currentFrequency() });
+  return lines.length ? {
+    lines, position: settings.overlayPosition, color: settings.overlayColor, style: settings.overlayStyle, sizePct: settings.overlaySize,
+  } : null;
+}
+const overlayHas = (field) => settings.overlayOn && settings.picFormat !== 'raw' && settings.overlayText.includes(`{${field}}`);
 
 function updateTxButtons() {
   const ready = !!prepared && !txRun;
@@ -622,6 +632,11 @@ async function sendAudio(item) {
 }
 
 async function transmitPrepared() {
+  // The picture carries the time it was prepared: redraw it if that is more than a minute old.
+  if (prepared && overlayHas('time') && Date.now() - prepared.preparedAt > 60000) {
+    setStatus('tx-status', 'Updating the time on the picture…');
+    await prepareTx();
+  }
   const p = prepared;   // a settings change during TX re-prepares; keep what we started
   if (!p) return;
   if (p.hybrid) return transmitHybrid(p);
@@ -973,6 +988,7 @@ $('civ-address').onchange = () => {
 onFrequency((hz) => {
   $('radio-freq').hidden = !hz;
   $('radio-freq').textContent = formatFrequency(hz);
+  if (overlayHas('freq')) prepareTxSoon();
 });
 
 $('ptt-port').onclick = async () => {
@@ -1032,7 +1048,8 @@ onSettingsChange((changes) => {
   if ('inputDevice' in changes) restartListening();
   if ('hybridRx' in changes) worker.postMessage({ type: 'hybrid', enabled: settings.hybridRx });
   if (['picFormat', 'picMaxSide', 'picTargetKb', 'mode', 'qam', 'bandwidth', 'interleave', 'reedSolomon', 'callsign',
-    'txHybrid', 'hybridCount', 'hybridHost', 'hybridUser', 'hybridPassword', 'hybridDir', 'cwId', 'cwWpm'].some((k) => k in changes)) prepareTxSoon();
+    'txHybrid', 'hybridCount', 'hybridHost', 'hybridUser', 'hybridPassword', 'hybridDir', 'cwId', 'cwWpm', 'overlayOn', 'overlayText', 'overlayPosition', 'overlayColor', 'overlayStyle', 'overlaySize'].some((k) => k in changes)) prepareTxSoon();
+  if ('overlayOn' in changes) $('overlay-options').hidden = !settings.overlayOn;
   if ('callsign' in changes) renderLog();
 });
 
@@ -1094,6 +1111,7 @@ onStoreBlocked((blocked) => {
   }
 });
 bindSettings();
+$('overlay-options').hidden = !settings.overlayOn;
 showCallsign();
 showTxLevel();
 showPttControls();

@@ -25,6 +25,13 @@ export const defaults = {
   cwId: false,            // send "DE <call>" in Morse after each transmission
   cwWpm: 20,
   tuneSeconds: 10,
+  // Text on TX pictures (EasyPal's "Add TX Text"); fields {call} {date} {time} {freq}.
+  overlayOn: false,
+  overlayText: 'de {call}',
+  overlayPosition: 'bottom',   // top | bottom
+  overlayColor: '#ffffff',
+  overlayStyle: 'band',        // band (dark strip behind the text) | outline
+  overlaySize: 8,              // text height, % of the picture height
   picFormat: 'jp2',       // jp2 | jpeg | raw
   picMaxSide: 640,
   picTargetKb: 15,
@@ -57,7 +64,8 @@ export function bindSettings(root = document) {
     const key = el.dataset.setting;
     if (el.type === 'checkbox') el.checked = !!settings[key];
     else el.value = settings[key];
-    el.addEventListener(el.tagName === 'INPUT' && el.type !== 'checkbox' ? 'input' : 'change', () => {
+    const live = (el.tagName === 'INPUT' && el.type !== 'checkbox') || el.tagName === 'TEXTAREA';
+    el.addEventListener(live ? 'input' : 'change', () => {
       let v = readInput(el);
       if (key === 'callsign') { v = v.toUpperCase().replace(/[^A-Z0-9/]/g, ''); el.value = v; }
       save({ [key]: v });
