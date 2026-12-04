@@ -9,7 +9,7 @@ import { preparePicture, expandTemplate } from './picture.js';
 import { addReceived, allReceived, deleteReceived, clearReceived, addSent, findSent, addLog, allLog, clearLog, onStoreBlocked } from './store.js';
 import {
   tonePcm, morsePcm, joinPcm, ChannelMonitor, bandPowerDb, toAdif, toCsv,
-  chatFileName, isMessageFile, encodeMessage, decodeMessage,
+  chatFileName, isMessageFile, encodeMessage, decodeMessage, waterfallPcm,
 } from './ops.js';
 
 const $ = (id) => document.getElementById(id);
@@ -499,7 +499,8 @@ async function prepareTx() {
     $('tx-summary').append(`${name}: ${dims}${(pic.bytes.length / 1024).toFixed(1)} KB ${hybrid ? `by FTP to ${settings.hybridHost}, ` : ''}→ `,
       Object.assign(document.createElement('b'), { textContent: fmtTime(prepared.seconds) + ' on air' }),
       hybrid ? ' for the announcement (mode E, 4-QAM)' : ` in ${modeName(opts)}${rs}`,
-      settings.cwId ? `, then ${fmtTime(0.5 + morsePcm(`DE ${opts.callsign}`, { wpm: settings.cwWpm }).length / SAMPLE_RATE)} of CW ID` : '');
+      settings.cwId ? `, then ${fmtTime(0.5 + morsePcm(`DE ${opts.callsign}`, { wpm: settings.cwWpm }).length / SAMPLE_RATE)} of CW ID` : '',
+      settings.wfId ? `, after ${fmtTime(0.5 + waterfallTextPcm().length / SAMPLE_RATE)} of waterfall text` : '');
     if (prepared.seconds > 300) {
       $('tx-summary').append(Object.assign(document.createElement('span'), {
         className: 'warn',
@@ -583,8 +584,12 @@ async function sendAudio(item) {
   const run = { source: null, stopped: false, stop: () => { run.stopped = true; run.source?.stop(); } };
   txRun = run;
   updateTxButtons();
-  if (settings.cwId && !item.noId) {
-    const pcm = joinPcm([item.pcm, morsePcm(`DE ${settings.callsign}`, { wpm: settings.cwWpm })], 0.5);
+  if (!item.noId && (settings.cwId || settings.wfId)) {
+    const pcm = joinPcm([
+      settings.wfId ? waterfallTextPcm() : null,
+      item.pcm,
+      settings.cwId ? morsePcm(`DE ${settings.callsign}`, { wpm: settings.cwWpm }) : null,
+    ], 0.5);
     item = { ...item, pcm, seconds: pcm.length / SAMPLE_RATE };
   }
   try {
@@ -840,6 +845,50 @@ $('cw-id').onclick = () => {
   sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name: `CW ID (DE ${settings.callsign})`, logName: `DE ${settings.callsign}`, kind: 'id', noId: true, mode: `CW ${settings.cwWpm} WPM` });
 };
 
+// ---------------------------------------------------------------- waterfall text
+// The text as a bitmap: one row per 0.2 s, one column per 10 Hz, centred on 1500 Hz. A callsign
+// comes out about 600 Hz wide and 3-4 s long, which reads well on the usual waterfalls.
+const WF_ROWS = 16, WF_COL_HZ = 10, WF_MAX_COLS = 150, WF_ROW_S = 0.2;
+const waterfallText = () => (settings.wfText.trim() || settings.callsign || 'N0CALL').toUpperCase();
+let wfCache = { text: '', pcm: null };
+
+function waterfallBitmap(text) {
+  const c = new OffscreenCanvas(WF_MAX_COLS * 4, WF_ROWS);
+  const g = c.getContext('2d');
+  g.font = `bold ${WF_ROWS - 2}px system-ui, -apple-system, "Segoe UI", Arial, sans-serif`;
+  const w = Math.min(WF_MAX_COLS, Math.ceil(g.measureText(text).width) + 2);
+  const textW = g.measureText(text).width;
+  const out = new OffscreenCanvas(w, WF_ROWS);
+  const o = out.getContext('2d');
+  o.font = g.font;
+  o.textBaseline = 'middle';
+  o.fillStyle = '#fff';
+  // Squeeze text that is wider than the band allows.
+  o.setTransform(Math.min(1, (w - 2) / textW), 0, 0, 1, 1, 0);
+  o.fillText(text, 0, WF_ROWS / 2 + 1);
+  const rgba = o.getImageData(0, 0, w, WF_ROWS).data;
+  const data = new Float32Array(w * WF_ROWS);
+  for (let i = 0; i < data.length; i++) data[i] = rgba[i * 4 + 3] / 255;
+  return { width: w, height: WF_ROWS, data };
+}
+
+function waterfallTextPcm() {
+  const text = waterfallText();
+  if (wfCache.text !== text) {
+    const bmp = waterfallBitmap(text);
+    const half = ((bmp.width - 1) * WF_COL_HZ) / 2;
+    wfCache = { text, pcm: waterfallPcm(bmp, { loHz: 1500 - half, hiHz: 1500 + half, rowSeconds: WF_ROW_S }) };
+  }
+  return wfCache.pcm;
+}
+
+$('wf-send').onclick = () => {
+  const pcm = waterfallTextPcm();
+  sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name: `waterfall text (${waterfallText()})`, logName: waterfallText(), kind: 'wftext', noId: true });
+};
+
+function showWfSeconds() { $('wf-seconds').textContent = `(${fmtTime(waterfallTextPcm().length / SAMPLE_RATE)})`; }
+
 // ---------------------------------------------------------------- station log
 let logEntries = [];
 
@@ -852,7 +901,7 @@ function log(entry) {
 
 const LOG_WHAT = {
   rx: { picture: 'Picture', file: 'File', hybrid: 'Hybrid picture', bsr: 'BSR (asks for a FIX) for', receipt: 'Received our', message: 'Message' },
-  tx: { picture: 'Sent picture', file: 'Sent file', hybrid: 'Sent hybrid announcement for', bsr: 'Sent BSR for', fix: 'Sent FIX for', tune: 'Tune', id: 'CW ID', message: 'Sent message' },
+  tx: { picture: 'Sent picture', file: 'Sent file', hybrid: 'Sent hybrid announcement for', bsr: 'Sent BSR for', fix: 'Sent FIX for', tune: 'Tune', id: 'CW ID', message: 'Sent message', wftext: 'Waterfall text' },
 };
 
 function renderLog() {
@@ -1048,8 +1097,9 @@ onSettingsChange((changes) => {
   if ('inputDevice' in changes) restartListening();
   if ('hybridRx' in changes) worker.postMessage({ type: 'hybrid', enabled: settings.hybridRx });
   if (['picFormat', 'picMaxSide', 'picTargetKb', 'mode', 'qam', 'bandwidth', 'interleave', 'reedSolomon', 'callsign',
-    'txHybrid', 'hybridCount', 'hybridHost', 'hybridUser', 'hybridPassword', 'hybridDir', 'cwId', 'cwWpm', 'overlayOn', 'overlayText', 'overlayPosition', 'overlayColor', 'overlayStyle', 'overlaySize'].some((k) => k in changes)) prepareTxSoon();
+    'txHybrid', 'hybridCount', 'hybridHost', 'hybridUser', 'hybridPassword', 'hybridDir', 'cwId', 'cwWpm', 'wfId', 'wfText', 'overlayOn', 'overlayText', 'overlayPosition', 'overlayColor', 'overlayStyle', 'overlaySize'].some((k) => k in changes)) prepareTxSoon();
   if ('overlayOn' in changes) $('overlay-options').hidden = !settings.overlayOn;
+  if ('wfText' in changes || 'callsign' in changes) showWfSeconds();
   if ('callsign' in changes) renderLog();
 });
 
@@ -1112,6 +1162,7 @@ onStoreBlocked((blocked) => {
 });
 bindSettings();
 $('overlay-options').hidden = !settings.overlayOn;
+showWfSeconds();
 showCallsign();
 showTxLevel();
 showPttControls();

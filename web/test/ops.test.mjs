@@ -2,7 +2,7 @@
 import {
   SAMPLE_RATE, DRM_RMS, tonePcm, morseElements, morsePcm, joinPcm, MORSE,
   ChannelMonitor, bandPowerDb, toAdif, toCsv, loggable, bandOf,
-  chatFileName, isMessageFile, encodeMessage, decodeMessage,
+  chatFileName, isMessageFile, encodeMessage, decodeMessage, waterfallPcm,
 } from '../ops.js';
 
 let failures = 0;
@@ -160,6 +160,38 @@ console.log('Text messages');
   check(decodeMessage(new TextEncoder().encode('de N0CALL')) === '', 'only a de line: empty');
   const adif = toAdif([{ time: d.getTime(), dir: 'rx', kind: 'message', callsign: 'K1ABC', name: 'x-chat.chat', text: 'hi' }], { myCall: 'N0CALL' });
   check(adif.includes('<COMMENT:19>HamDRM text message ') && adif.includes('<CALL:5>K1ABC'), 'a received message is a log record');
+}
+
+console.log('Waterfall text');
+{
+  // Goertzel power of one frequency over a stretch of samples.
+  const power = (pcm, from, to, hz) => {
+    const w = (2 * Math.PI * hz) / SAMPLE_RATE, c = 2 * Math.cos(w);
+    let s1 = 0, s2 = 0;
+    for (let i = from; i < to; i++) { const s0 = pcm[i] / 32768 + c * s1 - s2; s2 = s1; s1 = s0; }
+    return (s1 * s1 + s2 * s2 - c * s1 * s2) / (to - from) ** 2;
+  };
+  // 3 columns (600, 1500, 2400 Hz) by 2 rows: top row lights the right column, bottom row the left.
+  const bmp = { width: 3, height: 2, data: new Float32Array([0, 0, 1, 1, 0, 0]) };
+  const rowSeconds = 0.1, n = rowSeconds * SAMPLE_RATE;
+  const pcm = waterfallPcm(bmp, { rowSeconds });
+  check(pcm.length === 2 * n, `2 rows of ${rowSeconds} s`);
+  const first = [600, 1500, 2400].map((hz) => power(pcm, 1000, n - 1000, hz));
+  const second = [600, 1500, 2400].map((hz) => power(pcm, n + 1000, 2 * n - 1000, hz));
+  check(first[0] > 100 * first[2] && first[0] > 100 * first[1], 'bottom row goes out first (600 Hz)');
+  check(second[2] > 100 * second[0] && second[2] > 100 * second[1], 'then the top row (2400 Hz)');
+  check(near(rms(pcm), DRM_RMS, 0.005), `average level matches HamDRM (${rms(pcm).toFixed(3)})`);
+  check(Math.abs(pcm[0]) < 200 && Math.abs(pcm[pcm.length - 1]) < 200, 'fades in and out');
+  // A pixel that stays on across rows is one continuous tone: no dip at the row boundary.
+  const steady = waterfallPcm({ width: 1, height: 3, data: new Float32Array([1, 1, 1]) }, { rowSeconds, loHz: 1000, hiHz: 1000 });
+  let maxJump = 0;
+  for (let i = n - 50; i < n + 50; i++) maxJump = Math.max(maxJump, Math.abs(steady[i + 1] - steady[i]));
+  const env = (from) => { let m = 0; for (let i = from; i < from + 200; i++) m = Math.max(m, Math.abs(steady[i])); return m; };
+  check(maxJump < 0.15 * 32767 * DRM_RMS * Math.SQRT2 + 200 && env(n - 100) > 0.9 * env(n / 2), 'a pixel on in two rows: no click or dip between them');
+  // A full row of many columns: peaks stay inside 16 bits.
+  const wide = waterfallPcm({ width: 100, height: 4, data: new Float32Array(400).fill(1) }, { rowSeconds: 0.05 });
+  check(Math.max(...wide.map(Math.abs)) <= 32767 && near(rms(wide), DRM_RMS, 0.02), 'many columns at once: in range, same level');
+  check(waterfallPcm({ width: 4, height: 2, data: new Float32Array(8) }).every((v) => v === 0), 'blank bitmap: silence');
 }
 
 console.log(failures ? `${failures} FAILED` : 'all passed');

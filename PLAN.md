@@ -42,7 +42,7 @@ Modem sources to evaluate: upstream https://github.com/ON4QZ/QSSTV, the Qt 6 for
 **Phase 2**
 - ~~Text messages, chat, add text overlay to TX pictures~~ (done)
 - Forms: Default, ICS-213 (three variants), MARS
-- Picture in waterfall, effects and colour adjust, print, scanner capture (TWAIN)
+- Waterfall text (done); picture in waterfall, effects and colour adjust, print, scanner capture (TWAIN)
 - Languages: EN, ZH, DA, NL, FR, DE, IT, JA, PL, PT, RU, ES, user-defined (original files are in `reference/original-files/sd/.../misc/Language.*`)
 
 **Hybrid mode (required; built right after the MVP)**
@@ -89,6 +89,7 @@ Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfal
    - operating aids: Tune (a 1500 Hz tone at a picture's average power), CW ID on demand or after every transmission, "wait while the channel is busy" (HamDRM sync, or the band 10 dB over the noise floor), and a station log in the browser with ADIF and CSV export;
    - text messages (EasyPal's Send Text, `.chat` files), shown as a conversation;
    - text on TX pictures (EasyPal's Add TX Text), from a template with callsign, UTC date and time, and frequency;
+   - waterfall text (EasyPal's Waterfall Text), on demand or before each transmission;
    - "Repeat header" needs no work: QSSTV's encoder already sends the header segments in a run-in at the start and again every 50 segments.
 
    Still to do:

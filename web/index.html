@@ -129,6 +129,7 @@
         <span class="buttons">
           <button id="tune" class="secondary needs-tx" title="A steady 1500 Hz tone at the average power of a picture, to set the TX level">Tune</button>
           <button id="cw-id" class="secondary needs-tx" title="Send DE and your callsign in Morse">ID</button>
+          <button id="wf-send" class="secondary needs-tx" title="Draw the waterfall text on every waterfall tuned to you">WF text</button>
         </span>
       </div>
       <div class="row">
@@ -138,6 +139,9 @@
       <label class="inline"><input type="checkbox" data-setting="waitQrm"> Wait while the channel is busy (checked while listening)</label>
       <label class="inline"><input type="checkbox" data-setting="cwId"> Send my callsign in Morse after each transmission, at
         <input type="number" min="10" max="40" step="1" data-setting="cwWpm" class="small"> WPM</label>
+      <label class="inline"><input type="checkbox" data-setting="wfId"> Draw
+        <input data-setting="wfText" maxlength="16" placeholder="my callsign" class="wf-text" spellcheck="false" autocapitalize="characters">
+        in the waterfall before each transmission <span id="wf-seconds" class="hint"></span></label>
       <div id="fix-requests"></div>
     </section>
 

@@ -99,3 +99,4 @@ details.panel > summary .hint { display: inline; margin-left: 6px; }
 .span2 .hint { font-size: 12px; }
 #overlay-text { font: inherit; font-size: 14px; color: var(--text); padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); resize: vertical; }
 input[type=color] { width: 60px; height: 30px; padding: 2px; }
+input.wf-text { width: 130px; }

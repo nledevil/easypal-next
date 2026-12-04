@@ -24,6 +24,8 @@ export const defaults = {
   waitQrm: true,          // "Wait TX while QRM": hold a transmission while the channel is busy
   cwId: false,            // send "DE <call>" in Morse after each transmission
   cwWpm: 20,
+  wfText: '',             // text drawn in the waterfall (blank: the callsign)
+  wfId: false,            // send it before each transmission
   tuneSeconds: 10,
   // Text on TX pictures (EasyPal's "Add TX Text"); fields {call} {date} {time} {freq}.
   overlayOn: false,

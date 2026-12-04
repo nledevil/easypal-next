@@ -237,3 +237,51 @@ export function decodeMessage(bytes, callsign = '') {
   }
   return text;
 }
+
+// ---------------------------------------------------------------- text in the waterfall
+// EasyPal's "Waterfall Text" (fldigi calls it Video ID): audio whose spectrum draws a picture on
+// every waterfall that tunes it. A bitmap's columns are frequencies across loHz..hiHz, its rows
+// are moments in time. Waterfalls put the newest line on top, so the bottom row goes out first
+// and the picture reads upright once it has scrolled in.
+//   bitmap: { width, height, data: Float32Array (row-major, 0..1) }
+export function waterfallPcm(bitmap, { loHz = 600, hiHz = 2400, rowSeconds = 0.12, sampleRate = SAMPLE_RATE, rms = DRM_RMS } = {}) {
+  const { width, height, data } = bitmap;
+  const n = Math.round(rowSeconds * sampleRate);
+  const fade = Math.round(Math.min(0.02, rowSeconds / 4) * sampleRate);   // crossfade between rows
+  const out = new Float32Array(n * height);
+  const step = width > 1 ? (hiHz - loHz) / (width - 1) : 0;
+  const freq = Array.from({ length: width }, (_, x) => loHz + x * step);
+  // Schroeder phases (pi x^2 / width): with many columns on at once the sum stays close to its
+  // average instead of piling up into peaks the radio would have to clip.
+  const phase0 = Array.from({ length: width }, (_, x) => (Math.PI * x * x) / width);
+  const level = (row, x) => (row >= 0 && row < height ? data[row * width + x] : 0);
+  for (let r = 0; r < height; r++) {
+    const row = height - 1 - r;                  // bottom row first
+    const prev = height - r;                     // the row sent before this one (or none)
+    const next = height - 2 - r;                 // the row sent after it (or none)
+    for (let x = 0; x < width; x++) {
+      const a = level(row, x);
+      const ap = level(prev, x), an = level(next, x);
+      if (!a && !ap && !an) continue;
+      const w = (2 * Math.PI * freq[x]) / sampleRate;
+      for (let i = 0; i < n; i++) {
+        // Amplitude eases from the previous row's level into this one's over `fade` samples,
+        // so a pixel switching on or off makes no click.
+        let amp = a;
+        if (i < fade) amp = ap + (a - ap) * (0.5 - 0.5 * Math.cos((Math.PI * i) / fade));
+        else if (i >= n - fade && next < 0) amp = a * (0.5 + 0.5 * Math.cos((Math.PI * (i - (n - fade))) / fade));
+        if (!amp) continue;
+        const t = r * n + i;
+        out[t] += amp * Math.sin(w * t + phase0[x]);
+      }
+    }
+  }
+  // Scale to the same average power as a HamDRM signal, peaks clipped to the int16 range.
+  let sum = 0;
+  for (const v of out) sum += v * v;
+  const now = Math.sqrt(sum / out.length) || 1;
+  const k = rms / now;
+  const pcm = new Int16Array(out.length);
+  for (let i = 0; i < out.length; i++) pcm[i] = Math.max(-32767, Math.min(32767, Math.round(out[i] * k * 32767)));
+  return pcm;
+}
