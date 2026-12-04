@@ -6,7 +6,8 @@ import {
 } from './ptt.js';
 import { formatFrequency } from './cat.js';
 import { preparePicture } from './picture.js';
-import { addReceived, allReceived, deleteReceived, clearReceived, addSent, findSent } from './store.js';
+import { addReceived, allReceived, deleteReceived, clearReceived, addSent, findSent, addLog, allLog, clearLog, onStoreBlocked } from './store.js';
+import { tonePcm, morsePcm, joinPcm, ChannelMonitor, bandPowerDb, toAdif, toCsv } from './ops.js';
 
 const $ = (id) => document.getElementById(id);
 const SAMPLE_RATE = 48000;
@@ -18,14 +19,18 @@ const pending = new Map();          // request id -> {resolve, reject}
 const fileWaiters = [];             // resolvers waiting for the next received file
 let nextId = 1;
 let modemReady = false;
+let rxStats = { snr: 0, sync: false, time: 0 };   // latest from the receiver
+let rxSource = 'air';   // 'air' (sound card), 'recording' (a file being decoded) or 'selftest'
 
 worker.onmessage = (e) => {
   const msg = e.data;
   switch (msg.type) {
     case 'ready':
       modemReady = true;
-      $('modem-state').textContent = 'Modem ready';
-      $('modem-state').className = 'pill ok';
+      if (!storeBlocked) {
+        $('modem-state').textContent = 'Modem ready';
+        $('modem-state').className = 'pill ok';
+      }
       $('selftest').disabled = false;
       worker.postMessage({ type: 'hybrid', enabled: settings.hybridRx });
       prepareTx();
@@ -52,6 +57,7 @@ worker.onmessage = (e) => {
     case 'stats':
       $('snr').textContent = msg.snr > 0 ? msg.snr.toFixed(1) : '–';
       $('sync').classList.toggle('on', msg.sync);
+      rxStats = { snr: msg.snr, sync: msg.sync, time: performance.now() };
       break;
     case 'result':
       pending.get(msg.id)?.resolve(msg.value);
@@ -188,6 +194,20 @@ function ensureAnalyser() {
   return analyser;
 }
 
+// ---------------------------------------------------------------- channel monitor
+// "Wait TX while QRM": while listening, watch the passband for a HamDRM signal (the modem's frame
+// sync) or anything well above the noise, and hold a transmission until it has been clear for 3 s.
+const channel = new ChannelMonitor();
+let onAir = false;   // our own audio is going out: the receiver hears that, so don't measure it
+setInterval(() => {
+  if (!mic || !analyser || onAir) return;
+  const spec = new Float32Array(analyser.frequencyBinCount);
+  analyser.getFloatFrequencyData(spec);
+  const now = performance.now();
+  const sync = rxStats.sync && now - rxStats.time < 1000;
+  channel.update(now, bandPowerDb(spec, audioContext().sampleRate / analyser.fftSize), sync);
+}, 100);
+
 // ---------------------------------------------------------------- devices
 async function listDevices() {
   const devices = await navigator.mediaDevices.enumerateDevices();
@@ -275,10 +295,13 @@ $('wav-file').onchange = async (e) => {
     setStatus('rx-status', `Decoding ${file.name}…`);
     hideProgress();
     worker.postMessage({ type: 'resetRx' });
+    rxSource = 'recording';
     feedReceiver(await decodeAudioFile(file));
     await nextFile(15000);
   } catch (err) {
     setStatus('rx-status', `${file.name}: ${err.message}`, 'bad');
+  } finally {
+    setTimeout(() => { rxSource = 'air'; }, 1000);   // files still in the worker's queue
   }
   e.target.value = '';
 };
@@ -322,7 +345,7 @@ function hideProgress() {
 async function onReceived(msg) {
   setStatus('rx-status', `Received ${msg.name} from ${msg.callsign || 'unknown'}`, 'ok');
   const rec = {
-    name: msg.name, callsign: msg.callsign || '', time: Date.now(), freqHz: currentFrequency() || null,
+    name: msg.name, callsign: msg.callsign || '', time: Date.now(), freqHz: rxSource === 'air' ? currentFrequency() || null : null,
     data: new Blob([msg.data]), preview: msg.preview || null,
   };
   try {
@@ -331,6 +354,12 @@ async function onReceived(msg) {
     console.warn('gallery not saved:', err);   // still show it
   }
   showInGallery(rec);
+  const ext = msg.name.split('.').pop().toLowerCase();
+  if (rxSource !== 'selftest') log({
+    source: rxSource === 'recording' ? 'recording' : undefined, note: rxSource === 'recording' ? 'from a recording' : undefined,
+    dir: 'rx', kind: /^\.?de_/.test(msg.name) ? 'hybrid' : IMAGE_TYPES[ext] || /^(jp2|j2k|j2c)$/.test(ext) ? 'picture' : 'file',
+    callsign: rec.callsign, name: msg.name, snr: rxStats.snr > 0 ? Math.round(rxStats.snr * 10) / 10 : null, freqHz: rec.freqHz,
+  });
 }
 
 function showInGallery(rec) {
@@ -436,7 +465,11 @@ async function prepareTx() {
       ? await request({ type: 'encodeHybrid', name, server: hybridServer(), callsign: opts.callsign })
       : await encode(pic.bytes, name, opts);
     if (seq !== prepareSeq) return;   // superseded by a newer change
-    prepared = { ...pic, name, pcm, transportId, opts, hybrid, seconds: pcm.length / SAMPLE_RATE };
+    prepared = {
+      ...pic, name, pcm, transportId, opts, hybrid, seconds: pcm.length / SAMPLE_RATE,
+      kind: hybrid ? 'hybrid' : pic.width ? 'picture' : 'file',
+      mode: hybrid ? 'E/4-QAM announcement' : modeName(opts) + (opts.reedSolomon ? ` RS${opts.reedSolomon}` : ''),
+    };
     const img = $('tx-preview').querySelector('img');
     if (img.src) URL.revokeObjectURL(img.src);
     if (pic.previewBlob) { img.src = URL.createObjectURL(pic.previewBlob); $('tx-preview').hidden = false; }
@@ -446,7 +479,8 @@ async function prepareTx() {
     const rs = opts.reedSolomon ? `, RS${opts.reedSolomon}` : '';
     $('tx-summary').append(`${name}: ${dims}${(pic.bytes.length / 1024).toFixed(1)} KB ${hybrid ? `by FTP to ${settings.hybridHost}, ` : ''}→ `,
       Object.assign(document.createElement('b'), { textContent: fmtTime(prepared.seconds) + ' on air' }),
-      hybrid ? ' for the announcement (mode E, 4-QAM)' : ` in ${modeName(opts)}${rs}`);
+      hybrid ? ' for the announcement (mode E, 4-QAM)' : ` in ${modeName(opts)}${rs}`,
+      settings.cwId ? `, then ${fmtTime(0.5 + morsePcm(`DE ${opts.callsign}`, { wpm: settings.cwWpm }).length / SAMPLE_RATE)} of CW ID` : '');
     if (prepared.seconds > 300) {
       $('tx-summary').append(Object.assign(document.createElement('span'), {
         className: 'warn',
@@ -475,6 +509,7 @@ function updateTxButtons() {
 }
 
 function setTxState(on) {
+  onAir = on;
   $('tx-state').textContent = on ? 'TX' : 'RX';
   $('tx-state').className = 'pill' + (on ? ' bad' : '');
   worker.postMessage({ type: 'txActive', on });
@@ -482,7 +517,28 @@ function setTxState(on) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Plays one transmission into the radio with PTT. item: { pcm, seconds, name }.
+// Hold until the channel is clear, if "wait while busy" is on and we're listening.
+// Returns false if stopped while waiting.
+async function waitForClearChannel(run) {
+  if (!settings.waitQrm || !mic) return true;
+  let sendNow = false;
+  $('tx-now').onclick = () => { sendNow = true; };
+  try {
+    while (channel.busy(performance.now()) && !sendNow) {
+      if (run.stopped) return false;
+      $('tx-now').hidden = false;
+      setStatus('tx-status', `Waiting for a clear channel: hearing ${channel.reason}…`);
+      await sleep(250);
+    }
+  } finally {
+    $('tx-now').hidden = true;
+  }
+  return !run.stopped;
+}
+
+// Plays one transmission into the radio with PTT.
+//   item: { pcm, seconds, name, kind, mode?, noId? }   kind and mode go to the station log.
+// Waits for a clear channel first ("wait while busy"), and adds the CW ID if that is on.
 // Returns true if it went out in full.
 async function sendAudio(item) {
   if (txRun) return false;
@@ -493,16 +549,21 @@ async function sendAudio(item) {
   }
   const ac = audioContext();
   await ac.resume();
-  let stopped = false, completed = false;
-  const run = { source: null, stop: () => { stopped = true; run.source?.stop(); } };
+  let completed = false;
+  const run = { source: null, stopped: false, stop: () => { run.stopped = true; run.source?.stop(); } };
   txRun = run;
   updateTxButtons();
+  if (settings.cwId && !item.noId) {
+    const pcm = joinPcm([item.pcm, morsePcm(`DE ${settings.callsign}`, { wpm: settings.cwWpm })], 0.5);
+    item = { ...item, pcm, seconds: pcm.length / SAMPLE_RATE };
+  }
   try {
+    if (!(await waitForClearChannel(run))) throw Object.assign(new Error('Stopped.'), { quiet: true });
     setTxState(true);
     await setPtt(true);
     setStatus('tx-status', 'PTT on…');
     await sleep(settings.pttLeadMs);
-    if (!stopped) {
+    if (!run.stopped) {
       const buf = ac.createBuffer(1, item.pcm.length, SAMPLE_RATE);
       buf.copyToChannel(pcmToFloat(item.pcm), 0);
       const src = ac.createBufferSource();
@@ -522,11 +583,15 @@ async function sendAudio(item) {
       await ended;
       clearInterval(tick);
       await sleep(settings.pttTailMs);
-      completed = !stopped;
+      completed = !run.stopped;
     }
     setStatus('tx-status', completed ? `Sent ${item.name} (${fmtTime(item.seconds)}).` : 'Stopped.', completed ? 'ok' : '');
+    if (completed) {
+      log({ dir: 'tx', kind: item.kind || 'file', name: item.logName ?? item.name, mode: item.mode || '',
+        seconds: Math.round(item.seconds * 10) / 10, freqHz: currentFrequency() || null });
+    }
   } catch (err) {
-    setStatus('tx-status', err.message, 'bad');
+    setStatus('tx-status', err.message, err.quiet ? '' : 'bad');
   } finally {
     try { await setPtt(false); } catch (err) { setStatus('tx-status', 'Could not release PTT: ' + err.message, 'bad'); }
     setTxState(false);
@@ -593,9 +658,15 @@ let receiptsTimer = 0;
 function watchReceipts(server, name) {
   clearTimeout(receiptsTimer);
   const until = Date.now() + 10 * 60 * 1000;
+  const logged = new Set();
   const check = async () => {
     try {
       const { receipts } = await relay('receipts', { server, name });
+      for (const r of receipts) {
+        if (logged.has(r.callsign)) continue;
+        logged.add(r.callsign);
+        log({ dir: 'rx', kind: 'receipt', callsign: r.callsign, name, snr: r.snr });
+      }
       if (receipts.length) {
         setStatus('tx-status', `${name} received by ` + receipts.map((r) => r.snr == null ? r.callsign : `${r.callsign} (${r.snr} dB)`).join(', '), 'ok');
       }
@@ -645,6 +716,7 @@ $('hybrid-test').onclick = async () => {
 async function onBsrReceived(b) {
   const sent = await findSent(b.transportId).catch(() => null);
   const who = b.callsign || 'A station';
+  log({ dir: 'rx', kind: 'bsr', callsign: b.callsign || '', name: sent?.name || b.fileName || '', snr: rxStats.snr > 0 ? Math.round(rxStats.snr * 10) / 10 : null, freqHz: currentFrequency() || null, note: `${b.segments.length} segments` });
   if (!sent) {
     setStatus('rx-status', `BSR received for ${b.fileName || 'a transmission'} not sent from this browser.`);
     return;
@@ -666,7 +738,8 @@ async function onBsrReceived(b) {
     const fix = await encode(sent.bytes, sent.name, { ...sent.opts, callsign: settings.callsign || sent.opts.callsign, segments });
     hint.textContent = `${fmtTime(fix.pcm.length / SAMPLE_RATE)} on air`;
     fixBtn.onclick = async () => {
-      if (await sendAudio({ pcm: fix.pcm, seconds: fix.pcm.length / SAMPLE_RATE, name: `FIX for ${sent.name}` })) card.remove();
+      const item = { pcm: fix.pcm, seconds: fix.pcm.length / SAMPLE_RATE, name: `FIX for ${sent.name}`, logName: sent.name, kind: 'fix', mode: modeName(sent.opts) };
+      if (await sendAudio(item)) card.remove();
     };
   } catch (err) {
     hint.textContent = 'Could not prepare the FIX: ' + err.message;
@@ -706,7 +779,8 @@ async function showIncomplete() {
         // Reply in the mode the file came in: the sender's settings suit the path.
         const { pcm } = await encode(bsr, 'bsr.bin', { ...f.mode, callsign: settings.callsign || 'N0CALL' });
         hint.textContent = `${fmtTime(pcm.length / SAMPLE_RATE)} on air`;
-        if (await sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name: `BSR for ${f.name || 'file'}` })) {
+        const item = { pcm, seconds: pcm.length / SAMPLE_RATE, name: `BSR for ${f.name || 'file'}`, logName: f.name || '', kind: 'bsr', mode: modeName(f.mode) };
+        if (await sendAudio(item)) {
           hint.textContent = 'BSR sent. A FIX from the sender will complete the file.';
         }
       } catch (err) {
@@ -720,6 +794,77 @@ async function showIncomplete() {
 $('transmit').onclick = () => (txRun ? txRun.stop() : transmitPrepared());
 $('bsr-show').onclick = () => ($('bsr-list').hidden ? showIncomplete() : ($('bsr-list').hidden = true));
 $('tx-file').onchange = prepareTxSoon;
+
+// ---------------------------------------------------------------- tune and CW ID
+$('tune').onclick = () => {
+  const seconds = settings.tuneSeconds;
+  sendAudio({ pcm: tonePcm({ seconds }), seconds, name: 'tune tone', logName: '', kind: 'tune', noId: true, mode: '1500 Hz' });
+};
+$('cw-id').onclick = () => {
+  const pcm = morsePcm(`DE ${settings.callsign}`, { wpm: settings.cwWpm });
+  sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name: `CW ID (DE ${settings.callsign})`, logName: `DE ${settings.callsign}`, kind: 'id', noId: true, mode: `CW ${settings.cwWpm} WPM` });
+};
+
+// ---------------------------------------------------------------- station log
+let logEntries = [];
+
+function log(entry) {
+  const e = { time: Date.now(), callsign: '', ...entry };
+  logEntries.push(e);
+  addLog(e).catch((err) => console.warn('log entry not saved:', err));
+  renderLog();
+}
+
+const LOG_WHAT = {
+  rx: { picture: 'Picture', file: 'File', hybrid: 'Hybrid picture', bsr: 'BSR (asks for a FIX) for', receipt: 'Received our' },
+  tx: { picture: 'Sent picture', file: 'Sent file', hybrid: 'Sent hybrid announcement for', bsr: 'Sent BSR for', fix: 'Sent FIX for', tune: 'Tune', id: 'CW ID' },
+};
+
+function renderLog() {
+  const body = $('log').tBodies[0];
+  body.innerHTML = '';
+  const shown = logEntries.slice(-300).reverse();
+  for (const e of shown) {
+    const tr = body.insertRow();
+    const cell = (text, cls) => { const td = tr.insertCell(); td.textContent = text ?? ''; if (cls) td.className = cls; };
+    cell(new Date(e.time).toISOString().slice(0, 19).replace('T', ' '));
+    cell(e.dir.toUpperCase(), 'dir-' + e.dir);
+    cell(e.callsign || (e.dir === 'tx' ? settings.callsign : ''));
+    const parts = [LOG_WHAT[e.dir]?.[e.kind] || e.kind, e.name];
+    if (e.seconds) parts.push(`(${fmtTime(e.seconds)}${e.mode ? ', ' + e.mode : ''})`);
+    else if (e.mode) parts.push(`(${e.mode})`);
+    if (e.note) parts.push('· ' + e.note);
+    cell(parts.filter(Boolean).join(' '), 'what');
+    cell(e.snr != null ? `${e.snr} dB` : '');
+    cell(e.freqHz ? formatFrequency(e.freqHz) : '');
+  }
+  const n = logEntries.length;
+  $('log-count').textContent = n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : '';
+  $('log-clear').disabled = !n;
+  // Export links, rebuilt with the log (it is small).
+  const day = new Date().toISOString().slice(0, 10);
+  const link = (id, text, type, file) => {
+    const a = $(id);
+    if (a.href) URL.revokeObjectURL(a.href);
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = file;
+    a.classList.toggle('disabled', !n);
+  };
+  link('log-adif', toAdif(logEntries, { myCall: settings.callsign }), 'text/plain', `easypal-next-${day}.adi`);
+  link('log-csv', toCsv(logEntries), 'text/csv', `easypal-next-${day}.csv`);
+}
+
+$('log-clear').onclick = async () => {
+  if (!confirm('Delete the whole station log from this browser? Export it first to keep a copy.')) return;
+  await clearLog();
+  logEntries = [];
+  renderLog();
+};
+
+async function loadLog() {
+  try { logEntries = await allLog(); } catch (err) { console.warn('log not loaded:', err); }
+  renderLog();
+}
 
 // ---------------------------------------------------------------- station setup
 function showCallsign() {
@@ -816,7 +961,8 @@ onSettingsChange((changes) => {
   if ('inputDevice' in changes) restartListening();
   if ('hybridRx' in changes) worker.postMessage({ type: 'hybrid', enabled: settings.hybridRx });
   if (['picFormat', 'picMaxSide', 'picTargetKb', 'mode', 'qam', 'bandwidth', 'interleave', 'reedSolomon', 'callsign',
-    'txHybrid', 'hybridCount', 'hybridHost', 'hybridUser', 'hybridPassword', 'hybridDir'].some((k) => k in changes)) prepareTxSoon();
+    'txHybrid', 'hybridCount', 'hybridHost', 'hybridUser', 'hybridPassword', 'hybridDir', 'cwId', 'cwWpm'].some((k) => k in changes)) prepareTxSoon();
+  if ('callsign' in changes) renderLog();
 });
 
 // ---------------------------------------------------------------- self-test
@@ -845,8 +991,9 @@ $('selftest').onclick = async () => {
     setStatus('selftest-status', `Decoding ${(pcm.length / SAMPLE_RATE).toFixed(1)} s of audio…`);
     worker.postMessage({ type: 'resetRx' });
     const got = nextFile(30000);
+    rxSource = 'selftest';
     feedReceiver(pcmToFloat(pcm));
-    const f = await got;
+    const f = await got.finally(() => setTimeout(() => { rxSource = 'air'; }, 1000));
     const t2 = performance.now();
     const same = f.name === name && f.data.length === pic.length && f.data.every((b, i) => b === pic[i]);
     setStatus('selftest-status',
@@ -860,6 +1007,21 @@ $('selftest').onclick = async () => {
 };
 
 // ---------------------------------------------------------------- start
+let storeBlocked = false;
+onStoreBlocked((blocked) => {
+  storeBlocked = blocked;
+  if (blocked) {
+    $('modem-state').textContent = 'Close other EasyPal Next tabs';
+    $('modem-state').className = 'pill bad';
+    $('modem-state').title = 'Another tab runs an older version of this page. Saved files and the log are not available until it is closed or reloaded.';
+    setStatus('rx-status', 'Another EasyPal Next tab has an older version open: close or reload it to see saved files and the log.', 'bad');
+  } else {
+    $('modem-state').removeAttribute('title');
+    $('modem-state').textContent = modemReady ? 'Modem ready' : 'Loading modem…';
+    $('modem-state').className = 'pill' + (modemReady ? ' ok' : '');
+    setStatus('rx-status', '');
+  }
+});
 bindSettings();
 showCallsign();
 showTxLevel();
@@ -867,4 +1029,5 @@ showPttControls();
 updateTxButtons();
 listDevices().catch(() => {});
 loadGallery();
+loadLog();
 if (needsPort()) restorePort().then((name) => { if (name) setStatus('ptt-status', `Port reopened (${name}), PTT off.`, 'ok'); showPttControls(); });

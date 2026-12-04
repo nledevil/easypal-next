@@ -3,20 +3,44 @@
 //             { id, name, callsign, time (ms), data: Blob, preview: Blob | null }
 //   sent:     the last files we transmitted, so a BSR (request for missing segments) can be
 //             answered with a FIX later. { transportId, name, bytes: Uint8Array, opts, time }
+//   log:      the station log, one entry per transmission or reception (see ops.js for fields),
+//             the newest KEEP_LOG kept.
 const DB = 'easypal-next';
 const KEEP_SENT = 20;
+const KEEP_LOG = 5000;
 
 let dbPromise = null;
+let blockedHandler = () => {};
+// fn(true) when an upgrade waits on another tab of this app that still runs an older version,
+// fn(false) once that tab has gone and the database is open.
+export function onStoreBlocked(fn) { blockedHandler = fn; }
+
 function db() {
   dbPromise ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 2);
+    const req = indexedDB.open(DB, 3);
+    // An older version of the page in another tab holds the database open; the upgrade (and every
+    // read and write) waits until it closes. Say so rather than hang without a word.
+    // Chrome doesn't always fire "blocked" (not when the old tab is in the background), so also
+    // say so if opening takes more than a few seconds.
+    let blocked = false;
+    const block = () => { if (!blocked) { blocked = true; blockedHandler(true); } };
+    req.onblocked = block;
+    const slow = setTimeout(block, 3000);
     req.onupgradeneeded = () => {
       const d = req.result;
       if (!d.objectStoreNames.contains('received')) d.createObjectStore('received', { keyPath: 'id', autoIncrement: true });
       if (!d.objectStoreNames.contains('sent')) d.createObjectStore('sent', { keyPath: 'transportId' });
+      if (!d.objectStoreNames.contains('log')) d.createObjectStore('log', { keyPath: 'id', autoIncrement: true });
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const d = req.result;
+      clearTimeout(slow);
+      // A newer version of the page opened in another tab: let it upgrade, and reconnect on next use.
+      d.onversionchange = () => { d.close(); dbPromise = null; };
+      if (blocked) blockedHandler(false);
+      resolve(d);
+    };
+    req.onerror = () => { clearTimeout(slow); reject(req.error); };
   });
   return dbPromise;
 }
@@ -44,3 +68,15 @@ export async function addSent(rec) {
 }
 
 export const findSent = (transportId) => tx('sent', 'readonly', (s) => s.get(transportId));
+
+export async function addLog(entry) {
+  const id = await tx('log', 'readwrite', (s) => s.add(entry));
+  if (id % 100 === 0) {   // trim now and then, not on every entry
+    const keys = await tx('log', 'readonly', (s) => s.getAllKeys());
+    const old = keys.slice(0, Math.max(0, keys.length - KEEP_LOG));
+    if (old.length) await tx('log', 'readwrite', (s) => old.forEach((k) => s.delete(k)));
+  }
+  return id;
+}
+export const allLog = () => tx('log', 'readonly', (s) => s.getAll());   // oldest first
+export const clearLog = () => tx('log', 'readwrite', (s) => s.clear());

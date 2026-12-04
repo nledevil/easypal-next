@@ -95,8 +95,19 @@
       <div class="row">
         <button id="transmit" disabled>Transmit</button>
         <a id="download" class="button secondary disabled" download>Download WAV</a>
+        <span class="grow"></span>
+        <span class="buttons">
+          <button id="tune" class="secondary needs-tx" title="A steady 1500 Hz tone at the average power of a picture, to set the TX level">Tune</button>
+          <button id="cw-id" class="secondary needs-tx" title="Send DE and your callsign in Morse">ID</button>
+        </span>
       </div>
-      <p id="tx-status" class="status"></p>
+      <div class="row">
+        <p id="tx-status" class="status grow"></p>
+        <button id="tx-now" class="secondary" hidden>Send now</button>
+      </div>
+      <label class="inline"><input type="checkbox" data-setting="waitQrm"> Wait while the channel is busy (checked while listening)</label>
+      <label class="inline"><input type="checkbox" data-setting="cwId"> Send my callsign in Morse after each transmission, at
+        <input type="number" min="10" max="40" step="1" data-setting="cwWpm" class="small"> WPM</label>
       <div id="fix-requests"></div>
     </section>
 
@@ -168,6 +179,21 @@
       </div>
       <div id="gallery" class="gallery"><p class="hint">Nothing received yet.</p></div>
     </section>
+
+    <details id="log-panel" class="panel wide">
+      <summary><h2>Station log</h2> <span id="log-count" class="hint"></span></summary>
+      <p class="hint">Every transmission and reception, kept in this browser. The ADIF export has the stations heard or that received your pictures, filed as SSTV (ADIF has no HamDRM mode), for import into a logbook.</p>
+      <div class="row">
+        <a id="log-adif" class="button secondary" download>Export ADIF</a>
+        <a id="log-csv" class="button secondary" download>Export CSV</a>
+        <span class="grow"></span>
+        <button id="log-clear" class="secondary">Clear log</button>
+      </div>
+      <div class="log-wrap"><table id="log">
+        <thead><tr><th>UTC</th><th></th><th>Station</th><th>What</th><th>SNR</th><th>Frequency</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </details>
 
     <details class="panel wide">
       <summary><h2>Self-test</h2></summary>

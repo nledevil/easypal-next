@@ -1,0 +1,147 @@
+// Tune, CW ID, channel monitor and log export:  node web/test/ops.test.mjs
+import {
+  SAMPLE_RATE, DRM_RMS, tonePcm, morseElements, morsePcm, joinPcm, MORSE,
+  ChannelMonitor, bandPowerDb, toAdif, toCsv, loggable, bandOf,
+} from '../ops.js';
+
+let failures = 0;
+const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };
+const rms = (pcm) => Math.sqrt(pcm.reduce((s, v) => s + (v / 32768) ** 2, 0) / pcm.length);
+const near = (a, b, tol) => Math.abs(a - b) <= tol;
+
+console.log('Tune');
+{
+  const pcm = tonePcm({ seconds: 2 });
+  check(pcm.length === 2 * SAMPLE_RATE, '2 s at 48 kHz');
+  check(near(rms(pcm.subarray(4800, 91200)), DRM_RMS, 0.002), `RMS ${rms(pcm.subarray(4800, 91200)).toFixed(4)} matches HamDRM's average level ${DRM_RMS}`);
+  check(Math.abs(pcm[0]) < 50 && Math.abs(pcm[pcm.length - 1]) < 50, 'starts and ends at silence (no click)');
+  // frequency: count zero crossings over the steady part
+  let z = 0;
+  for (let i = 4801; i < 52800; i++) if ((pcm[i - 1] < 0) !== (pcm[i] < 0)) z++;
+  check(near(z / 2, 1500, 2), `1500 Hz (${z / 2} cycles in 1 s)`);
+}
+
+console.log('Morse');
+{
+  // PARIS is the standard word: 50 units including the 7-unit word gap that follows it.
+  const units = morseElements('PARIS').reduce((s, e) => s + e.units, 0);
+  check(units === 43, `PARIS is 43 units before the word gap (${units})`);
+  const two = morseElements('PARIS PARIS').reduce((s, e) => s + e.units, 0);
+  check(two === 43 + 50, 'word gap is 7 units');
+
+  // Decode the keying back to text.
+  const decode = (els) => {
+    const rev = Object.fromEntries(Object.entries(MORSE).map(([k, v]) => [v, k]));
+    let out = '', cur = '';
+    for (const e of els) {
+      if (e.on) cur += e.units === 1 ? '.' : '-';
+      else if (e.units >= 3) { out += rev[cur] ?? '#'; cur = ''; if (e.units >= 7) out += ' '; }
+    }
+    return out + (rev[cur] ?? '');
+  };
+  check(decode(morseElements('de n0call/p')) === 'DE N0CALL/P', `"de n0call/p" keys as ${decode(morseElements('de n0call/p'))}`);
+  check(decode(morseElements('DE K1ÄBC')) === 'DE K1BC', 'characters without a code are skipped');
+  check(morseElements('').length === 0 && morsePcm('').length === 0, 'empty text, no audio');
+
+  // Audio: length from PARIS timing; keyed segments at the right times; clean edges.
+  const wpm = 20, unit = Math.round((1.2 / wpm) * SAMPLE_RATE);
+  const pcm = morsePcm('PARIS', { wpm });
+  check(pcm.length === 43 * unit, `PARIS at 20 WPM is ${(pcm.length / SAMPLE_RATE).toFixed(2)} s (43 × 60 ms)`);
+  const pcm2 = morsePcm('E', { wpm });
+  check(pcm2.length === unit && Math.abs(pcm2[0]) < 50 && Math.abs(pcm2[unit - 1]) < 300, 'a dot is one unit with ramped edges');
+  const p = morsePcm('T', { wpm: 25 });
+  check(p.length === Math.round((3 * 1.2 / 25) * SAMPLE_RATE), 'dash is 3 units at 25 WPM');
+  const amp = Math.max(...morsePcm('T', { wpm }).map(Math.abs)) / 32768;
+  check(near(amp, DRM_RMS * Math.SQRT2, 0.003), 'key-down level has the same average power as HamDRM');
+}
+
+console.log('Joining');
+{
+  const a = new Int16Array(100).fill(1), b = new Int16Array(50).fill(2);
+  const j = joinPcm([a, null, b], 0.001);
+  check(j.length === 198 && j[99] === 1 && j[100] === 0 && j[147] === 0 && j[148] === 2, 'pieces with 48 samples of silence between');
+  check(joinPcm([a]).length === 100, 'one piece, no gap');
+}
+
+console.log('Channel monitor (wait TX while QRM)');
+{
+  const mon = new ChannelMonitor();
+  let t = 0;
+  const run = (ms, db, sync = false) => { for (const end = t + ms; t < end; t += 100) mon.update(t, db + (Math.random() - 0.5), sync); };
+  run(500, -80);
+  check(!mon.busy(t), 'too little history to judge: clear');
+  run(5000, -80);
+  check(!mon.busy(t), 'band noise only: clear');
+  run(1000, -62);
+  check(mon.busy(t) && /dB over the noise/.test(mon.reason), `a signal 18 dB up: busy (${mon.reason})`);
+  run(1500, -80);
+  check(mon.busy(t), 'short pause: still busy (3 s hold)');
+  run(2000, -80);
+  check(!mon.busy(t), 'quiet for over 3 s: clear');
+  run(500, -80, true);
+  check(mon.busy(t) && mon.reason === 'a HamDRM signal', 'modem sync: busy whatever the level');
+  run(4000, -80);
+  check(!mon.busy(t), 'sync lost 4 s ago: clear');
+  run(1000, -75);
+  check(!mon.busy(t), '5 dB rise (under the 10 dB margin): clear');
+  // The noise floor follows a band that gets noisier.
+  const m2 = new ChannelMonitor();
+  t = 0;
+  for (; t < 60000; t += 100) m2.update(t, -90, false);
+  for (const end = t + 60000; t < end; t += 100) m2.update(t, -70, false);
+  check(m2.busy(t), 'a steady signal for a minute is still a signal, not the noise floor');
+  for (const end = t + 120000; t < end; t += 100) m2.update(t, -70, false);
+  check(!m2.busy(t) && near(m2.floor(), -70, 0.5), 'the floor follows a band that stays noisier for 2 minutes');
+  m2.reset();
+  check(m2.floor() == null && !m2.busy(t), 'reset forgets the history');
+}
+
+console.log('Band power');
+{
+  const hzPerBin = SAMPLE_RATE / 8192;
+  const spec = new Float32Array(4096).fill(-100);
+  check(near(bandPowerDb(spec, hzPerBin), -100, 0.01), 'flat -100 dB');
+  for (let i = Math.round(1000 / hzPerBin); i < Math.round(1100 / hzPerBin); i++) spec[i] = -40;
+  const p = bandPowerDb(spec, hzPerBin);
+  check(p > -60 && p < -50, `a 100 Hz wide signal at -40 dB inside 300-2700 Hz raises it to ${p.toFixed(1)} dB`);
+  const spec2 = new Float32Array(4096).fill(-100);
+  for (let i = Math.round(3500 / hzPerBin); i < Math.round(4000 / hzPerBin); i++) spec2[i] = -20;
+  check(near(bandPowerDb(spec2, hzPerBin), -100, 0.01), 'a signal outside the passband is ignored');
+  check(bandPowerDb(new Float32Array(4096).fill(-Infinity), hzPerBin) === -Infinity, 'digital silence');
+}
+
+console.log('Log export');
+{
+  const t0 = Date.UTC(2026, 11, 3, 21, 34, 39);
+  const entries = [
+    { time: t0, dir: 'rx', kind: 'picture', callsign: 'K1ABC', name: '261203213439-photo.jp2', snr: 12.6, freqHz: 14233000, mode: 'B/16-QAM' },
+    { time: t0 + 60000, dir: 'tx', kind: 'picture', callsign: '', name: 'mine.jp2', seconds: 64.2 },
+    { time: t0 + 120000, dir: 'rx', kind: 'receipt', callsign: 'w2xyz', name: 'de_N0CALL-3-mine.jp2', snr: 7 },
+    { time: t0 + 180000, dir: 'tx', kind: 'id', callsign: '' },
+    { time: t0 + 240000, dir: 'rx', kind: 'picture', callsign: 'N0CALL', name: 'selftest.jp2' },
+    { time: t0 + 300000, dir: 'rx', kind: 'bsr', callsign: 'VK4XY', name: 'mine.jp2', freqHz: 7173000 },
+  ];
+  check(loggable(entries[0], 'N0CALL') && !loggable(entries[1], 'N0CALL') && !loggable(entries[4], 'N0CALL'),
+    'our own transmissions and our own callsign are not log records');
+  check(!loggable({ ...entries[0], source: 'recording' }, 'N0CALL'), 'a file decoded from a recording is not a log record');
+  const adif = toAdif(entries, { myCall: 'N0CALL' });
+  const recs = adif.split('<EOH>')[1].trim().split('<EOR>').filter((s) => s.trim());
+  check(recs.length === 3, `3 records (${recs.length})`);
+  check(recs[0].includes('<CALL:5>K1ABC') && recs[0].includes('<QSO_DATE:8>20261203') && recs[0].includes('<TIME_ON:6>213439') &&
+    recs[0].includes('<FREQ:9>14.233000') && recs[0].includes('<BAND:3>20m') && recs[0].includes('<RST_RCVD:2>13') &&
+    recs[0].includes('<MODE:4>SSTV') && recs[0].includes('<STATION_CALLSIGN:6>N0CALL'), 'fields of a received picture');
+  check(recs[1].includes('<CALL:5>W2XYZ') && recs[1].includes('received our picture'), 'a hybrid receipt, callsign uppercased');
+  check(recs[2].includes('<BAND:3>40m') && !recs[2].includes('RST_RCVD'), 'a BSR, no SNR');
+  // Every length prefix matches its value in bytes.
+  const bad = [...adif.matchAll(/<(\w+):(\d+)>/g)].filter((m) => {
+    const v = adif.slice(m.index + m[0].length, m.index + m[0].length + Number(m[2]));
+    return adif[m.index + m[0].length + Number(m[2])] !== ' ';
+  });
+  check(bad.length === 0, 'every field length is right');
+  const csv = toCsv([{ time: t0, dir: 'rx', kind: 'picture', callsign: 'K1ABC', name: 'a, "b".jp2', snr: 5 }]);
+  check(csv.split('\n')[1] === '2026-12-03T21:34:39.000Z,rx,picture,K1ABC,"a, ""b"".jp2",5,,,,', 'CSV quoting');
+  check(bandOf(3.6e6) === '80m' && bandOf(28.68e6) === '10m' && bandOf(9e6) === '', 'band lookup');
+}
+
+console.log(failures ? `${failures} FAILED` : 'all passed');
+process.exit(failures ? 1 : 0);

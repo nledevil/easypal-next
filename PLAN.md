@@ -86,9 +86,11 @@ Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfal
    - live reception progress, with the JPEG 2000 picture filling in as segments arrive. Reed-Solomon coded files (`.rs1`–`.rs4`) show progress only, because their data is interleaved across the whole transmission;
    - CAT: PTT and frequency readout for Icom CI-V, Kenwood/Elecraft, and new and old Yaesu, tested against simulated radios;
    - Reed-Solomon TX (RS1–RS4), EasyPal-style timestamped names, and BSR/FIX: ask a sender for the missing segments of a partly received file, and answer such a request with only those segments.
+   - operating aids: Tune (a 1500 Hz tone at a picture's average power), CW ID on demand or after every transmission, "wait while the channel is busy" (HamDRM sync, or the band 10 dB over the noise floor), and a station log in the browser with ADIF and CSV export.
 
    Still to do:
-   - on-air test with a real radio and a PTT interface;
+   - on-air test with a real radio and a PTT interface, including the busy check's margin on a real band;
+   - EasyPal's "Repeat header" (resend the file header during a long transmission) and automatic BSR;
    - a mobile-friendly layout.
 5. **Hybrid mode: built** (2026-12-03). Sending: the picture is uploaded to the station's FTP server as `de_<call>-<n>-<name>`, and a ~20 s announcement goes over the air in mode E. Receiving: the announcement is decoded, the picture fetched from the server it names, and an EasyPal-style "received" note left in `RxOkNotifications1`, which the sender lists to show who got it. The browser can't speak FTP, so `serve.mjs` relays it. Tested end to end against an in-memory FTP server. Still to do:
    - interop: a real EasyPal or QSSTV station fetching our upload, and us fetching theirs (the scrambling comes straight from QSSTV's code, but no real recording has been checked yet);

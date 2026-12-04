@@ -76,3 +76,12 @@ select:disabled { opacity: .5; }
 h3 { font-size: 14px; margin: 18px 0 4px; }
 label.inline input[type=checkbox] { margin: 0; }
 [hidden] { display: none !important; }
+input.small { width: 60px; }
+.log-wrap { max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+#log { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+#log th { position: sticky; top: 0; background: var(--panel); text-align: left; font-weight: 600; color: var(--muted); }
+#log th, #log td { padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+#log td.what { white-space: normal; word-break: break-all; }
+#log td.dir-tx { color: var(--bad); font-weight: 600; } #log td.dir-rx { color: var(--ok); font-weight: 600; }
+details.panel > summary .hint { display: inline; margin-left: 6px; }
+.buttons { display: inline-flex; gap: 8px; }
