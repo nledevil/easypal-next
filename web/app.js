@@ -7,7 +7,10 @@ import {
 import { formatFrequency } from './cat.js';
 import { preparePicture } from './picture.js';
 import { addReceived, allReceived, deleteReceived, clearReceived, addSent, findSent, addLog, allLog, clearLog, onStoreBlocked } from './store.js';
-import { tonePcm, morsePcm, joinPcm, ChannelMonitor, bandPowerDb, toAdif, toCsv } from './ops.js';
+import {
+  tonePcm, morsePcm, joinPcm, ChannelMonitor, bandPowerDb, toAdif, toCsv,
+  chatFileName, isMessageFile, encodeMessage, decodeMessage,
+} from './ops.js';
 
 const $ = (id) => document.getElementById(id);
 const SAMPLE_RATE = 48000;
@@ -32,6 +35,7 @@ worker.onmessage = (e) => {
         $('modem-state').className = 'pill ok';
       }
       $('selftest').disabled = false;
+      updateTxButtons();
       worker.postMessage({ type: 'hybrid', enabled: settings.hybridRx });
       prepareTx();
       break;
@@ -343,9 +347,23 @@ function hideProgress() {
 
 // ---------------------------------------------------------------- gallery
 async function onReceived(msg) {
+  const fromRecording = rxSource === 'recording' ? { source: 'recording', note: 'from a recording' } : {};
+  const snr = rxStats.snr > 0 ? Math.round(rxStats.snr * 10) / 10 : null;
+  const freqHz = rxSource === 'air' ? currentFrequency() || null : null;
+  // A text message (EasyPal's .chat, or any .txt): show it under Messages. A .chat file is only a
+  // message; a .txt file is also a file someone sent, so it goes to the gallery as well.
+  if (isMessageFile(msg.name)) {
+    const text = decodeMessage(msg.data, msg.callsign);
+    setStatus('rx-status', `Message from ${msg.callsign || 'unknown'}`, 'ok');
+    if (rxSource !== 'selftest') log({ ...fromRecording, dir: 'rx', kind: 'message', callsign: msg.callsign || '', name: msg.name, text, snr, freqHz });
+    $('messages-panel').classList.remove('flash');
+    void $('messages-panel').offsetWidth;   // restart the animation
+    $('messages-panel').classList.add('flash');
+    if (/\.chat$/i.test(msg.name)) return;
+  }
   setStatus('rx-status', `Received ${msg.name} from ${msg.callsign || 'unknown'}`, 'ok');
   const rec = {
-    name: msg.name, callsign: msg.callsign || '', time: Date.now(), freqHz: rxSource === 'air' ? currentFrequency() || null : null,
+    name: msg.name, callsign: msg.callsign || '', time: Date.now(), freqHz,
     data: new Blob([msg.data]), preview: msg.preview || null,
   };
   try {
@@ -354,11 +372,12 @@ async function onReceived(msg) {
     console.warn('gallery not saved:', err);   // still show it
   }
   showInGallery(rec);
+  if (isMessageFile(msg.name)) return;   // logged above
   const ext = msg.name.split('.').pop().toLowerCase();
   if (rxSource !== 'selftest') log({
-    source: rxSource === 'recording' ? 'recording' : undefined, note: rxSource === 'recording' ? 'from a recording' : undefined,
+    ...fromRecording,
     dir: 'rx', kind: /^\.?de_/.test(msg.name) ? 'hybrid' : IMAGE_TYPES[ext] || /^(jp2|j2k|j2c)$/.test(ext) ? 'picture' : 'file',
-    callsign: rec.callsign, name: msg.name, snr: rxStats.snr > 0 ? Math.round(rxStats.snr * 10) / 10 : null, freqHz: rec.freqHz,
+    callsign: rec.callsign, name: msg.name, snr, freqHz: rec.freqHz,
   });
 }
 
@@ -504,6 +523,7 @@ function updateTxButtons() {
   $('download').classList.toggle('disabled', !prepared);
   $('transmit').textContent = txRun ? 'Stop' : 'Transmit';
   $('transmit').classList.toggle('active', !!txRun);
+  $('message-send').disabled = !!txRun || !modemReady || !$('message-text').value.trim();
   if (ready && !settings.callsign) $('transmit').title = 'Set your callsign in Station setup first';
   else $('transmit').removeAttribute('title');
 }
@@ -587,7 +607,7 @@ async function sendAudio(item) {
     }
     setStatus('tx-status', completed ? `Sent ${item.name} (${fmtTime(item.seconds)}).` : 'Stopped.', completed ? 'ok' : '');
     if (completed) {
-      log({ dir: 'tx', kind: item.kind || 'file', name: item.logName ?? item.name, mode: item.mode || '',
+      log({ dir: 'tx', kind: item.kind || 'file', name: item.logName ?? item.name, mode: item.mode || '', text: item.text,
         seconds: Math.round(item.seconds * 10) / 10, freqHz: currentFrequency() || null });
     }
   } catch (err) {
@@ -816,8 +836,8 @@ function log(entry) {
 }
 
 const LOG_WHAT = {
-  rx: { picture: 'Picture', file: 'File', hybrid: 'Hybrid picture', bsr: 'BSR (asks for a FIX) for', receipt: 'Received our' },
-  tx: { picture: 'Sent picture', file: 'Sent file', hybrid: 'Sent hybrid announcement for', bsr: 'Sent BSR for', fix: 'Sent FIX for', tune: 'Tune', id: 'CW ID' },
+  rx: { picture: 'Picture', file: 'File', hybrid: 'Hybrid picture', bsr: 'BSR (asks for a FIX) for', receipt: 'Received our', message: 'Message' },
+  tx: { picture: 'Sent picture', file: 'Sent file', hybrid: 'Sent hybrid announcement for', bsr: 'Sent BSR for', fix: 'Sent FIX for', tune: 'Tune', id: 'CW ID', message: 'Sent message' },
 };
 
 function renderLog() {
@@ -830,7 +850,8 @@ function renderLog() {
     cell(new Date(e.time).toISOString().slice(0, 19).replace('T', ' '));
     cell(e.dir.toUpperCase(), 'dir-' + e.dir);
     cell(e.callsign || (e.dir === 'tx' ? settings.callsign : ''));
-    const parts = [LOG_WHAT[e.dir]?.[e.kind] || e.kind, e.name];
+    const excerpt = (t) => `“${t.length > 60 ? t.slice(0, 59) + '…' : t}”`;
+    const parts = [LOG_WHAT[e.dir]?.[e.kind] || e.kind, e.kind === 'message' ? excerpt((e.text || '').replace(/\s+/g, ' ')) : e.name];
     if (e.seconds) parts.push(`(${fmtTime(e.seconds)}${e.mode ? ', ' + e.mode : ''})`);
     else if (e.mode) parts.push(`(${e.mode})`);
     if (e.note) parts.push('· ' + e.note);
@@ -852,7 +873,57 @@ function renderLog() {
   };
   link('log-adif', toAdif(logEntries, { myCall: settings.callsign }), 'text/plain', `easypal-next-${day}.adi`);
   link('log-csv', toCsv(logEntries), 'text/csv', `easypal-next-${day}.csv`);
+  renderMessages();
 }
+
+// ---------------------------------------------------------------- messages
+// Kept in the station log (kind 'message'); this shows the last 100 as a conversation.
+function renderMessages() {
+  const box = $('messages');
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
+  const list = logEntries.filter((e) => e.kind === 'message').slice(-100);
+  box.innerHTML = list.length ? '' : '<p class="hint">No messages yet.</p>';
+  for (const e of list) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + e.dir;
+    div.innerHTML = '<div class="meta"><b></b> <span></span></div><div class="body"></div>';
+    div.querySelector('b').textContent = e.dir === 'tx' ? (settings.callsign || 'me') : (e.callsign || '?');
+    const t = new Date(e.time).toISOString().slice(11, 16) + 'Z';
+    div.querySelector('span').textContent = [t, e.snr != null ? `${e.snr} dB` : '', e.note || ''].filter(Boolean).join(' · ');
+    div.querySelector('.body').textContent = e.text || '';
+    box.append(div);
+  }
+  if (atBottom || list.at(-1)?.dir === 'tx') box.scrollTop = box.scrollHeight;
+}
+
+async function sendMessage() {
+  const text = $('message-text').value.trim();
+  if (!text || txRun) return;
+  if (!settings.callsign) {
+    setStatus('tx-status', 'Set your callsign in Station setup before transmitting.', 'bad');
+    $('callsign').focus();
+    return;
+  }
+  // Same mode as pictures, without Reed-Solomon: a message is a few segments.
+  const opts = { ...txOptions(), reedSolomon: 0 };
+  try {
+    const name = chatFileName();
+    const { pcm } = await encode(encodeMessage(settings.callsign, text), name, opts);
+    const item = { pcm, seconds: pcm.length / SAMPLE_RATE, name: 'message', logName: name, kind: 'message', mode: modeName(opts), text };
+    if (await sendAudio(item)) {
+      $('message-text').value = '';
+      updateTxButtons();
+    }
+  } catch (err) {
+    setStatus('tx-status', 'Could not send the message: ' + err.message, 'bad');
+  }
+}
+
+$('message-send').onclick = sendMessage;
+$('message-text').oninput = updateTxButtons;
+$('message-text').onkeydown = (e) => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendMessage(); }
+};
 
 $('log-clear').onclick = async () => {
   if (!confirm('Delete the whole station log from this browser? Export it first to keep a copy.')) return;

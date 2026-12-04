@@ -44,6 +44,18 @@
       <div id="bsr-list" hidden></div>
     </section>
 
+    <section id="messages-panel" class="panel wide">
+      <div class="row">
+        <h2>Messages</h2>
+        <span class="hint grow">Text messages, as EasyPal's Send Text: they go out in the mode set under Transmit, and EasyPal and QSSTV stations show them as text.</span>
+      </div>
+      <div id="messages" class="messages" aria-live="polite"><p class="hint">No messages yet.</p></div>
+      <div class="row compose">
+        <textarea id="message-text" rows="2" maxlength="2000" placeholder="Message (Ctrl+Enter to send)" spellcheck="true"></textarea>
+        <button id="message-send" class="needs-tx" disabled>Send</button>
+      </div>
+    </section>
+
     <section class="panel">
       <h2>Transmit</h2>
       <label>Picture or file <input id="tx-file" type="file"></label>

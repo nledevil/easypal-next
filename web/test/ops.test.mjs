@@ -2,6 +2,7 @@
 import {
   SAMPLE_RATE, DRM_RMS, tonePcm, morseElements, morsePcm, joinPcm, MORSE,
   ChannelMonitor, bandPowerDb, toAdif, toCsv, loggable, bandOf,
+  chatFileName, isMessageFile, encodeMessage, decodeMessage,
 } from '../ops.js';
 
 let failures = 0;
@@ -139,8 +140,26 @@ console.log('Log export');
   });
   check(bad.length === 0, 'every field length is right');
   const csv = toCsv([{ time: t0, dir: 'rx', kind: 'picture', callsign: 'K1ABC', name: 'a, "b".jp2', snr: 5 }]);
-  check(csv.split('\n')[1] === '2026-12-03T21:34:39.000Z,rx,picture,K1ABC,"a, ""b"".jp2",5,,,,', 'CSV quoting');
+  check(csv.split('\n')[1] === '2026-12-03T21:34:39.000Z,rx,picture,K1ABC,"a, ""b"".jp2",5,,,,,', 'CSV quoting');
   check(bandOf(3.6e6) === '80m' && bandOf(28.68e6) === '10m' && bandOf(9e6) === '', 'band lookup');
+}
+
+console.log('Text messages');
+{
+  const d = new Date(Date.UTC(2026, 11, 3, 21, 4, 7));
+  check(chatFileName(d) === 'Thu-03-Dec-2026-21-04-07-chat.chat', `name ${chatFileName(d)}`);
+  check(isMessageFile(chatFileName(d)) && isMessageFile('notes.TXT') && !isMessageFile('photo.jp2') && !isMessageFile(''), 'message files: .chat and .txt');
+  const bytes = encodeMessage('N0CALL', 'Hello\nUR pic 5/9\n\n');
+  check(new TextDecoder().decode(bytes) === 'de N0CALL\r\nHello\r\nUR pic 5/9\r\n', 'body: de line, CRLF, trailing blank lines dropped');
+  check(decodeMessage(bytes, 'N0CALL') === 'Hello\nUR pic 5/9', 'decodes back, de line dropped');
+  check(decodeMessage(bytes, 'K1ABC') === 'de N0CALL\nHello\nUR pic 5/9', 'a de line for another call is kept');
+  check(decodeMessage(bytes) === 'Hello\nUR pic 5/9', 'no callsign known: de line dropped');
+  check(decodeMessage(encodeMessage('N0CALL', 'Grüße 73')) === 'Grüße 73', 'UTF-8 round trip');
+  const cp1252 = new Uint8Array([0x47, 0x72, 0xfc, 0xdf, 0x65, 0x20, 0x80, 0x0d, 0x0a, 0, 0]);   // "Grüße €" in Windows-1252, NUL padded
+  check(decodeMessage(cp1252) === 'Grüße €', `Windows-1252 from EasyPal (${decodeMessage(cp1252)})`);
+  check(decodeMessage(new TextEncoder().encode('de N0CALL')) === '', 'only a de line: empty');
+  const adif = toAdif([{ time: d.getTime(), dir: 'rx', kind: 'message', callsign: 'K1ABC', name: 'x-chat.chat', text: 'hi' }], { myCall: 'N0CALL' });
+  check(adif.includes('<COMMENT:19>HamDRM text message ') && adif.includes('<CALL:5>K1ABC'), 'a received message is a log record');
 }
 
 console.log(failures ? `${failures} FAILED` : 'all passed');

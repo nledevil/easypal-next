@@ -640,7 +640,9 @@ void sourceDecoder::displayReceivedImage(bool isHybrid,QString filename)
       logBookPtr->logQSO(callsignTmp,"DSSTV",modestr);
     }
 
-  if(!textMode)
+  // easypal-next: deliver text files (.txt, .chat) as received files too, not only as a
+  // displayTextEvent, so the app gets the bytes and the name (it shows them as messages).
+  (void)textMode;
     {
       QString info="";
       if (isHybrid) info+="Hybrid";

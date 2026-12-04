@@ -143,7 +143,7 @@ export function bandPowerDb(spectrumDb, hzPerBin, loHz = 300, hiHz = 2700) {
 // ---------------------------------------------------------------- station log
 // Entries: { time (ms), dir: 'rx' | 'tx', kind, callsign, name, snr, freqHz, mode, seconds, note,
 //            source: 'recording' for a file decoded from a recording rather than off the air }
-//   kind: picture | file | hybrid | bsr | fix | receipt | tune | id
+//   kind: picture | file | hybrid | bsr | fix | receipt | tune | id | message (text: the message)
 // ADIF has no HamDRM mode; QSSTV and most loggers file digital SSTV under SSTV.
 
 const adifField = (tag, value) => {
@@ -164,7 +164,7 @@ export function bandOf(hz) {
 // BSRs it sent, and hybrid receipts (it fetched our picture). Not files decoded from a recording.
 export function loggable(e, myCall = '') {
   return !!e.callsign && e.callsign.toUpperCase() !== myCall.toUpperCase() && e.source !== 'recording' &&
-    ['picture', 'file', 'hybrid', 'bsr', 'receipt'].includes(e.kind);
+    ['picture', 'file', 'hybrid', 'bsr', 'receipt', 'message'].includes(e.kind);
 }
 
 export function toAdif(entries, { myCall = '', program = 'EasyPal Next', version = '0.1' } = {}) {
@@ -172,14 +172,14 @@ export function toAdif(entries, { myCall = '', program = 'EasyPal Next', version
     adifField('PROGRAMVERSION', version) + '<EOH>\n';
   const recs = entries.filter((e) => loggable(e, myCall)).map((e) => {
     const d = new Date(e.time).toISOString();
-    const what = { picture: 'received picture', file: 'received file', hybrid: 'received hybrid picture', bsr: 'BSR for', receipt: 'received our picture' }[e.kind];
+    const what = { picture: 'received picture', file: 'received file', hybrid: 'received hybrid picture', bsr: 'BSR for', receipt: 'received our picture', message: 'text message' }[e.kind];
     return adifField('CALL', e.callsign.toUpperCase()) +
       adifField('QSO_DATE', d.slice(0, 10).replace(/-/g, '')) + adifField('TIME_ON', d.slice(11, 19).replace(/:/g, '')) +
       adifField('MODE', 'SSTV') +
       (e.freqHz ? adifField('FREQ', (e.freqHz / 1e6).toFixed(6)) + adifField('BAND', bandOf(e.freqHz)) : '') +
       (e.snr != null && Number.isFinite(e.snr) ? adifField('RST_RCVD', `${Math.round(e.snr)}`) : '') +
       adifField('STATION_CALLSIGN', myCall.toUpperCase()) +
-      adifField('COMMENT', `HamDRM ${what} ${e.name || ''}`.trim() + (e.mode ? `, ${e.mode}` : '')) + '<EOR>\n';
+      adifField('COMMENT', (e.kind === 'message' ? `HamDRM ${what}` : `HamDRM ${what} ${e.name || ''}`.trim()) + (e.mode ? `, ${e.mode}` : '')) + '<EOR>\n';
   });
   return head + recs.join('');
 }
@@ -190,6 +190,50 @@ const csvCell = (v) => {
 };
 
 export function toCsv(entries) {
-  const cols = ['time', 'dir', 'kind', 'callsign', 'name', 'snr', 'freqHz', 'mode', 'seconds', 'note'];
+  const cols = ['time', 'dir', 'kind', 'callsign', 'name', 'snr', 'freqHz', 'mode', 'seconds', 'note', 'text'];
   return cols.join(',') + '\n' + entries.map((e) => cols.map((c) => csvCell(c === 'time' ? new Date(e.time).toISOString() : e[c])).join(',')).join('\n') + '\n';
+}
+
+// ---------------------------------------------------------------- text messages
+// EasyPal's "Send Text" goes out as an ordinary file whose name ends in "-chat.chat"; EasyPal and
+// QSSTV show a received .chat or .txt file as a message instead of a picture. The EasyPal binary
+// builds the name from FormatDateTime('ddd-dd-mmm-yyy-hh-mm') and puts "de <call>" in the text.
+// We add seconds to the name: the transport ID is a hash of the name, and two messages in the same
+// minute must not look like one file to a receiver. Receivers go by the ".chat" suffix only.
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const two = (n) => String(n).padStart(2, '0');
+
+export const MAX_MESSAGE = 2000;   // characters
+
+export function chatFileName(date = new Date()) {
+  const d = date;
+  return `${DAYS[d.getUTCDay()]}-${two(d.getUTCDate())}-${MONTHS[d.getUTCMonth()]}-${d.getUTCFullYear()}-` +
+    `${two(d.getUTCHours())}-${two(d.getUTCMinutes())}-${two(d.getUTCSeconds())}-chat.chat`;
+}
+
+export const isMessageFile = (name) => /\.(chat|txt)$/i.test(name || '');
+
+// "de CALL" line, then the text, CRLF line ends (EasyPal is a Windows program). Plain ASCII stays
+// ASCII; anything else goes as UTF-8, which old EasyPal shows as odd characters.
+export function encodeMessage(callsign, text) {
+  const body = `de ${callsign}\r\n${text.replace(/\r?\n/g, '\r\n').trimEnd()}\r\n`;
+  return new TextEncoder().encode(body);
+}
+
+// Bytes -> text. UTF-8 if it is valid UTF-8, else Windows-1252 (what EasyPal, a Delphi 7 program,
+// writes). A first line "de <the sender's call>" is dropped: the page shows the callsign anyway.
+export function decodeMessage(bytes, callsign = '') {
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    text = new TextDecoder('windows-1252').decode(bytes);
+  }
+  text = text.replace(/\r\n?/g, '\n').replace(/\0+$/, '').trim();
+  const first = text.split('\n', 1)[0].trim();
+  if (/^de\s+\S+$/i.test(first) && (!callsign || first.slice(3).trim().toUpperCase() === callsign.toUpperCase())) {
+    text = text.slice(text.indexOf('\n') + 1 || text.length).trim();
+  }
+  return text;
 }

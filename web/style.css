@@ -85,3 +85,13 @@ input.small { width: 60px; }
 #log td.dir-tx { color: var(--bad); font-weight: 600; } #log td.dir-rx { color: var(--ok); font-weight: 600; }
 details.panel > summary .hint { display: inline; margin-left: 6px; }
 .buttons { display: inline-flex; gap: 8px; }
+.messages { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; padding: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.msg { max-width: 80%; padding: 6px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font-size: 14px; align-self: flex-start; }
+.msg.tx { align-self: flex-end; border-color: var(--accent); }
+.msg .meta { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.msg .meta b { color: var(--text); }
+.msg .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.compose { align-items: stretch; flex-wrap: nowrap; }
+.compose textarea { flex: 1; font: inherit; font-size: 14px; color: var(--text); padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); resize: vertical; }
+@keyframes flash { from { box-shadow: 0 0 0 3px var(--ok); } to { box-shadow: 0 0 0 0 transparent; } }
+.panel.flash { animation: flash 2s ease-out; }
