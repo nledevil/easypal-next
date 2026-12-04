@@ -285,3 +285,21 @@ export function waterfallPcm(bitmap, { loHz = 600, hiHz = 2400, rowSeconds = 0.1
   for (let i = 0; i < out.length; i++) pcm[i] = Math.max(-32767, Math.min(32767, Math.round(out[i] * k * 32767)));
   return pcm;
 }
+
+// ---------------------------------------------------------------- hybrid
+// Hybrid files are named "de_<call>-<n>-<name>" (EasyPal; "/" in the call is sent as "-").
+// Returns the sender's callsign, or '' if the name isn't in that form.
+export function hybridSender(remoteName) {
+  const m = /^\.?de_(.+?)-\d+-./i.exec(remoteName || '');
+  return m ? m[1].toUpperCase() : '';
+}
+
+// The server an announcement named, in the form our own server setting takes: the announcement's
+// directory ends in HybridFiles1, which the relay adds back itself.
+export function announcedServer(req) {
+  return {
+    host: String(req.host || ''), port: Number(req.port) || 21,
+    user: String(req.user || ''), password: String(req.password || ''),
+    directory: String(req.directory || '').replace(/^\/+|\/+$/g, '').replace(/\/?HybridFiles1$/i, ''),
+  };
+}

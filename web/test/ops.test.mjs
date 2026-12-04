@@ -3,6 +3,7 @@ import {
   SAMPLE_RATE, DRM_RMS, tonePcm, morseElements, morsePcm, joinPcm, MORSE,
   ChannelMonitor, bandPowerDb, toAdif, toCsv, loggable, bandOf,
   chatFileName, isMessageFile, encodeMessage, decodeMessage, waterfallPcm,
+  hybridSender, announcedServer,
 } from '../ops.js';
 
 let failures = 0;
@@ -192,6 +193,18 @@ console.log('Waterfall text');
   const wide = waterfallPcm({ width: 100, height: 4, data: new Float32Array(400).fill(1) }, { rowSeconds: 0.05 });
   check(Math.max(...wide.map(Math.abs)) <= 32767 && near(rms(wide), DRM_RMS, 0.02), 'many columns at once: in range, same level');
   check(waterfallPcm({ width: 4, height: 2, data: new Float32Array(8) }).every((v) => v === 0), 'blank bitmap: silence');
+}
+
+console.log('Hybrid');
+{
+  check(hybridSender('de_VK4AES-12-pic.jp2') === 'VK4AES', 'sender from a hybrid file name');
+  check(hybridSender('de_N0CALL-P-3-x-1.jp2') === 'N0CALL-P', 'portable call ("/" sent as "-")');
+  check(hybridSender('.de_g4abc-1-a.jpg') === 'G4ABC', 'leading dot, lower case');
+  check(hybridSender('picture.jp2') === '' && hybridSender('de_X-1-') === '' && hybridSender(undefined) === '', 'not a hybrid name: empty');
+  const s = announcedServer({ host: 'ftp.qsl.net', port: '21', user: 'u', password: 'p', directory: '/club/HybridFiles1/' });
+  check(s.host === 'ftp.qsl.net' && s.port === 21 && s.user === 'u' && s.password === 'p', 'server fields kept');
+  check(s.directory === 'club', 'HybridFiles1 and slashes taken off the directory');
+  check(announcedServer({ host: 'h', directory: 'HybridFiles1' }).directory === '', 'root directory');
 }
 
 console.log(failures ? `${failures} FAILED` : 'all passed');

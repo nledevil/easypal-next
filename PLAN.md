@@ -98,7 +98,7 @@ Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfal
    - a mobile-friendly layout.
 5. **Hybrid mode: built** (2026-12-03). Sending: the picture is uploaded to the station's FTP server as `de_<call>-<n>-<name>`, and a ~20 s announcement goes over the air in mode E. Receiving: the announcement is decoded, the picture fetched from the server it names, and an EasyPal-style "received" note left in `RxOkNotifications1`, which the sender lists to show who got it. The browser can't speak FTP, so `serve.mjs` relays it. Tested end to end against an in-memory FTP server. Still to do:
    - interop: a real EasyPal or QSSTV station fetching our upload, and us fetching theirs (the scrambling comes straight from QSSTV's code, but no real recording has been checked yet);
-   - EasyPal's other hybrid options ("TX with received server", "Upload direct to FTP. No TX", reject incoming);
+   - EasyPal's other hybrid options: "TX with received server" and "Ignore Hybrid pics in normal mode" are done (2026-12-04), and rejecting incoming pictures is the "Fetch pictures" switch. "Upload direct to FTP. No TX" (the "Upload my Web NOW" button) and "Do NOT upload Hybrid pics to my site" belong to the web-page auto-upload in Phase 3;
    - hosting: the relay must run next to the page, so a static web host is not enough.
 6. Remaining EasyPal features (forms, chat, automatic BSR, repeater), then multi-mode phases 2–5.
 7. Desktop wrapper, packaging and signing.

@@ -9,8 +9,7 @@ import { preparePicture, expandTemplate } from './picture.js';
 import { addReceived, allReceived, deleteReceived, clearReceived, addSent, findSent, addLog, allLog, clearLog, onStoreBlocked } from './store.js';
 import {
   tonePcm, morsePcm, joinPcm, ChannelMonitor, bandPowerDb, toAdif, toCsv,
-  chatFileName, isMessageFile, encodeMessage, decodeMessage, waterfallPcm,
-} from './ops.js';
+  chatFileName, isMessageFile, encodeMessage, decodeMessage, waterfallPcm, hybridSender, announcedServer } from './ops.js';
 
 const $ = (id) => document.getElementById(id);
 const SAMPLE_RATE = 48000;
@@ -36,7 +35,7 @@ worker.onmessage = (e) => {
       }
       $('selftest').disabled = false;
       updateTxButtons();
-      worker.postMessage({ type: 'hybrid', enabled: settings.hybridRx });
+      worker.postMessage({ type: 'hybrid', enabled: hybridRxOn() });
       prepareTx();
       break;
     case 'hybridRequest':
@@ -477,7 +476,11 @@ async function prepareTx() {
       format: settings.picFormat, maxSide: settings.picMaxSide, targetKb: settings.picTargetKb, overlay: overlay(),
     }, encodeJp2);
     const hybrid = settings.txHybrid;
-    if (hybrid && !hybridConfigured()) throw new Error('hybrid mode needs an FTP server: set one under Hybrid mode in Station setup.');
+    if (hybrid && !hybridConfigured()) {
+      throw new Error(settings.hybridVia === 'received'
+        ? 'no hybrid picture received yet, so there is no received server to send with.'
+        : 'hybrid mode needs an FTP server: set one under Hybrid mode in Station setup.');
+    }
     const opts = txOptions();
     const name = hybrid ? `de_${fileSafe(opts.callsign)}-${settings.hybridCount}-${pic.name}` : stamp(pic.name);
     const { pcm, transportId } = hybrid
@@ -496,7 +499,7 @@ async function prepareTx() {
     const dims = pic.width ? `${pic.width}×${pic.height}, ` : '';
     $('tx-summary').innerHTML = '';
     const rs = opts.reedSolomon ? `, RS${opts.reedSolomon}` : '';
-    $('tx-summary').append(`${name}: ${dims}${(pic.bytes.length / 1024).toFixed(1)} KB ${hybrid ? `by FTP to ${settings.hybridHost}, ` : ''}→ `,
+    $('tx-summary').append(`${name}: ${dims}${(pic.bytes.length / 1024).toFixed(1)} KB ${hybrid ? `by FTP to ${hybridServer().host}, ` : ''}→ `,
       Object.assign(document.createElement('b'), { textContent: fmtTime(prepared.seconds) + ' on air' }),
       hybrid ? ' for the announcement (mode E, 4-QAM)' : ` in ${modeName(opts)}${rs}`,
       settings.cwId ? `, then ${fmtTime(0.5 + morsePcm(`DE ${opts.callsign}`, { wpm: settings.cwWpm }).length / SAMPLE_RATE)} of CW ID` : '',
@@ -655,13 +658,19 @@ async function transmitPrepared() {
 // ---------------------------------------------------------------- hybrid mode
 // The picture goes to an FTP server and the radio sends only where to fetch it. Browsers can't
 // speak FTP, so the page asks the server it came from (serve.mjs, hybrid-relay.mjs) to do it.
-const hybridConfigured = () => !!settings.hybridHost.trim();
+// EasyPal's "TX with received server": send through the server of the last hybrid picture we
+// fetched, so a station without a server of its own can still answer in hybrid.
+const viaReceived = () => settings.hybridVia === 'received';
+const hybridConfigured = () => viaReceived() ? !!settings.hybridLast?.host : !!settings.hybridHost.trim();
+// EasyPal's "Ignore Hybrid pics in normal mode": fetch only while hybrid sending is on.
+const hybridRxOn = () => settings.hybridRx && (!settings.hybridRxOnlyHybrid || settings.txHybrid);
 // The callsign goes into FTP file names, where "/" (as in N0CALL/P) would be a directory.
 const fileSafe = (call) => call.replace(/[^A-Za-z0-9]/g, '-');
-const hybridServer = () => ({
+const myServer = () => ({
   host: settings.hybridHost.trim(), port: 21, user: settings.hybridUser,
   password: settings.hybridPassword, directory: settings.hybridDir.trim().replace(/^\/+|\/+$/g, ''),
 });
+const hybridServer = () => viaReceived() ? announcedServer(settings.hybridLast || {}) : myServer();
 
 async function relay(action, body) {
   const r = await fetch(`hybrid/${action}`, {
@@ -718,7 +727,7 @@ function watchReceipts(server, name) {
 
 // A hybrid announcement came in: fetch the file and hand it to the modem, which delivers it.
 async function fetchHybrid(req) {
-  const server = { host: req.host, port: req.port, user: req.user, password: req.password, directory: req.directory.replace(/\/?HybridFiles1$/, '') };
+  const server = announcedServer(req);
   setStatus('rx-status', `Hybrid: fetching ${req.remoteName} from ${req.host}…`);
   let bytes = null;
   try {
@@ -727,15 +736,26 @@ async function fetchHybrid(req) {
     setStatus('rx-status', `Hybrid: could not fetch ${req.remoteName} from ${req.host}: ${err.message}`, 'bad');
   }
   worker.postMessage({ type: 'hybridData', bytes }, bytes ? [bytes.buffer] : []);
+  // Fetched, so the server works: remember it for "send with the received server".
+  if (bytes) save({ hybridLast: { ...server, callsign: hybridSender(req.remoteName), time: Date.now() } });
   if (bytes && settings.hybridNotify && settings.callsign) {
     relay('notify', { server, name: req.remoteName, callsign: fileSafe(settings.callsign), snr: req.snr })
       .catch((err) => console.warn('hybrid note not left:', err));
   }
 }
 
+function showHybridVia() {
+  $('hybrid-via-row').hidden = !settings.txHybrid;
+  const last = settings.hybridLast;
+  const opt = $('hybrid-via').querySelector('option[value="received"]');
+  opt.textContent = last?.host
+    ? `the server ${last.callsign || 'the last station'} used (${last.host}, ${new Date(last.time).toISOString().slice(0, 16).replace('T', ' ')} UTC)`
+    : 'the server of the last hybrid picture received (none yet)';
+}
+
 $('hybrid-test').onclick = async () => {
-  if (!hybridConfigured()) return setStatus('hybrid-status', 'Enter a server first.', 'bad');
-  const server = hybridServer();
+  if (!settings.hybridHost.trim()) return setStatus('hybrid-status', 'Enter a server first.', 'bad');
+  const server = myServer();
   setStatus('hybrid-status', `Connecting to ${server.host}…`);
   try {
     // Upload a small file and read it back: proves login, directory and both directions.
@@ -1095,9 +1115,10 @@ onSettingsChange((changes) => {
   }
   if ('outputDevice' in changes) applyOutputDevice();
   if ('inputDevice' in changes) restartListening();
-  if ('hybridRx' in changes) worker.postMessage({ type: 'hybrid', enabled: settings.hybridRx });
+  if (['hybridRx', 'hybridRxOnlyHybrid', 'txHybrid'].some((k) => k in changes)) worker.postMessage({ type: 'hybrid', enabled: hybridRxOn() });
+  if (['txHybrid', 'hybridVia', 'hybridLast'].some((k) => k in changes)) showHybridVia();
   if (['picFormat', 'picMaxSide', 'picTargetKb', 'mode', 'qam', 'bandwidth', 'interleave', 'reedSolomon', 'callsign',
-    'txHybrid', 'hybridCount', 'hybridHost', 'hybridUser', 'hybridPassword', 'hybridDir', 'cwId', 'cwWpm', 'wfId', 'wfText', 'overlayOn', 'overlayText', 'overlayPosition', 'overlayColor', 'overlayStyle', 'overlaySize'].some((k) => k in changes)) prepareTxSoon();
+    'txHybrid', 'hybridCount', 'hybridVia', 'hybridLast', 'hybridHost', 'hybridUser', 'hybridPassword', 'hybridDir', 'cwId', 'cwWpm', 'wfId', 'wfText', 'overlayOn', 'overlayText', 'overlayPosition', 'overlayColor', 'overlayStyle', 'overlaySize'].some((k) => k in changes)) prepareTxSoon();
   if ('overlayOn' in changes) $('overlay-options').hidden = !settings.overlayOn;
   if ('wfText' in changes || 'callsign' in changes) showWfSeconds();
   if ('callsign' in changes) renderLog();
@@ -1163,6 +1184,7 @@ onStoreBlocked((blocked) => {
 bindSettings();
 $('overlay-options').hidden = !settings.overlayOn;
 showWfSeconds();
+showHybridVia();
 showCallsign();
 showTxLevel();
 showPttControls();

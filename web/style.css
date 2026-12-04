@@ -75,6 +75,8 @@ select:disabled { opacity: .5; }
 #bsr-list { display: flex; flex-direction: column; }
 h3 { font-size: 14px; margin: 18px 0 4px; }
 label.inline input[type=checkbox] { margin: 0; }
+label.inline.indent { margin-left: 24px; }
+label.inline select { width: auto; }
 [hidden] { display: none !important; }
 input.small { width: 60px; }
 .log-wrap { max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }

@@ -20,6 +20,9 @@ export const defaults = {
   hybridNotify: true,     // leave the sender a "received" note on the server, as EasyPal does
   hybridHost: '', hybridUser: '', hybridPassword: '', hybridDir: '',
   hybridCount: 1,         // the n in "de_CALL-n-name", one more for each hybrid send
+  hybridVia: 'mine',      // mine | received: EasyPal's "TX with received server"
+  hybridLast: null,       // the server of the last hybrid picture fetched: {host, …, callsign, time}
+  hybridRxOnlyHybrid: false,   // EasyPal's "Ignore Hybrid pics in normal mode"
   // Operating aids, as on EasyPal's main window.
   waitQrm: true,          // "Wait TX while QRM": hold a transmission while the channel is busy
   cwId: false,            // send "DE <call>" in Morse after each transmission
