@@ -7,6 +7,7 @@ Browser front end for the HamDRM modem. The modem (`../modem`, compiled to WebAs
 - **Transmit:** a picture is scaled and compressed to a target size, as JPEG 2000 (the default) or JPEG. Other files are sent unchanged. The page shows the exact airtime and keys the radio. Names get EasyPal's UTC timestamp in front (`261203213439-photo.jp2`). Error correction (Reed-Solomon RS1–RS4) adds airtime, but lets the receiver rebuild the file with up to half the segments lost.
 - **Missing parts (BSR/FIX):** "Ask for missing parts" lists files received in part, and sends the sender a BSR (bad segment report) in the mode the file came in. When a BSR for one of our last 20 transmissions arrives, a card offers to send a FIX: the same file, only the missing segments.
 - **Station setup:** callsign, audio in and out, TX level, PTT, and radio control (CAT). Everything is saved in the browser (localStorage).
+- **Hybrid mode:** with "Hybrid" ticked, a picture is uploaded to your FTP server and only a ~20 s announcement goes over the air, in EasyPal's format. Pictures that other stations announce are fetched automatically, and a "received" note is left on their server; after you send, the page lists who received yours. Set the server under Station setup. The login goes out over the air scrambled, not encrypted, as EasyPal did it: use an account made for this.
 - **Radio control (CAT):** over the radio's USB or CI-V port, the page can key the transmitter and read the frequency. The frequency shows in the header and is stored with each received file. Supported: Icom CI-V (IC-7300, IC-705, IC-9700, IC-7610 and others with the PTT command), Kenwood and Elecraft (`TX;`, or `TX1;` for the TS-590/890/2000 rear or USB audio), newer Yaesu (FT-991, FT-710, FTDX10, FTDX101), and the older 5-byte Yaesu protocol (FT-817/818/857/897).
 
 ## Run
@@ -16,7 +17,14 @@ Browser front end for the HamDRM modem. The modem (`../modem`, compiled to WebAs
 node web/serve.mjs 8080        # then open http://localhost:8080/
 ```
 
-`serve.mjs` serves this folder and maps `/wasm/*` to `../modem/build-wasm/`. Browsers allow microphone access and Web Serial on `localhost` without HTTPS. Any other host needs HTTPS.
+`serve.mjs` serves this folder, maps `/wasm/*` to `../modem/build-wasm/`, and runs the hybrid-mode FTP relay at `/hybrid/` (browsers can't speak FTP). The relay only answers pages from the same server. Hybrid mode needs the page served by `serve.mjs`; the rest works from any static host.
+
+To try hybrid mode without a real server, run the test FTP server and point the relay at it (EasyPal always uses port 21; `HYBRID_FTP_PORT` overrides that, for testing only):
+
+```bash
+node web/test/ftp-server.mjs 2121 ham radio
+HYBRID_FTP_PORT=2121 node web/serve.mjs 8080    # Station setup → Hybrid: server 127.0.0.1, login ham / radio
+``` Browsers allow microphone access and Web Serial on `localhost` without HTTPS. Any other host needs HTTPS.
 
 ## Files
 
@@ -25,6 +33,8 @@ node web/serve.mjs 8080        # then open http://localhost:8080/
 - `capture-worklet.js`: AudioWorklet that sends sound-card audio to the worker in 100 ms chunks, resampling to 48 kHz if needed.
 - `settings.js`: station settings in localStorage. Inputs with `data-setting="key"` are bound to them.
 - `ptt.js`: the radio connection. PTT methods are none, VOX, a CAT command, and the RTS or DTR line of a serial port, all through Web Serial (a USB interface or the radio's own USB port). Lines are dropped as soon as a port opens, because many systems raise them on open, which would key some radios. PTT is also released when the page closes. With CAT on, it reads the frequency every 2 s.
+- `hybrid-relay.mjs`, `ftp-client.mjs`: the FTP relay `serve.mjs` runs for hybrid mode (upload, download, the "received" notes, and listing them), and a small passive-mode FTP client. Like curl, it connects data channels to the control host, ignoring the address in a PASV reply, which is often a private one behind NAT.
+- `test/hybrid-relay.test.mjs`, `test/ftp-server.mjs`: relay tests against an in-memory FTP server (EPSV, and PASV-only with a private address), and over HTTP (another site's page and non-JSON posts are refused).
 - `cat.js`: the CAT protocols and `CatLink`, which sends one command at a time and matches replies. CI-V's echo of our own frames is skipped, and frequencies an Icom announces by itself (CI-V transceive) are picked up. No browser APIs apart from streams, so it runs in Node.
 - `test/cat.test.mjs`: `node web/test/cat.test.mjs` tests every protocol against `test/fake-radio.js`, a pretend radio behind a pretend serial port: frequency, PTT, queued commands, replies split across reads, stray bytes, a wrong CI-V address, and a radio that stops answering.
 - `picture.js`: scaling and compression. JPEG 2000 uses OpenJPEG's rate control. For JPEG, the browser's encoder has no size target, so it searches for the highest quality that fits.
@@ -43,6 +53,7 @@ node web/serve.mjs 8080        # then open http://localhost:8080/
   - settings and gallery surviving a reload;
   - PTT error handling with no port;
   - the picture filling in during reception, progress-only display for Reed-Solomon files, and a lossy recording that never completes;
+  - hybrid mode against the test FTP server: server test, preparing a hybrid send (20.8 s announcement), decoding the announcement, fetching the picture byte-identical, the "received" note, and announcements ignored with hybrid receive off;
   - CAT in the page against the pretend Icom: frequency in the header and in the gallery, PTT test, a changed CI-V address, a dial change announced by the radio;
   - RS2 picture preparation and decode; a damaged recording listed for a BSR (105 of 132 segments); a BSR recording turned into a FIX card for a stored transmission (27 segments, 26.8 s on air).
-- **Not tested yet:** real radio TX audio, serial and CAT PTT on hardware, live sound-card RX on the air, Safari and Firefox.
+- **Not tested yet:** hybrid with a real FTP server and with real EasyPal/QSSTV stations, real radio TX audio, serial and CAT PTT on hardware, live sound-card RX on the air, Safari and Firefox.

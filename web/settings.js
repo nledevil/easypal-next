@@ -14,6 +14,12 @@ export const defaults = {
   pttTailMs: 200,         // audio ends, wait, then unkey
   mode: 1, qam: 1, bandwidth: 1, interleave: 1,
   reedSolomon: 0,         // 0 off, 1-4 = EasyPal's RS1-RS4
+  // Hybrid mode: the picture goes by FTP, the radio sends where to fetch it (EasyPal's format).
+  txHybrid: false,
+  hybridRx: true,         // fetch pictures that hybrid announcements point to
+  hybridNotify: true,     // leave the sender a "received" note on the server, as EasyPal does
+  hybridHost: '', hybridUser: '', hybridPassword: '', hybridDir: '',
+  hybridCount: 1,         // the n in "de_CALL-n-name", one more for each hybrid send
   picFormat: 'jp2',       // jp2 | jpeg | raw
   picMaxSide: 640,
   picTargetKb: 15,

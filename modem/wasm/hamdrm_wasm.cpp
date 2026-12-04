@@ -14,6 +14,13 @@
 //   rx.makeBsr(transportId, easypalFormat);   // bsr.bin bytes (Uint8Array) or null; send as "bsr.bin"
 //   const img = m.decodeJp2(bytes);   // JPEG 2000 -> { width, height, data: Uint8ClampedArray RGBA } or null
 //   const jp2 = m.encodeJp2(rgba, width, height, maxBytes);   // RGBA -> .jp2 bytes (Uint8Array), or null
+// Hybrid mode (the file goes by FTP, the radio sends where to fetch it):
+//   const name = m.hybridFileName("N0CALL", 1, "photo.jp2");   // "de_N0CALL-1-photo.jp2": upload under this
+//   const { pcm } = m.encodeHybrid(name, { host, user, password, directory }, "N0CALL");
+//   m.parseHybridAnnouncement(bytes);   // { host, port, user, password, directory } or null
+//   rx.setHybridEnabled(true);
+//   rx.setHybridCallback((req) => {...});   // { host, port, user, password, directory, remoteName }
+//   rx.hybridDownloadFinished(bytesOrNull);   // then onFile fires with the downloaded file
 //
 // Run it in a Web Worker: push() does the DSP synchronously.
 
@@ -122,6 +129,50 @@ std::string stampedFileName(const std::string& name)
     return hamdrm::stampedFileName(QString::fromStdString(name)).toStdString();
 }
 
+QString str(const val& obj, const char* key)
+{
+    val v = obj[key];
+    return v.isUndefined() || v.isNull() ? QString() : QString::fromStdString(v.as<std::string>());
+}
+
+std::string hybridFileName(const std::string& callsign, int count, const std::string& name)
+{
+    return hamdrm::hybridFileName(QString::fromStdString(callsign), count, QString::fromStdString(name)).toStdString();
+}
+
+val encodeHybrid(const std::string& name, const val& server, const std::string& callsign)
+{
+    ensureApp();
+    hamdrm::HybridServer s{str(server, "host"), 21, str(server, "user"), str(server, "password"), str(server, "directory")};
+    unsigned transportId = 0;
+    const std::vector<int16_t> pcm =
+        hamdrm::encodeHybrid(QString::fromStdString(name), s, QString::fromStdString(callsign), &transportId);
+    val out = val::object();
+    out.set("pcm", toTypedArray("Int16Array", pcm.data(), pcm.size()));
+    out.set("transportId", transportId);
+    return out;
+}
+
+val serverObject(const QString& host, int port, const QString& user, const QString& password, const QString& dir)
+{
+    val o = val::object();
+    o.set("host", host.toStdString());
+    o.set("port", port);
+    o.set("user", user.toStdString());
+    o.set("password", password.toStdString());
+    o.set("directory", dir.toStdString());
+    return o;
+}
+
+val parseHybridAnnouncement(const val& bytes)
+{
+    const std::vector<uint8_t> in = emscripten::convertJSArrayToNumberVector<uint8_t>(bytes);
+    hamdrm::HybridServer s;
+    if (!hamdrm::parseHybridAnnouncement(QByteArray(reinterpret_cast<const char*>(in.data()), in.size()), s))
+        return val::null();
+    return serverObject(s.host, s.port, s.user, s.password, s.directory);
+}
+
 val decodeJp2Js(const val& bytes)
 {
     const std::vector<uint8_t> in = emscripten::convertJSArrayToNumberVector<uint8_t>(bytes);
@@ -166,6 +217,14 @@ public:
             o.set("callsign", r.callsign.toStdString());
             onBsr_(o);
         };
+        rx_->onHybridRequest = [this](const hamdrm::HybridRequest& r) {
+            if (onHybrid_.isUndefined()) return false;
+            hybridPath_ = r.localPath;
+            val o = serverObject(r.host, r.port, r.user, r.password, r.directory);
+            o.set("remoteName", r.remoteName.toStdString());
+            onHybrid_(o);   // the app downloads, then calls hybridDownloadFinished
+            return true;
+        };
         rx_->onProgress = [this](const hamdrm::RxProgress& p) {
             if (onProgress_.isUndefined()) return;
             val obj = val::object();
@@ -195,6 +254,22 @@ public:
 
     void setProgressCallback(val onProgress) { onProgress_ = std::move(onProgress); }
     void setBsrCallback(val onBsr) { onBsr_ = std::move(onBsr); }
+    void setHybridCallback(val onHybrid) { onHybrid_ = std::move(onHybrid); }
+    void setHybridEnabled(bool on) { rx_->setHybridEnabled(on); }
+
+    // bytes: the downloaded file, or null if the download failed.
+    void hybridDownloadFinished(const val& bytes)
+    {
+        bool ok = false;
+        if (!bytes.isNull() && !bytes.isUndefined() && !hybridPath_.isEmpty()) {
+            const std::vector<uint8_t> in = emscripten::convertJSArrayToNumberVector<uint8_t>(bytes);
+            QFile f(hybridPath_);
+            ok = f.open(QIODevice::WriteOnly) &&
+                 f.write(reinterpret_cast<const char*>(in.data()), in.size()) == static_cast<qint64>(in.size());
+        }
+        hybridPath_.clear();
+        rx_->hybridDownloadFinished(ok);
+    }
 
     val incompleteFiles()
     {
@@ -254,6 +329,8 @@ private:
     val onStatus_ = val::undefined();
     val onProgress_ = val::undefined();
     val onBsr_ = val::undefined();
+    val onHybrid_ = val::undefined();
+    QString hybridPath_;
 };
 
 }  // namespace
@@ -263,6 +340,9 @@ EMSCRIPTEN_BINDINGS(hamdrm)
     emscripten::function("encode", &encode);
     emscripten::function("encodeTx", &encodeTx);
     emscripten::function("stampedFileName", &stampedFileName);
+    emscripten::function("hybridFileName", &hybridFileName);
+    emscripten::function("encodeHybrid", &encodeHybrid);
+    emscripten::function("parseHybridAnnouncement", &parseHybridAnnouncement);
     emscripten::function("decodeJp2", &decodeJp2Js);
     emscripten::function("encodeJp2", &encodeJp2Js);
     emscripten::constant("sampleRate", hamdrm::kAudioSampleRate);
@@ -271,6 +351,9 @@ EMSCRIPTEN_BINDINGS(hamdrm)
         .function("setCallbacks", &Receiver::setCallbacks)
         .function("setProgressCallback", &Receiver::setProgressCallback)
         .function("setBsrCallback", &Receiver::setBsrCallback)
+        .function("setHybridCallback", &Receiver::setHybridCallback)
+        .function("setHybridEnabled", &Receiver::setHybridEnabled)
+        .function("hybridDownloadFinished", &Receiver::hybridDownloadFinished)
         .function("incompleteFiles", &Receiver::incompleteFiles)
         .function("makeBsr", &Receiver::makeBsr)
         .function("push", &Receiver::push)

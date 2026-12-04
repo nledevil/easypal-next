@@ -10,11 +10,16 @@
 //      {type:'incomplete', id}                         -> result: files received in part (for a BSR)
 //      {type:'makeBsr', id, transportId}               -> result: bsr.bin bytes, or null
 //      {type:'encodeJp2', id, rgba, width, height, maxBytes}   -> result: Uint8Array .jp2 file
+//      {type:'encodeHybrid', id, name, server, callsign}  -> result: {pcm, transportId}, the announcement
+//      {type:'hybrid', enabled}                        act on hybrid announcements (default off)
+//      {type:'hybridData', bytes: Uint8Array | null}   the file a hybridRequest asked for, or null
 // out: {type:'ready', sampleRate}
 //      {type:'file', name, callsign, data: Uint8Array, preview?: Blob}   preview: PNG of a JPEG 2000 picture
 //      {type:'progress', name, callsign, received, total, preview?: Blob}   file being received;
 //                                                         preview: PNG of the picture so far
 //      {type:'bsr', transportId, segments: Int32Array, fileName, callsign}   someone asks for a FIX
+//      {type:'hybridRequest', host, port, user, password, directory, remoteName, snr}
+//            a hybrid announcement: fetch the file, then answer with hybridData
 //      {type:'status', text}
 //      {type:'stats', snr, sync}
 //      {type:'result', id, value} | {type:'error', id, message}
@@ -25,6 +30,7 @@ const m = await createHamdrm();
 let rx = null;
 let lastStats = 0;
 let txActive = false;
+let hybridEnabled = false;
 
 // EasyPal sends pictures as JPEG 2000, which browsers cannot show: decode them to PNG here.
 async function jp2Preview(name, data) {
@@ -76,6 +82,8 @@ function newReceiver() {
   rx = new m.Receiver();
   rx.setProgressCallback((p) => inOrder(() => onProgress(p)));
   rx.setBsrCallback((b) => inOrder(() => postMessage({ type: 'bsr', ...b }, [b.segments.buffer])));
+  rx.setHybridEnabled(hybridEnabled);
+  rx.setHybridCallback((r) => postMessage({ type: 'hybridRequest', ...r, snr: rx.snr() }));
   rx.setCallbacks(
     (f) => inOrder(() => deliverFile(f)),
     (text) => { if (text.trim()) postMessage({ type: 'status', text }); },
@@ -126,6 +134,16 @@ onmessage = (e) => {
       break;
     case 'makeBsr':
       reply(msg.id, () => rx?.makeBsr(msg.transportId, true) ?? null);
+      break;
+    case 'encodeHybrid':
+      reply(msg.id, () => m.encodeHybrid(msg.name, msg.server, msg.callsign));
+      break;
+    case 'hybrid':
+      hybridEnabled = !!msg.enabled;
+      rx?.setHybridEnabled(hybridEnabled);
+      break;
+    case 'hybridData':
+      rx?.hybridDownloadFinished(msg.bytes ?? null);
       break;
     case 'encodeJp2':
       reply(msg.id, () => {

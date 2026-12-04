@@ -1,5 +1,6 @@
 #include "hybridcrypt.h"
 #include <QDebug>
+#include <algorithm>
 #include "configparams.h"
 #include "QResource"
 
@@ -179,13 +180,9 @@ bool hybridCrypt::deCrypt(QByteArray *ba)
 
 void hybridCrypt::reverseString(QString & s)
 {
-  int i,j;
-  QString t;
-  for (i=0,j=s.length()-1;i<s.length();i++,j--)
-    {
-      t[j]=s[i];
-    }
-  s=t;
+  // easypal-next: Qt 6's QString::operator[] does not grow the string as Qt 5's did, so the
+  // original (t[j]=s[i] into an empty t) wrote out of bounds. Same result, reversed in place.
+  std::reverse(s.begin(), s.end());
 }
 
 bool hybridCrypt::getParam(QString resultStr)

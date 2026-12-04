@@ -59,6 +59,30 @@ struct BsrRequest {
 // Parses a received bsr.bin. Returns false if it isn't one.
 bool parseBsr(const QByteArray& bsr, BsrRequest& out);
 
+// Hybrid mode (EasyPal's): the picture goes to an FTP server, and the radio sends only a short
+// announcement, a file named "de_<call>-<n>-<name>" whose body is the server's details,
+// scrambled with EasyPal's fixed key (it hides them from casual view; it is not security).
+// Receivers decode the announcement, fetch "<name as sent>" from <directory>/HybridFiles1 on
+// that server, and show it. Any EasyPal, QSSTV or EasyPal Next station can fetch it.
+struct HybridServer {
+    QString host;
+    int port = 21;         // EasyPal and QSSTV always use 21; the port is not sent
+    QString user;
+    QString password;
+    QString directory;     // under the login's home; files go in <directory>/HybridFiles1
+};
+inline const char* kHybridFilesDirectory = "HybridFiles1";
+// "de_<callsign>-<count>-<fileName>": the name to upload under and to announce.
+QString hybridFileName(const QString& callsign, int count, const QString& fileName);
+bool isHybridFileName(const QString& fileName);
+QByteArray hybridAnnouncement(const HybridServer& server);
+bool parseHybridAnnouncement(const QByteArray& body, HybridServer& out);
+// Hybrid announcements always go out in mode E, 4-QAM, long interleave, high protection.
+TxParams hybridTxParams(const QString& callsign);
+// The over-the-air part of a hybrid send: upload the file as hybridName first.
+std::vector<int16_t> encodeHybrid(const QString& hybridName, const HybridServer& server, const QString& callsign,
+                                  unsigned* transportId = nullptr);
+
 struct ReceivedFile {
     QString fileName;      // name as sent
     QString savedPath;     // where the decoder wrote it

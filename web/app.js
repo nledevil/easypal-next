@@ -27,7 +27,11 @@ worker.onmessage = (e) => {
       $('modem-state').textContent = 'Modem ready';
       $('modem-state').className = 'pill ok';
       $('selftest').disabled = false;
+      worker.postMessage({ type: 'hybrid', enabled: settings.hybridRx });
       prepareTx();
+      break;
+    case 'hybridRequest':
+      fetchHybrid(msg);
       break;
     case 'file':
       completedName = msg.name;
@@ -424,11 +428,15 @@ async function prepareTx() {
     const pic = await preparePicture(file, {
       format: settings.picFormat, maxSide: settings.picMaxSide, targetKb: settings.picTargetKb,
     }, encodeJp2);
-    const name = stamp(pic.name);
+    const hybrid = settings.txHybrid;
+    if (hybrid && !hybridConfigured()) throw new Error('hybrid mode needs an FTP server: set one under Hybrid mode in Station setup.');
     const opts = txOptions();
-    const { pcm, transportId } = await encode(pic.bytes, name, opts);
+    const name = hybrid ? `de_${fileSafe(opts.callsign)}-${settings.hybridCount}-${pic.name}` : stamp(pic.name);
+    const { pcm, transportId } = hybrid
+      ? await request({ type: 'encodeHybrid', name, server: hybridServer(), callsign: opts.callsign })
+      : await encode(pic.bytes, name, opts);
     if (seq !== prepareSeq) return;   // superseded by a newer change
-    prepared = { ...pic, name, pcm, transportId, opts, seconds: pcm.length / SAMPLE_RATE };
+    prepared = { ...pic, name, pcm, transportId, opts, hybrid, seconds: pcm.length / SAMPLE_RATE };
     const img = $('tx-preview').querySelector('img');
     if (img.src) URL.revokeObjectURL(img.src);
     if (pic.previewBlob) { img.src = URL.createObjectURL(pic.previewBlob); $('tx-preview').hidden = false; }
@@ -436,9 +444,9 @@ async function prepareTx() {
     const dims = pic.width ? `${pic.width}×${pic.height}, ` : '';
     $('tx-summary').innerHTML = '';
     const rs = opts.reedSolomon ? `, RS${opts.reedSolomon}` : '';
-    $('tx-summary').append(`${name}: ${dims}${(pic.bytes.length / 1024).toFixed(1)} KB → `,
+    $('tx-summary').append(`${name}: ${dims}${(pic.bytes.length / 1024).toFixed(1)} KB ${hybrid ? `by FTP to ${settings.hybridHost}, ` : ''}→ `,
       Object.assign(document.createElement('b'), { textContent: fmtTime(prepared.seconds) + ' on air' }),
-      ` in ${modeName(opts)}${rs}`);
+      hybrid ? ' for the announcement (mode E, 4-QAM)' : ` in ${modeName(opts)}${rs}`);
     if (prepared.seconds > 300) {
       $('tx-summary').append(Object.assign(document.createElement('span'), {
         className: 'warn',
@@ -531,12 +539,105 @@ async function sendAudio(item) {
 async function transmitPrepared() {
   const p = prepared;   // a settings change during TX re-prepares; keep what we started
   if (!p) return;
+  if (p.hybrid) return transmitHybrid(p);
   if (await sendAudio(p)) {
     // Keep it, so a BSR for it can be answered with a FIX.
     addSent({ transportId: p.transportId, name: p.name, bytes: p.bytes, opts: p.opts, time: Date.now() })
       .catch((err) => console.warn('not kept for FIX:', err));
   }
 }
+
+// ---------------------------------------------------------------- hybrid mode
+// The picture goes to an FTP server and the radio sends only where to fetch it. Browsers can't
+// speak FTP, so the page asks the server it came from (serve.mjs, hybrid-relay.mjs) to do it.
+const hybridConfigured = () => !!settings.hybridHost.trim();
+// The callsign goes into FTP file names, where "/" (as in N0CALL/P) would be a directory.
+const fileSafe = (call) => call.replace(/[^A-Za-z0-9]/g, '-');
+const hybridServer = () => ({
+  host: settings.hybridHost.trim(), port: 21, user: settings.hybridUser,
+  password: settings.hybridPassword, directory: settings.hybridDir.trim().replace(/^\/+|\/+$/g, ''),
+});
+
+async function relay(action, body) {
+  const r = await fetch(`hybrid/${action}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  if (r.status === 404) throw new Error('No FTP relay here: hybrid mode needs the page served by serve.mjs.');
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `relay error ${r.status}`);
+  return (r.headers.get('content-type') || '').startsWith('application/json') ? r.json() : new Uint8Array(await r.arrayBuffer());
+}
+
+const toBase64 = (bytes) => {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+
+async function transmitHybrid(p) {
+  if (!settings.callsign) return sendAudio(p);   // says what is missing
+  const server = hybridServer();
+  setStatus('tx-status', `Uploading ${p.name} to ${server.host}…`);
+  try {
+    await relay('upload', { server, name: p.name, data: toBase64(p.bytes) });
+  } catch (err) {
+    setStatus('tx-status', `Upload failed, nothing sent: ${err.message}`, 'bad');
+    return;
+  }
+  if (!(await sendAudio(p))) return;
+  save({ hybridCount: settings.hybridCount + 1 });   // the next send gets a new name
+  watchReceipts(server, p.name);
+}
+
+// Stations that fetched the picture leave a note on the server; check for 10 minutes.
+let receiptsTimer = 0;
+function watchReceipts(server, name) {
+  clearTimeout(receiptsTimer);
+  const until = Date.now() + 10 * 60 * 1000;
+  const check = async () => {
+    try {
+      const { receipts } = await relay('receipts', { server, name });
+      if (receipts.length) {
+        setStatus('tx-status', `${name} received by ` + receipts.map((r) => r.snr == null ? r.callsign : `${r.callsign} (${r.snr} dB)`).join(', '), 'ok');
+      }
+    } catch { /* try again */ }
+    if (Date.now() < until) receiptsTimer = setTimeout(check, 20000);
+  };
+  receiptsTimer = setTimeout(check, 15000);
+}
+
+// A hybrid announcement came in: fetch the file and hand it to the modem, which delivers it.
+async function fetchHybrid(req) {
+  const server = { host: req.host, port: req.port, user: req.user, password: req.password, directory: req.directory.replace(/\/?HybridFiles1$/, '') };
+  setStatus('rx-status', `Hybrid: fetching ${req.remoteName} from ${req.host}…`);
+  let bytes = null;
+  try {
+    bytes = await relay('download', { server, name: req.remoteName });
+  } catch (err) {
+    setStatus('rx-status', `Hybrid: could not fetch ${req.remoteName} from ${req.host}: ${err.message}`, 'bad');
+  }
+  worker.postMessage({ type: 'hybridData', bytes }, bytes ? [bytes.buffer] : []);
+  if (bytes && settings.hybridNotify && settings.callsign) {
+    relay('notify', { server, name: req.remoteName, callsign: fileSafe(settings.callsign), snr: req.snr })
+      .catch((err) => console.warn('hybrid note not left:', err));
+  }
+}
+
+$('hybrid-test').onclick = async () => {
+  if (!hybridConfigured()) return setStatus('hybrid-status', 'Enter a server first.', 'bad');
+  const server = hybridServer();
+  setStatus('hybrid-status', `Connecting to ${server.host}…`);
+  try {
+    // Upload a small file and read it back: proves login, directory and both directions.
+    const probe = new TextEncoder().encode(`EasyPal Next test ${new Date().toISOString()}\r\n`);
+    const name = `de_${fileSafe(settings.callsign || 'N0CALL')}-0-test.txt`;
+    await relay('upload', { server, name, data: toBase64(probe) });
+    const back = await relay('download', { server, name });
+    const ok = back.length === probe.length && back.every((b, i) => b === probe[i]);
+    setStatus('hybrid-status', ok ? `Works: uploaded and read back ${name}.` : 'Uploaded, but read back something else.', ok ? 'ok' : 'bad');
+  } catch (err) {
+    setStatus('hybrid-status', err.message, 'bad');
+  }
+};
 
 // ---------------------------------------------------------------- BSR / FIX
 // A BSR (bad segment report) arrives as a small bsr.bin: a station lists the segments it missed
@@ -713,7 +814,9 @@ onSettingsChange((changes) => {
   }
   if ('outputDevice' in changes) applyOutputDevice();
   if ('inputDevice' in changes) restartListening();
-  if (['picFormat', 'picMaxSide', 'picTargetKb', 'mode', 'qam', 'bandwidth', 'interleave', 'reedSolomon', 'callsign'].some((k) => k in changes)) prepareTxSoon();
+  if ('hybridRx' in changes) worker.postMessage({ type: 'hybrid', enabled: settings.hybridRx });
+  if (['picFormat', 'picMaxSide', 'picTargetKb', 'mode', 'qam', 'bandwidth', 'interleave', 'reedSolomon', 'callsign',
+    'txHybrid', 'hybridCount', 'hybridHost', 'hybridUser', 'hybridPassword', 'hybridDir'].some((k) => k in changes)) prepareTxSoon();
 });
 
 // ---------------------------------------------------------------- self-test

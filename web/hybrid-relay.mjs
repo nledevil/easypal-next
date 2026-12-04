@@ -1,0 +1,109 @@
+// Hybrid-mode relay for the browser: the page posts JSON here and this does the FTP.
+// Mounted by serve.mjs at /hybrid/. Every request is POST with a JSON body, and only pages
+// from this same server may use it (Origin check), so other web sites can't drive it.
+//
+//   upload    { server, name, data (base64) }      -> { ok }    to <dir>/HybridFiles1/<name>
+//   download  { server, name }                     -> file bytes
+//   notify    { server, name, callsign, snr }      -> { ok }    "received" note for the sender
+//   receipts  { server, name }                     -> { receipts: [{ callsign, snr }] }
+//   server: { host, port, user, password, directory }
+//
+// Notes and their format follow EasyPal/QSSTV: a file named
+// "Dummy<name>+++.<CALL>  <snr>dB SNR" in <dir>/RxOkNotifications1, an older note from the
+// same callsign removed first. A sender lists that directory to see who got the picture.
+import { FtpClient } from './ftp-client.mjs';
+
+export const FILES_DIR = 'HybridFiles1';
+export const NOTIFY_DIR = 'RxOkNotifications1';
+const MAX_BODY = 4 * 1024 * 1024;
+
+const join = (...parts) => parts.filter(Boolean).join('/');
+const safeName = (n) => typeof n === 'string' && n.length > 0 && n.length < 200 && !/[\/\\\r\n]/.test(n);
+const safeHost = (h) => typeof h === 'string' && /^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(h);
+
+async function withFtp(server, fn) {
+  if (!safeHost(server?.host)) throw Object.assign(new Error('bad server host'), { status: 400 });
+  // EasyPal always uses port 21 and the announcement carries no port. HYBRID_FTP_PORT overrides
+  // it for every server, to test against a local server that can't have port 21.
+  const port = Number(process.env.HYBRID_FTP_PORT) || Number(server.port) || 21;
+  const ftp = await FtpClient.connect({ host: server.host, port, user: server.user || 'anonymous', password: server.password || '' });
+  try {
+    return await fn(ftp);
+  } finally {
+    await ftp.close();
+  }
+}
+
+export const actions = {
+  async upload({ server, name, data }) {
+    if (!safeName(name) || typeof data !== 'string') throw Object.assign(new Error('bad request'), { status: 400 });
+    await withFtp(server, async (ftp) => {
+      await ftp.cd(join(server.directory, FILES_DIR), { create: true });
+      await ftp.put(name, Buffer.from(data, 'base64'));
+    });
+    return { ok: true };
+  },
+
+  async download({ server, name }) {
+    if (!safeName(name)) throw Object.assign(new Error('bad request'), { status: 400 });
+    return withFtp(server, async (ftp) => {
+      await ftp.cd(join(server.directory, FILES_DIR));
+      return ftp.get(name);
+    });
+  },
+
+  async notify({ server, name, callsign, snr }) {
+    if (!safeName(name) || !/^[A-Z0-9-]{3,12}$/i.test(callsign || '')) throw Object.assign(new Error('bad request'), { status: 400 });
+    await withFtp(server, async (ftp) => {
+      await ftp.cd(join(server.directory, NOTIFY_DIR), { create: true });
+      const mine = `+++.${callsign} `;
+      for (const old of await ftp.list()) if (old.includes(mine)) await ftp.delete(old).catch(() => {});
+      await ftp.put(`Dummy${name}+++.${callsign}  ${Math.round(Number(snr) || 0)}dB SNR`, Buffer.from('Dummy\r\n'));
+    });
+    return { ok: true };
+  },
+
+  async receipts({ server, name }) {
+    if (!safeName(name)) throw Object.assign(new Error('bad request'), { status: 400 });
+    const names = await withFtp(server, async (ftp) => {
+      try { await ftp.cd(join(server.directory, NOTIFY_DIR)); } catch { return []; }
+      return ftp.list();
+    });
+    const prefix = `Dummy${name}+++.`;
+    const receipts = names.filter((n) => n.startsWith(prefix)).map((n) => {
+      const m = /^(\S+)\s+(-?\d+)dB/.exec(n.slice(prefix.length));
+      return m ? { callsign: m[1], snr: Number(m[2]) } : { callsign: n.slice(prefix.length).trim(), snr: null };
+    });
+    return { receipts };
+  },
+};
+
+// Node http handler: returns true if it handled the request.
+export async function handleHybrid(req, res, pathname) {
+  if (!pathname.startsWith('/hybrid/')) return false;
+  const send = (status, body, type = 'application/json') => {
+    res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+    res.end(type === 'application/json' ? JSON.stringify(body) : body);
+  };
+  const action = actions[pathname.slice('/hybrid/'.length)];
+  if (!action || req.method !== 'POST') { send(404, { error: 'not found' }); return true; }
+  // Same-origin only: a page on another site must not be able to make this server do FTP.
+  const origin = req.headers.origin;
+  if (origin && new URL(origin).host !== req.headers.host) { send(403, { error: 'forbidden' }); return true; }
+  if (!/^application\/json\b/.test(req.headers['content-type'] || '')) { send(415, { error: 'JSON only' }); return true; }
+  let size = 0;
+  const chunks = [];
+  for await (const c of req) {
+    size += c.length;
+    if (size > MAX_BODY) { send(413, { error: 'too large' }); return true; }
+    chunks.push(c);
+  }
+  try {
+    const result = await action(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+    if (result instanceof Uint8Array) send(200, Buffer.from(result), 'application/octet-stream');
+    else send(200, result);
+  } catch (err) {
+    send(err.status || 502, { error: err.message, code: err.code || null });
+  }
+  return true;
+}

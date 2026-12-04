@@ -20,6 +20,7 @@
 #include "downsamplefilter.h"
 #include "filters.h"
 #include "ftpfunctions.h"
+#include "hybridcrypt.h"
 #include "reedsolomoncoder.h"
 #include "sinks.h"
 #include "sourcedecoder.h"
@@ -67,6 +68,72 @@ std::vector<int16_t> encodeFile(const QByteArray& data, const QString& fileName,
 QString stampedFileName(const QString& fileName)
 {
     return QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyMMddHHmmss")) + '-' + fileName;
+}
+
+QString hybridFileName(const QString& callsign, int count, const QString& fileName)
+{
+    // As QSSTV's drmTx::getTxFileName with hybrid on.
+    return QStringLiteral("de_%1-%2-%3").arg(callsign).arg(count).arg(fileName);
+}
+
+bool isHybridFileName(const QString& fileName)
+{
+    // QSSTV's sourceDecoder::saveImage test.
+    return fileName.startsWith(QLatin1String("de_")) || fileName.startsWith(QLatin1String(".de"));
+}
+
+QByteArray hybridAnnouncement(const HybridServer& server)
+{
+    // hybridCrypt reads the FTP details from QSSTV's settings globals.
+    const QString host = hybridFtpRemoteHost, user = hybridFtpLogin, pass = hybridFtpPassword,
+                  dir = hybridFtpRemoteDirectory;
+    hybridFtpRemoteHost = server.host;
+    hybridFtpLogin = server.user;
+    hybridFtpPassword = server.password;
+    hybridFtpRemoteDirectory = server.directory;
+    QByteArray body;
+    hybridCrypt().enCrypt(&body);
+    hybridFtpRemoteHost = host; hybridFtpLogin = user; hybridFtpPassword = pass; hybridFtpRemoteDirectory = dir;
+    return body;
+}
+
+bool parseHybridAnnouncement(const QByteArray& body, HybridServer& out)
+{
+    QByteArray b = body;
+    hybridCrypt hc;
+    if (!body.endsWith("\r\n") || !hc.deCrypt(&b)) return false;
+    // Anything decrypts to something; only accept a host name and printable fields.
+    static const QRegularExpression hostRe(QStringLiteral("^[A-Za-z0-9][A-Za-z0-9.-]*$"));
+    const auto printable = [](const QString& t) {
+        return std::all_of(t.begin(), t.end(), [](QChar c) { return c.unicode() >= 0x20 && c.unicode() < 0x7f; });
+    };
+    if (!hostRe.match(hc.host()).hasMatch() || !printable(hc.user()) || !printable(hc.passwd()) || !printable(hc.dir()))
+        return false;
+    out.host = hc.host();
+    out.port = hc.port();
+    out.user = hc.user();
+    out.password = hc.passwd();
+    out.directory = hc.dir();
+    return true;
+}
+
+TxParams hybridTxParams(const QString& callsign)
+{
+    // QSSTV's drmTx::initDRMImage, hybrid branch.
+    TxParams p;
+    p.mode = Mode::E;
+    p.qam = Qam::Qam4;
+    p.bandwidth = Bandwidth::BW2500;
+    p.interleave = Interleave::Long;
+    p.protection = Protection::High;
+    p.callsign = callsign;
+    return p;
+}
+
+std::vector<int16_t> encodeHybrid(const QString& hybridName, const HybridServer& server, const QString& callsign,
+                                  unsigned* transportId)
+{
+    return encodeFile(hybridAnnouncement(server), hybridName, hybridTxParams(callsign), {}, transportId);
 }
 
 bool parseBsr(const QByteArray& bsr, BsrRequest& out)
@@ -227,7 +294,7 @@ void Receiver::reportProgress()
     d->lastTotal = p.total;
     d->lastName = p.fileName;
 
-    static const QRegularExpression coded(QStringLiteral("\\.rs[1-4]$|^bsr\\.bin$"),
+    static const QRegularExpression coded(QStringLiteral("\\.rs[1-4]$|^bsr\\.bin$|^de_|^\\.de"),
                                           QRegularExpression::CaseInsensitiveOption);
     // Before the header arrives the name is unknown: pass the bytes on, the app can sniff them.
     const bool usable = !coded.match(p.fileName).hasMatch();

@@ -43,6 +43,16 @@ Set `HAMDRM_DEBUG=1` to print receiver state once a second, QSSTV's internal log
 
 `./build/hamdrm-bsr-test picture.jp2` runs the reliability tests in memory: BSR/FIX end to end (wipe part of a transmission, build a BSR, send it over the air, send a FIX, check the file is byte-identical), RS1–RS4 with part of the audio silenced, and RS on 32 file lengths around block edges. `node wasm/test/bsr.mjs build-wasm/hamdrm.mjs picture.jp2` runs BSR/FIX and RS2 through the WebAssembly build.
 
+## Hybrid mode
+
+The picture goes to an FTP server, and only a short announcement goes over the air: a file named `de_<call>-<n>-<name>` whose body holds the server, login, password and directory, scrambled with EasyPal's fixed key (QSSTV's `hybridCrypt`). It always goes out in mode E, 4-QAM, long interleave, about 20 s.
+
+- Sending: upload the file as `hybridFileName(call, n, name)` to `<directory>/HybridFiles1`, then `encodeHybrid(name, server, call)`.
+- Receiving: `setHybridEnabled(true)` and `onHybridRequest`. The receiver calls it with the server and file to fetch. The app downloads the file, saves it at `localPath`, and calls `hybridDownloadFinished(true)`; `onFile` then delivers it like any other file.
+- `parseHybridAnnouncement` only accepts a plausible host name and printable fields, because any bytes "decrypt" to something.
+- `./build/hamdrm-hybrid-test picture.jp2` and `node wasm/test/hybrid.mjs build-wasm/hamdrm.mjs picture.jp2` test all of this in memory.
+- QSSTV fix: `hybridCrypt::reverseString` wrote into an empty `QString` by index. Qt 5 grew the string, Qt 6 doesn't, so it crashed. It now reverses in place.
+
 ## Reed-Solomon, BSR and FIX
 
 These are EasyPal's ways to get a whole file through a fading path. QSSTV made them compatible with EasyPal, and we use its code.
@@ -74,4 +84,4 @@ These are EasyPal's ways to get a whole file through a fading path. QSSTV made t
 - Not yet tested: fading, hybrid, and EasyPal decoding our TX, RS or BSR.
 - Depends on Qt Core and FFTW only. Gui, Widgets and Network were removed with small shims: `QApplication` maps to `QCoreApplication`, a file-extension `QImage` check stands in for the real one, and the FTP helper is replaced by the `onHybridRequest` callback.
 - WebAssembly build works: its TX audio is bit-identical to native, it decodes native TX byte-for-byte, and it decodes at about 230× real time. Qt's wasm event dispatcher uses `window.setTimeout`, which a Web Worker lacks, so the browser build installs a manual dispatcher instead.
-- Vendored QSSTV patches so far (all marked `easypal-next:`): the Qt 6 stale-pointer fix in the MOT header parser, one include swap in `sourcedecoder.cpp`, the read-only `sourceDecoder::currentProgress()`, the three RS/BSR fixes above, and the Numerical Recipes routines (`nrutil`, `ludcmp`, `lubksb`) replaced by `drmrx/matinv.cpp`. They could not be redistributed. The new code decodes every test signal (5 modes clean and with noise, plus the off-air sample) byte-identically, with MER within 0.05 dB. A singular matrix used to exit the program; now it gives a zero inverse, and the receiver keeps running.
+- Vendored QSSTV patches so far (all marked `easypal-next:`): the Qt 6 stale-pointer fix in the MOT header parser, one include swap in `sourcedecoder.cpp`, the read-only `sourceDecoder::currentProgress()`, the three RS/BSR fixes above, the hybrid string-reversal fix, and the Numerical Recipes routines (`nrutil`, `ludcmp`, `lubksb`) replaced by `drmrx/matinv.cpp`. They could not be redistributed. The new code decodes every test signal (5 modes clean and with noise, plus the off-air sample) byte-identically, with MER within 0.05 dB. A singular matrix used to exit the program; now it gives a zero inverse, and the receiver keeps running.

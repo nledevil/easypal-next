@@ -90,7 +90,10 @@ Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfal
    Still to do:
    - on-air test with a real radio and a PTT interface;
    - a mobile-friendly layout.
-5. **Hybrid mode:** FTP upload/download, the encrypted over-the-air header, and an interop test with EasyPal/QSSTV against a test FTP server.
+5. **Hybrid mode: built** (2026-12-03). Sending: the picture is uploaded to the station's FTP server as `de_<call>-<n>-<name>`, and a ~20 s announcement goes over the air in mode E. Receiving: the announcement is decoded, the picture fetched from the server it names, and an EasyPal-style "received" note left in `RxOkNotifications1`, which the sender lists to show who got it. The browser can't speak FTP, so `serve.mjs` relays it. Tested end to end against an in-memory FTP server. Still to do:
+   - interop: a real EasyPal or QSSTV station fetching our upload, and us fetching theirs (the scrambling comes straight from QSSTV's code, but no real recording has been checked yet);
+   - EasyPal's other hybrid options ("TX with received server", "Upload direct to FTP. No TX", reject incoming);
+   - hosting: the relay must run next to the page, so a static web host is not enough.
 6. Remaining EasyPal features (forms, chat, automatic BSR, repeater), then multi-mode phases 2–5.
 7. Desktop wrapper, packaging and signing.
 

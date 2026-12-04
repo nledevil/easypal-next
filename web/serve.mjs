@@ -1,9 +1,11 @@
-// Minimal dev server: serves web/ and maps /wasm/* to the modem's WebAssembly build.
+// Minimal dev server: serves web/, maps /wasm/* to the modem's WebAssembly build, and runs
+// the hybrid-mode FTP relay at /hybrid/ (hybrid-relay.mjs).
 //   node web/serve.mjs [port]
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { handleHybrid } from './hybrid-relay.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const roots = { '/wasm/': join(here, '../modem/build-wasm'), '/': here };
@@ -17,6 +19,7 @@ const port = Number(process.argv[2] || 8080);
 createServer(async (req, res) => {
   try {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (await handleHybrid(req, res, path)) return;
     if (path.endsWith('/')) path += 'index.html';
     const prefix = Object.keys(roots).find((p) => path.startsWith(p));
     const file = normalize(join(roots[prefix], path.slice(prefix.length)));

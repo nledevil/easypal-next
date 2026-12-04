@@ -90,6 +90,7 @@
           </select>
         </label>
       </div>
+      <label class="inline"><input type="checkbox" id="tx-hybrid" data-setting="txHybrid"> Hybrid: upload the picture to the FTP server and send only where to fetch it</label>
       <p id="tx-summary" class="summary"></p>
       <div class="row">
         <button id="transmit" disabled>Transmit</button>
@@ -141,6 +142,21 @@
         <button id="ptt-test" class="secondary">Test PTT (1 s)</button>
         <button id="cat-test" class="secondary">Read frequency</button>
         <span id="ptt-status" class="status"></span>
+      </div>
+
+      <h3>Hybrid mode (FTP)</h3>
+      <p class="hint">In hybrid mode a picture goes to an FTP server and the radio sends only a short announcement, which every EasyPal, QSSTV and EasyPal Next station can use to fetch it. The login goes out over the air as EasyPal sends it: scrambled, not encrypted. Use an account made for this.</p>
+      <div class="grid">
+        <label>Server <input id="hybrid-host" data-setting="hybridHost" placeholder="ftp.example.org" spellcheck="false" autocomplete="off"></label>
+        <label>Directory <input data-setting="hybridDir" placeholder="optional" spellcheck="false" autocomplete="off"></label>
+        <label>Login <input data-setting="hybridUser" spellcheck="false" autocomplete="off"></label>
+        <label>Password <input type="password" data-setting="hybridPassword" autocomplete="new-password"></label>
+      </div>
+      <label class="inline"><input type="checkbox" data-setting="hybridRx"> Fetch pictures that hybrid announcements point to</label>
+      <label class="inline"><input type="checkbox" data-setting="hybridNotify"> Tell the sender I received it (a note on their server)</label>
+      <div class="row">
+        <button id="hybrid-test" class="secondary">Test server</button>
+        <span id="hybrid-status" class="status"></span>
       </div>
     </section>
 
