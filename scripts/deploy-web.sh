@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Publishes the web page and the wasm modem to easypal.org/app/.
+#   scripts/deploy-web.sh [wasm-dir] [target]
+# wasm-dir: where hamdrm.mjs and hamdrm.wasm are (default modem/build-wasm).
+# target:   rsync destination (default $DEPLOY_TARGET, else ubuntu@easypal.org:/var/www/easypal.org/www/app/).
+#           The CI deploy key is locked to the app folder by rrsync, so CI passes "ubuntu@easypal.org:".
+# Only the page goes up: web/*.html, *.css, *.js. The .mjs files in web/ (dev server, hybrid relay,
+# FTP client) run under Node and stay off the site. Files in app/ that are no longer part of the
+# page are deleted. DRY_RUN=1 shows what would change without changing it.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+wasm="${1:-$root/modem/build-wasm}"
+target="${2:-${DEPLOY_TARGET:-ubuntu@easypal.org:/var/www/easypal.org/www/app/}}"
+for f in hamdrm.mjs hamdrm.wasm; do
+  [ -s "$wasm/$f" ] || { echo "missing $wasm/$f: build the wasm modem first" >&2; exit 1; }
+done
+
+stage="$(mktemp -d)"; trap 'rm -rf "$stage"' EXIT
+mkdir -p "$stage/wasm"
+cp "$root"/web/*.html "$root"/web/*.css "$root"/web/*.js "$stage/"
+cp "$wasm/hamdrm.mjs" "$wasm/hamdrm.wasm" "$stage/wasm/"
+# Every module the page imports must be in the upload.
+for m in $(grep -hoE "(from |new URL\()'\./[^']+'" "$stage"/*.js | grep -oE "\./[^']+" | sort -u); do
+  [ -f "$stage/$m" ] || { echo "the page imports $m but it is not staged" >&2; exit 1; }
+done
+(cd "$stage" && find . -type f | sort)
+chmod -R u=rwX,go=rX "$stage"   # dirs 755, files 644 (macOS rsync has no --chmod)
+
+COPYFILE_DISABLE=1 rsync -rlpz ${DRY_RUN:+--dry-run} --checksum --delete --itemize-changes \
+  --exclude='._*' --exclude='.DS_Store' \
+  ${DEPLOY_SSH:+-e "$DEPLOY_SSH"} "$stage/" "$target"

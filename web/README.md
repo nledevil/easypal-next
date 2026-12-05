@@ -34,7 +34,28 @@ To try hybrid mode without a real server, run the test FTP server and point the 
 ```bash
 node web/test/ftp-server.mjs 2121 ham radio
 HYBRID_FTP_PORT=2121 node web/serve.mjs 8080    # Station setup → Hybrid: server 127.0.0.1, login ham / radio
-``` Browsers allow microphone access and Web Serial on `localhost` without HTTPS. Any other host needs HTTPS.
+```
+
+Browsers allow microphone access and Web Serial on `localhost` without HTTPS. Any other host needs HTTPS.
+
+## Publish
+
+The page is live at https://easypal.org/app/ as static files only. No hybrid relay runs there, so hybrid mode needs `serve.mjs` on your own machine.
+
+Every push to `main` runs `.github/workflows/deploy.yml`:
+1. It runs the web tests.
+2. It builds the wasm modem (Emscripten, Qt for wasm, FFTW and OpenJPEG, all cached between runs) and runs the modem's text round trip.
+3. It runs `scripts/deploy-web.sh`, which copies `*.html`, `*.css`, `*.js` and `wasm/hamdrm.{mjs,wasm}` into `app/`. Files that are no longer part of the page are deleted. The `.mjs` files here (the server, the relay and the FTP client) are not uploaded.
+4. It checks that the live site serves the new files.
+
+You can also start it from the Actions tab. The deploy key is the `EASYPAL_DEPLOY_KEY` secret. On the server, `rrsync` limits that key to the `app/` folder.
+
+To publish by hand from a Mac that has the wasm build:
+
+```bash
+DRY_RUN=1 DEPLOY_SSH="ssh -i ~/.ssh/id_rsa_sandbox_prod" scripts/deploy-web.sh   # show what would change
+DEPLOY_SSH="ssh -i ~/.ssh/id_rsa_sandbox_prod" scripts/deploy-web.sh
+```
 
 ## Files
 
