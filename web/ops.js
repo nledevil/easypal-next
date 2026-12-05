@@ -164,7 +164,7 @@ export function bandOf(hz) {
 // BSRs it sent, and hybrid receipts (it fetched our picture). Not files decoded from a recording.
 export function loggable(e, myCall = '') {
   return !!e.callsign && e.callsign.toUpperCase() !== myCall.toUpperCase() && e.source !== 'recording' &&
-    ['picture', 'file', 'hybrid', 'bsr', 'receipt', 'message'].includes(e.kind);
+    ['picture', 'file', 'hybrid', 'bsr', 'receipt', 'message', 'form'].includes(e.kind);
 }
 
 export function toAdif(entries, { myCall = '', program = 'EasyPal Next', version = '0.1' } = {}) {

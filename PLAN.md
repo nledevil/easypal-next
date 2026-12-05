@@ -41,7 +41,7 @@ Modem sources to evaluate: upstream https://github.com/ON4QZ/QSSTV, the Qt 6 for
 
 **Phase 2**
 - ~~Text messages, chat, add text overlay to TX pictures~~ (done)
-- Forms: Default, ICS-213 (three variants), MARS
+- ~~Forms: Default, ICS-213 (three variants), MARS~~ (done 2026-12-05; file format read from EasyPal.exe, still to check against a real EasyPal)
 - Waterfall text (done); picture in waterfall, effects and colour adjust, print, scanner capture (TWAIN)
 - Languages: EN, ZH, DA, NL, FR, DE, IT, JA, PL, PT, RU, ES, user-defined (original files are in `reference/original-files/sd/.../misc/Language.*`)
 
@@ -90,6 +90,7 @@ Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfal
    - text messages (EasyPal's Send Text, `.chat` files), shown as a conversation;
    - text on TX pictures (EasyPal's Add TX Text), from a template with callsign, UTC date and time, and frequency;
    - waterfall text (EasyPal's Waterfall Text), on demand or before each transmission;
+   - forms (EasyPal's Send Form): Default, ICS 213, ICS 213 official, ICS 213 ARES and MARS, in EasyPal's `.frm` format;
    - a layout for phones and tablets (one column below 900 px, larger touch targets);
    - "Repeat header" needs no work: QSSTV's encoder already sends the header segments in a run-in at the start and again every 50 segments.
 
@@ -100,8 +101,8 @@ Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfal
 5. **Hybrid mode: built** (2026-12-03). Sending: the picture is uploaded to the station's FTP server as `de_<call>-<n>-<name>`, and a ~20 s announcement goes over the air in mode E. Receiving: the announcement is decoded, the picture fetched from the server it names, and an EasyPal-style "received" note left in `RxOkNotifications1`, which the sender lists to show who got it. The browser can't speak FTP, so `serve.mjs` relays it. Tested end to end against an in-memory FTP server. Still to do:
    - interop: a real EasyPal or QSSTV station fetching our upload, and us fetching theirs (the scrambling comes straight from QSSTV's code, but no real recording has been checked yet);
    - EasyPal's other hybrid options: "TX with received server" and "Ignore Hybrid pics in normal mode" are done (2026-12-04), and rejecting incoming pictures is the "Fetch pictures" switch. "Upload direct to FTP. No TX" (the "Upload my Web NOW" button) and "Do NOT upload Hybrid pics to my site" belong to the web-page auto-upload in Phase 3;
-   - hosting: the relay must run next to the page, so a static web host is not enough.
-6. Remaining EasyPal features (forms, chat, automatic BSR, repeater), then multi-mode phases 2–5.
+   - hosting: the relay must run next to the page, so a static web host is not enough. **Decided 2026-12-05: easypal.org will not run a hybrid relay or server** (it drew too much use when EasyPal's server ran there). The public page at https://easypal.org/app/ is static, so hybrid there needs another answer (a relay the user runs locally, or the desktop wrapper's native FTP).
+6. Remaining EasyPal features (automatic BSR, repeater), then multi-mode phases 2–5.
 7. Desktop wrapper, packaging and signing.
 
 ## Reference material in this repo

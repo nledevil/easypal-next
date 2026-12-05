@@ -102,6 +102,16 @@ details.panel > summary .hint { display: inline; margin-left: 6px; }
 input[type=color] { width: 60px; height: 30px; padding: 2px; }
 input.wf-text { width: 130px; }
 
+/* Forms: a 4-column grid of labelled boxes; each box spans 1-4 columns (forms.js). */
+.form-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 12px; }
+.form-grid .span1 { grid-column: span 1; } .form-grid .span2 { grid-column: span 2; }
+.form-grid .span3 { grid-column: span 3; } .form-grid .span4 { grid-column: 1 / -1; }
+.form-grid h3 { grid-column: 1 / -1; margin: 8px 0 0; }
+.form-grid label { justify-content: flex-end; }
+.form-grid textarea, .form-grid input { font: inherit; font-size: 14px; color: var(--text); padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); width: 100%; resize: vertical; }
+.form-grid.readonly textarea, .form-grid.readonly input { background: var(--panel); }
+#forms-panel.viewing { border-left: 3px solid var(--ok); }
+
 /* ---------------------------------------------------------------- narrow screens and touch
    Grid and flex items default to their content's width, so a long <select> option or the
    1024-px waterfall canvas would push the page wider than a phone: let them shrink instead. */
@@ -119,6 +129,8 @@ label.inline > select, label.inline > input[type=file] { min-width: 0; flex-shri
   main { padding: 10px 8px; gap: 10px; }
   .panel { padding: 12px; }
   .grid { grid-template-columns: 1fr; }
+  .form-grid { grid-template-columns: 1fr 1fr; }
+  .form-grid .span3, .form-grid .span4 { grid-column: 1 / -1; }
   canvas#waterfall { height: 150px; }
   .rx-now { flex-wrap: wrap; }
   .rx-now img { width: 100%; max-width: 320px; }

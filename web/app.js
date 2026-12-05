@@ -6,6 +6,7 @@ import {
 } from './ptt.js';
 import { formatFrequency } from './cat.js';
 import { preparePicture, expandTemplate } from './picture.js';
+import { FORMS, formByKey, isFormFile, formFileName, originTime, emptyValues, encodeForm, decodeForm } from './forms.js';
 import { addReceived, allReceived, deleteReceived, clearReceived, addSent, findSent, addLog, allLog, clearLog, onStoreBlocked } from './store.js';
 import {
   tonePcm, morsePcm, joinPcm, ChannelMonitor, bandPowerDb, toAdif, toCsv,
@@ -378,6 +379,12 @@ async function onReceived(msg) {
   const freqHz = rxSource === 'air' ? currentFrequency() || null : null;
   // A text message (EasyPal's .chat, or any .txt): show it under Messages. A .chat file is only a
   // message; a .txt file is also a file someone sent, so it goes to the gallery as well.
+  // A form (EasyPal's Send Form): show it in the Forms panel, and keep the file in the gallery.
+  const received = isFormFile(msg.name) ? decodeForm(msg.name, msg.data) : null;
+  if (received) {
+    if (rxSource !== 'selftest') log({ ...fromRecording, dir: 'rx', kind: 'form', callsign: msg.callsign || '', name: msg.name, text: formSummary(received.form, received.values), snr, freqHz });
+    viewForm({ ...received, name: msg.name, callsign: msg.callsign || '', time: Date.now() });
+  }
   if (isMessageFile(msg.name)) {
     const text = decodeMessage(msg.data, msg.callsign);
     setStatus('rx-status', `Message from ${msg.callsign || 'unknown'}`, 'ok');
@@ -398,7 +405,7 @@ async function onReceived(msg) {
     console.warn('gallery not saved:', err);   // still show it
   }
   showInGallery(rec);
-  if (isMessageFile(msg.name)) return;   // logged above
+  if (isMessageFile(msg.name) || received) return;   // logged above
   const ext = msg.name.split('.').pop().toLowerCase();
   if (rxSource !== 'selftest') log({
     ...fromRecording,
@@ -424,6 +431,15 @@ function showInGallery(rec) {
   fig.querySelector('b').textContent = rec.name;
   fig.querySelector('span').textContent = rec.callsign || '?';
   Object.assign(fig.querySelector('a.save'), { href: url, download: rec.name });
+  if (isFormFile(rec.name)) {
+    const open = Object.assign(document.createElement('a'), { href: '#', textContent: 'open form' });
+    open.onclick = async (e) => {
+      e.preventDefault();
+      const got = decodeForm(rec.name, new Uint8Array(await new Blob([rec.data]).arrayBuffer()));
+      if (got) viewForm({ ...got, name: rec.name, callsign: rec.callsign, time: rec.time });
+    };
+    fig.querySelector('a.save').before(open, ' · ');
+  }
   fig.querySelector('a.del').onclick = async (e) => {
     e.preventDefault();
     if (rec.id != null) await deleteReceived(rec.id);
@@ -565,6 +581,7 @@ function updateTxButtons() {
   $('transmit').textContent = txRun ? 'Stop' : 'Transmit';
   $('transmit').classList.toggle('active', !!txRun);
   $('message-send').disabled = !!txRun || !modemReady || !$('message-text').value.trim();
+  $('form-send').disabled = !!txRun || !modemReady || formViewing !== null;
   if (ready && !settings.callsign) $('transmit').title = 'Set your callsign in Station setup first';
   else $('transmit').removeAttribute('title');
 }
@@ -947,8 +964,8 @@ function log(entry) {
 }
 
 const LOG_WHAT = {
-  rx: { picture: 'Picture', file: 'File', hybrid: 'Hybrid picture', bsr: 'BSR (asks for a FIX) for', receipt: 'Received our', message: 'Message' },
-  tx: { picture: 'Sent picture', file: 'Sent file', hybrid: 'Sent hybrid announcement for', bsr: 'Sent BSR for', fix: 'Sent FIX for', tune: 'Tune', id: 'CW ID', message: 'Sent message', wftext: 'Waterfall text' },
+  rx: { picture: 'Picture', file: 'File', hybrid: 'Hybrid picture', bsr: 'BSR (asks for a FIX) for', receipt: 'Received our', message: 'Message', form: 'Form' },
+  tx: { picture: 'Sent picture', file: 'Sent file', hybrid: 'Sent hybrid announcement for', bsr: 'Sent BSR for', fix: 'Sent FIX for', tune: 'Tune', id: 'CW ID', message: 'Sent message', form: 'Sent form', wftext: 'Waterfall text' },
 };
 
 function renderLog() {
@@ -962,7 +979,7 @@ function renderLog() {
     cell(e.dir.toUpperCase(), 'dir-' + e.dir);
     cell(e.callsign || (e.dir === 'tx' ? settings.callsign : ''));
     const excerpt = (t) => `“${t.length > 60 ? t.slice(0, 59) + '…' : t}”`;
-    const parts = [LOG_WHAT[e.dir]?.[e.kind] || e.kind, e.kind === 'message' ? excerpt((e.text || '').replace(/\s+/g, ' ')) : e.name];
+    const parts = [LOG_WHAT[e.dir]?.[e.kind] || e.kind, e.kind === 'message' || e.kind === 'form' ? excerpt((e.text || '').replace(/\s+/g, ' ')) : e.name];
     if (e.seconds) parts.push(`(${fmtTime(e.seconds)}${e.mode ? ', ' + e.mode : ''})`);
     else if (e.mode) parts.push(`(${e.mode})`);
     if (e.note) parts.push('· ' + e.note);
@@ -1035,6 +1052,98 @@ $('message-text').oninput = updateTxButtons;
 $('message-text').onkeydown = (e) => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendMessage(); }
 };
+
+// ---------------------------------------------------------------- forms
+// EasyPal's Send Form (forms.js has the file format). What you type is kept per form in this
+// browser, so a half-filled form survives a reload; a received form is shown in the same boxes,
+// read-only, until "Back to my form".
+const FORMS_KEY = 'easypal-next.forms';
+const formState = (() => {
+  try { return { kind: 'default', drafts: {}, ...JSON.parse(localStorage.getItem(FORMS_KEY)) }; } catch { return { kind: 'default', drafts: {} }; }
+})();
+const saveFormState = () => { try { localStorage.setItem(FORMS_KEY, JSON.stringify(formState)); } catch { /* private mode */ } };
+let formViewing = null;   // a received form on show: { form, values, name, callsign, time }
+
+const formDraft = (key) => ({ ...emptyValues(key), ...(formState.drafts[key] || {}) });
+const formSummary = (form, v) => `${form.title}: ${[v.subject, v.to && 'to ' + v.to.split('\n')[0], v.message || v.text].find((x) => x && x.trim()) || '(empty)'}`;
+
+function renderForm() {
+  const form = formViewing?.form || formByKey(formState.kind);
+  const values = formViewing?.values || formDraft(form.key);
+  const box = $('form-fields');
+  box.innerHTML = '';
+  box.classList.toggle('readonly', !!formViewing);
+  for (const f of form.fields) {
+    if (f.section) box.append(Object.assign(document.createElement('h3'), { textContent: f.section }));
+    const label = document.createElement('label');
+    label.className = 'span' + (f.span || 4);
+    label.append(f.label);
+    const input = f.multi ? document.createElement('textarea') : document.createElement('input');
+    if (f.multi) input.rows = f.rows || 3;
+    input.value = values[f.id] || '';
+    if (f.auto === 'origin' && !formViewing) input.placeholder = 'filled in when sent';
+    input.readOnly = !!formViewing;
+    input.dataset.field = f.id;
+    input.spellcheck = f.multi;
+    input.oninput = () => {
+      formState.drafts[form.key] = { ...formDraft(form.key), [f.id]: input.value };
+      saveFormState();
+    };
+    label.append(input);
+    box.append(label);
+  }
+  $('form-kind').value = form.key;
+  $('form-kind').disabled = !!formViewing;
+  $('form-back').hidden = !formViewing;
+  $('form-clear').hidden = !!formViewing;
+  $('forms-panel').classList.toggle('viewing', !!formViewing);
+  $('form-source').textContent = formViewing
+    ? `Received ${formViewing.name} from ${formViewing.callsign || 'unknown'}, ${new Date(formViewing.time).toISOString().slice(0, 16).replace('T', ' ')}Z`
+    : '';
+  updateTxButtons();
+}
+
+function viewForm(received) {
+  formViewing = received;
+  $('forms-panel').open = true;
+  renderForm();
+  $('forms-panel').classList.remove('flash');
+  void $('forms-panel').offsetWidth;
+  $('forms-panel').classList.add('flash');
+}
+
+$('form-kind').innerHTML = FORMS.map((f) => `<option value="${f.key}">${f.title}</option>`).join('');
+$('form-kind').onchange = () => { formState.kind = $('form-kind').value; saveFormState(); renderForm(); };
+$('form-back').onclick = () => { formViewing = null; renderForm(); };
+$('form-clear').onclick = () => {
+  if (!confirm('Clear every box of this form?')) return;
+  delete formState.drafts[formState.kind];
+  saveFormState();
+  renderForm();
+};
+
+async function sendForm() {
+  if (txRun || formViewing) return;
+  if (!settings.callsign) {
+    setStatus('tx-status', 'Set your callsign in Station setup before transmitting.', 'bad');
+    $('callsign').focus();
+    return;
+  }
+  const form = formByKey(formState.kind);
+  const values = formDraft(form.key);
+  for (const f of form.fields) if (f.auto === 'origin' && !values[f.id].trim()) values[f.id] = originTime();
+  const opts = { ...txOptions(), reedSolomon: 0 };   // a form is a few segments, like a message
+  try {
+    const name = formFileName(form.key);
+    const { pcm } = await encode(encodeForm(form.key, values), name, opts);
+    $('form-summary').textContent = `${name}: ${fmtTime(pcm.length / SAMPLE_RATE)} on air in ${modeName(opts)}`;
+    await sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name, logName: name, kind: 'form', mode: modeName(opts), text: formSummary(form, values) });
+  } catch (err) {
+    setStatus('tx-status', 'Could not send the form: ' + err.message, 'bad');
+  }
+}
+$('form-send').onclick = sendForm;
+renderForm();
 
 $('log-clear').onclick = async () => {
   if (!confirm('Delete the whole station log from this browser? Export it first to keep a copy.')) return;

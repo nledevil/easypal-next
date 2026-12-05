@@ -56,6 +56,21 @@
       </div>
     </section>
 
+    <details id="forms-panel" class="panel wide">
+      <summary><h2>Forms</h2><span class="hint">EasyPal's Send Form: Default, ICS 213 and MARS. EasyPal stations open them in the same form.</span></summary>
+      <div class="row">
+        <label class="inline">Form <select id="form-kind"></select></label>
+        <span id="form-source" class="hint grow"></span>
+        <button id="form-back" class="secondary" hidden>Back to my form</button>
+      </div>
+      <div id="form-fields" class="form-grid"></div>
+      <div class="row">
+        <button id="form-send" class="needs-tx" disabled>Send form</button>
+        <button id="form-clear" class="secondary">Clear</button>
+        <span id="form-summary" class="hint grow"></span>
+      </div>
+    </details>
+
     <section class="panel">
       <h2>Transmit</h2>
       <label>Picture or file <input id="tx-file" type="file"></label>
