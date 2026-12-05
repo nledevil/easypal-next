@@ -90,12 +90,13 @@ Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfal
    - text messages (EasyPal's Send Text, `.chat` files), shown as a conversation;
    - text on TX pictures (EasyPal's Add TX Text), from a template with callsign, UTC date and time, and frequency;
    - waterfall text (EasyPal's Waterfall Text), on demand or before each transmission;
+   - a layout for phones and tablets (one column below 900 px, larger touch targets);
    - "Repeat header" needs no work: QSSTV's encoder already sends the header segments in a run-in at the start and again every 50 segments.
 
    Still to do:
    - on-air test with a real radio and a PTT interface, including the busy check's margin on a real band;
    - automatic BSR (EasyPal's "BSR Mode Automatic"; what exactly it automated is still to find out);
-   - a mobile-friendly layout.
+   - a check on a real phone (iOS Safari and Android Chrome).
 5. **Hybrid mode: built** (2026-12-03). Sending: the picture is uploaded to the station's FTP server as `de_<call>-<n>-<name>`, and a ~20 s announcement goes over the air in mode E. Receiving: the announcement is decoded, the picture fetched from the server it names, and an EasyPal-style "received" note left in `RxOkNotifications1`, which the sender lists to show who got it. The browser can't speak FTP, so `serve.mjs` relays it. Tested end to end against an in-memory FTP server. Still to do:
    - interop: a real EasyPal or QSSTV station fetching our upload, and us fetching theirs (the scrambling comes straight from QSSTV's code, but no real recording has been checked yet);
    - EasyPal's other hybrid options: "TX with received server" and "Ignore Hybrid pics in normal mode" are done (2026-12-04), and rejecting incoming pictures is the "Fetch pictures" switch. "Upload direct to FTP. No TX" (the "Upload my Web NOW" button) and "Do NOT upload Hybrid pics to my site" belong to the web-page auto-upload in Phase 3;

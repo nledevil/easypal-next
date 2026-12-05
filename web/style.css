@@ -43,7 +43,6 @@ canvas#waterfall { width: 100%; height: 220px; background: #000; border-radius: 
 .gallery figcaption { font-size: 12px; padding: 6px 8px; color: var(--muted); }
 .gallery figcaption b { color: var(--text); }
 footer { text-align: center; font-size: 12px; color: var(--muted); padding: 16px; }
-@media (max-width: 760px) { main { grid-template-columns: 1fr; } }
 header .row { gap: 8px; }
 .grow { flex: 1; }
 .secondary { background: transparent; color: var(--accent); }
@@ -102,3 +101,37 @@ details.panel > summary .hint { display: inline; margin-left: 6px; }
 #overlay-text { font: inherit; font-size: 14px; color: var(--text); padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); resize: vertical; }
 input[type=color] { width: 60px; height: 30px; padding: 2px; }
 input.wf-text { width: 130px; }
+
+/* ---------------------------------------------------------------- narrow screens and touch
+   Grid and flex items default to their content's width, so a long <select> option or the
+   1024-px waterfall canvas would push the page wider than a phone: let them shrink instead. */
+main > *, .grid > *, .row > *, label { min-width: 0; }
+select, input:not([type=checkbox]):not([type=radio]), textarea { max-width: 100%; }
+label.inline > input[type=checkbox], label.inline > input[type=number], label.inline > input.small { flex-shrink: 0; }
+label.inline > select, label.inline > input[type=file] { min-width: 0; flex-shrink: 1; }
+.buttons { flex-wrap: wrap; }
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  header { flex-wrap: wrap; gap: 6px; padding: 10px 12px; }
+  h1 .sub { display: block; margin: 2px 0 0; font-size: 13px; }
+  main { padding: 10px 8px; gap: 10px; }
+  .panel { padding: 12px; }
+  .grid { grid-template-columns: 1fr; }
+  canvas#waterfall { height: 150px; }
+  .rx-now { flex-wrap: wrap; }
+  .rx-now img { width: 100%; max-width: 320px; }
+  .msg { max-width: 92%; }
+  .gallery { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  #transmit { flex: 1 1 100%; }
+  label.inline.indent { margin-left: 12px; }
+  input.wf-text { width: 110px; }
+}
+/* Fingers need bigger targets, and iOS zooms into any field under 16 px when it gets focus. */
+@media (pointer: coarse) {
+  button, .button { min-height: 40px; }
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: 16px; min-height: 38px; }
+  label.inline input[type=checkbox] { width: 20px; height: 20px; }
+  .gallery figcaption a { display: inline-block; padding: 6px 4px; }
+}
