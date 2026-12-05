@@ -31,6 +31,10 @@ struct TxParams {
     // real extension). Data per 255-byte block: RS1 224, RS2 192, RS3 160, RS4 128, so the
     // transmission grows by about 14%, 33%, 59% or 99%, and any ~88%, 75%, 63% or 50% of it is enough.
     int reedSolomon = 0;
+    // For a FIX in another mode: cut the file into segments of this many bytes, the size the
+    // BSR names (the original mode's), so the numbers it asks for are the same segments. 0: the
+    // mode's own size.
+    int segmentSize = 0;
 };
 
 // Encode one file (picture or any binary) into a complete HamDRM transmission.
@@ -53,8 +57,14 @@ QString stampedFileName(const QString& fileName);
 struct BsrRequest {
     unsigned transportId = 0;      // transmission it refers to
     std::vector<int> segments;     // body segments wanted
+    int segmentSize = 0;           // the file's body segment size in bytes, as received
     QString fileName;              // EasyPal-format BSRs name the file (may be empty)
     QString callsign;              // who sent the BSR, if decoded
+    // EasyPal-format BSRs end with the mode the file was received in, 5 digits: mode (A0 B1 E2),
+    // bandwidth (2.3 kHz 0, 2.5 kHz 1), protection (high 0, normal 1), QAM (4 0, 16 1, 64 2),
+    // interleave (long 0, short 1). EasyPal's "BSR Mode Automatic" sends the FIX in this mode.
+    bool hasMode = false;
+    TxParams mode;                 // valid when hasMode (callsign and reedSolomon unset)
 };
 // Parses a received bsr.bin. Returns false if it isn't one.
 bool parseBsr(const QByteArray& bsr, BsrRequest& out);

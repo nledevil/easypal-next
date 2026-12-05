@@ -52,6 +52,7 @@ std::vector<int16_t> encodeFile(const QByteArray& data, const QString& fileName,
     }
 
     // QSSTV's MOT encoder sends only the segments in fixBlockList (all if it is empty).
+    fixSegmentSize = std::max(0, p.segmentSize);
     fixBlockList.clear();
     for (int seg : onlySegments)
         if (seg >= 0 && seg < 65536) fixBlockList.append(static_cast<unsigned short>(seg));
@@ -61,6 +62,7 @@ std::vector<int16_t> encodeFile(const QByteArray& data, const QString& fileName,
     tx.init(&payload, base, format, params);
     tx.start(true);  // runs synchronously until the whole transmission is generated
     fixBlockList.clear();
+    fixSegmentSize = 0;
     if (transportId) *transportId = txTransportID;
     return std::move(detail::txCapture());
 }
@@ -149,6 +151,7 @@ bool parseBsr(const QByteArray& bsr, BsrRequest& out)
     out = BsrRequest();
     out.transportId = lines.at(0).trimmed().toUInt(&ok);
     if (!ok) return false;
+    out.segmentSize = std::max(0, lines.at(2).trimmed().toInt());
     int next = lines.at(3).trimmed().toInt(&ok);
     if (!ok || next < 0) return false;
     out.segments.push_back(next++);
@@ -166,7 +169,25 @@ bool parseBsr(const QByteArray& bsr, BsrRequest& out)
         out.segments.push_back(v);
         next = v + 1;
     }
-    if (i < lines.size()) out.fileName = lines.at(i).trimmed();
+    if (i < lines.size()) out.fileName = lines.at(i++).trimmed();
+    if (i < lines.size()) {
+        const QString code = lines.at(i).trimmed();
+        static const int limits[5] = {2, 1, 1, 2, 1};
+        bool valid = code.size() == 5;
+        int d[5] = {};
+        for (int k = 0; valid && k < 5; ++k) {
+            d[k] = code.at(k).digitValue();
+            valid = d[k] >= 0 && d[k] <= limits[k];
+        }
+        if (valid) {
+            out.hasMode = true;
+            out.mode.mode = static_cast<Mode>(d[0]);
+            out.mode.bandwidth = static_cast<Bandwidth>(d[1]);
+            out.mode.protection = static_cast<Protection>(d[2]);
+            out.mode.qam = static_cast<Qam>(d[3]);
+            out.mode.interleave = static_cast<Interleave>(d[4]);
+        }
+    }
     return true;
 }
 

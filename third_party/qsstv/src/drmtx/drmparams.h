@@ -25,6 +25,7 @@ unsigned int paramsToMode(drmTxParams prm);
 extern int numTxFrames;
 extern   drmTxParams drmParams;
 extern QList<short unsigned int> fixBlockList;
+extern int fixSegmentSize;   // easypal-next: body segment size for a FIX in another mode (0: from the mode)
 
 
 #endif // DRMPARAMS_H

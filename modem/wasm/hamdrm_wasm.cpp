@@ -9,7 +9,7 @@
 //   const { pcm, transportId } = m.encodeTx(bytes, name, { ...opts, reedSolomon: 0-4, segments: [..] });
 //       segments: only these body segments (a FIX after a BSR); reedSolomon: EasyPal's RS1-RS4
 //   m.stampedFileName("photo.jp2")  // "yyMMddHHmmss-photo.jp2", as EasyPal names what it sends
-//   rx.setBsrCallback((bsr) => {...});   // { transportId, segments: [..], fileName, callsign }
+//   rx.setBsrCallback((bsr) => {...});   // { transportId, segments: [..], segmentSize, fileName, callsign, mode (or null) }
 //   rx.incompleteFiles();   // [{ transportId, name, callsign, received, total, mode: {mode, qam, ...} }]
 //   rx.makeBsr(transportId, easypalFormat);   // bsr.bin bytes (Uint8Array) or null; send as "bsr.bin"
 //   const img = m.decodeJp2(bytes);   // JPEG 2000 -> { width, height, data: Uint8ClampedArray RGBA } or null
@@ -90,6 +90,7 @@ hamdrm::TxParams txParams(const val& opts)
     p.interleave = static_cast<hamdrm::Interleave>(intOr(opts, "interleave", 1));
     p.protection = static_cast<hamdrm::Protection>(intOr(opts, "protection", 0));
     p.reedSolomon = intOr(opts, "reedSolomon", 0);
+    p.segmentSize = intOr(opts, "segmentSize", 0);
     if (!opts["callsign"].isUndefined()) p.callsign = QString::fromStdString(opts["callsign"].as<std::string>());
     return p;
 }
@@ -100,6 +101,17 @@ val toTypedArray(const char* type, const T* data, size_t n)
     val out = val::global(type).new_(n);
     out.call<void>("set", val(emscripten::typed_memory_view(n, data)));
     return out;
+}
+
+val modeObject(const hamdrm::TxParams& p)
+{
+    val mode = val::object();
+    mode.set("mode", static_cast<int>(p.mode));
+    mode.set("qam", static_cast<int>(p.qam));
+    mode.set("bandwidth", static_cast<int>(p.bandwidth));
+    mode.set("interleave", static_cast<int>(p.interleave));
+    mode.set("protection", static_cast<int>(p.protection));
+    return mode;
 }
 
 val encodeTx(const val& bytes, const std::string& fileName, const val& opts)
@@ -214,7 +226,9 @@ public:
             o.set("transportId", r.transportId);
             o.set("segments", toTypedArray("Int32Array", r.segments.data(), r.segments.size()));
             o.set("fileName", r.fileName.toStdString());
+            o.set("segmentSize", r.segmentSize);
             o.set("callsign", r.callsign.toStdString());
+            o.set("mode", r.hasMode ? modeObject(r.mode) : val::null());
             onBsr_(o);
         };
         rx_->onHybridRequest = [this](const hamdrm::HybridRequest& r) {
@@ -281,13 +295,7 @@ public:
             o.set("callsign", f.callsign.toStdString());
             o.set("received", f.received);
             o.set("total", f.total);
-            val mode = val::object();
-            mode.set("mode", static_cast<int>(f.mode.mode));
-            mode.set("qam", static_cast<int>(f.mode.qam));
-            mode.set("bandwidth", static_cast<int>(f.mode.bandwidth));
-            mode.set("interleave", static_cast<int>(f.mode.interleave));
-            mode.set("protection", static_cast<int>(f.mode.protection));
-            o.set("mode", mode);
+            o.set("mode", modeObject(f.mode));
             list.call<void>("push", o);
         }
         return list;

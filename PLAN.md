@@ -92,17 +92,17 @@ Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfal
    - waterfall text (EasyPal's Waterfall Text), on demand or before each transmission;
    - forms (EasyPal's Send Form): Default, ICS 213, ICS 213 official, ICS 213 ARES and MARS, in EasyPal's `.frm` format;
    - a layout for phones and tablets (one column below 900 px, larger touch targets);
+   - BSR mode (2026-12-05): EasyPal's "BSR Mode Automatic" is not automatic sending. Traced in EasyPal.exe, it picks the FIX's mode: Automatic uses the mode in the BSR (A/B/E, 2.2/2.4, LO/HI, 4/16/64 read from its mode code), and User Select uses the station's TX mode, but "FIX not permitted with higher QAM" makes it fall back to Automatic. Both are built, plus the segment size a FIX in another mode needs;
    - "Repeat header" needs no work: QSSTV's encoder already sends the header segments in a run-in at the start and again every 50 segments.
 
    Still to do:
    - on-air test with a real radio and a PTT interface, including the busy check's margin on a real band;
-   - automatic BSR (EasyPal's "BSR Mode Automatic"; what exactly it automated is still to find out);
    - a check on a real phone (iOS Safari and Android Chrome).
 5. **Hybrid mode: built** (2026-12-03). Sending: the picture is uploaded to the station's FTP server as `de_<call>-<n>-<name>`, and a ~20 s announcement goes over the air in mode E. Receiving: the announcement is decoded, the picture fetched from the server it names, and an EasyPal-style "received" note left in `RxOkNotifications1`, which the sender lists to show who got it. The browser can't speak FTP, so `serve.mjs` relays it. Tested end to end against an in-memory FTP server. Still to do:
    - interop: a real EasyPal or QSSTV station fetching our upload, and us fetching theirs (the scrambling comes straight from QSSTV's code, but no real recording has been checked yet);
    - EasyPal's other hybrid options: "TX with received server" and "Ignore Hybrid pics in normal mode" are done (2026-12-04), and rejecting incoming pictures is the "Fetch pictures" switch. "Upload direct to FTP. No TX" (the "Upload my Web NOW" button) and "Do NOT upload Hybrid pics to my site" belong to the web-page auto-upload in Phase 3;
    - hosting: the relay must run next to the page, so a static web host is not enough. **Decided 2026-12-05: easypal.org will not run a hybrid relay or server** (it drew too much use when EasyPal's server ran there). The public page at https://easypal.org/app/ is static, so hybrid there needs another answer (a relay the user runs locally, or the desktop wrapper's native FTP).
-6. Remaining EasyPal features (automatic BSR, repeater), then multi-mode phases 2–5.
+6. Remaining EasyPal features (repeater), then multi-mode phases 2–5.
 7. Desktop wrapper, packaging and signing.
 
 ## Reference material in this repo

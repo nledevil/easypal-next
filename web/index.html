@@ -163,6 +163,11 @@
       <label class="inline"><input type="checkbox" data-setting="wfId"> Draw
         <input data-setting="wfText" maxlength="16" placeholder="my callsign" class="wf-text" spellcheck="false" autocapitalize="characters">
         in the waterfall before each transmission <span id="wf-seconds" class="hint"></span></label>
+      <label class="inline">Answer a BSR with a FIX in
+        <select data-setting="bsrMode">
+          <option value="auto">the mode the BSR asks for (recommended)</option>
+          <option value="user">my TX mode, if its QAM is no higher</option>
+        </select></label>
       <div id="fix-requests"></div>
     </section>
 

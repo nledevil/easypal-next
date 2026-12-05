@@ -10,7 +10,7 @@ import { FORMS, formByKey, isFormFile, formFileName, originTime, emptyValues, en
 import { addReceived, allReceived, deleteReceived, clearReceived, addSent, findSent, addLog, allLog, clearLog, onStoreBlocked } from './store.js';
 import {
   tonePcm, morsePcm, joinPcm, ChannelMonitor, bandPowerDb, toAdif, toCsv,
-  chatFileName, isMessageFile, encodeMessage, decodeMessage, waterfallPcm, hybridSender, announcedServer } from './ops.js';
+  chatFileName, isMessageFile, encodeMessage, decodeMessage, waterfallPcm, hybridSender, announcedServer, fixMode } from './ops.js';
 
 const $ = (id) => document.getElementById(id);
 const SAMPLE_RATE = 48000;
@@ -816,7 +816,8 @@ $('hybrid-test').onclick = async () => {
 
 // ---------------------------------------------------------------- BSR / FIX
 // A BSR (bad segment report) arrives as a small bsr.bin: a station lists the segments it missed
-// of something we sent. We answer with a FIX: the same file, name and mode, only those segments.
+// of something we sent. We answer with a FIX: the same file and name, only those segments, in the
+// mode fixMode() picks (EasyPal's BSR Mode Automatic or User Select).
 async function onBsrReceived(b) {
   const sent = await findSent(b.transportId).catch(() => null);
   const who = b.callsign || 'A station';
@@ -838,11 +839,23 @@ async function onBsrReceived(b) {
   fixBtn.disabled = !!txRun;
   dismissBtn.onclick = () => card.remove();
   const hint = card.querySelector('.hint');
+  // The FIX's mode follows the BSR setting and our TX mode, so make it again if either changed.
+  let fix = null, fixKey = '';
+  const prepare = async () => {
+    const { opts, note } = fixMode(settings.bsrMode, b.mode, sent.opts, txOptions(), b.segmentSize);
+    const key = JSON.stringify(opts);
+    if (key !== fixKey) {
+      fix = { ...(await encode(sent.bytes, sent.name, { ...opts, callsign: settings.callsign || sent.opts.callsign, segments })), opts };
+      fixKey = key;
+    }
+    hint.textContent = `${fmtTime(fix.pcm.length / SAMPLE_RATE)} on air in ${modeName(fix.opts)}${note ? ` (${note})` : ''}`;
+    return fix;
+  };
   try {
-    const fix = await encode(sent.bytes, sent.name, { ...sent.opts, callsign: settings.callsign || sent.opts.callsign, segments });
-    hint.textContent = `${fmtTime(fix.pcm.length / SAMPLE_RATE)} on air`;
+    await prepare();
     fixBtn.onclick = async () => {
-      const item = { pcm: fix.pcm, seconds: fix.pcm.length / SAMPLE_RATE, name: `FIX for ${sent.name}`, logName: sent.name, kind: 'fix', mode: modeName(sent.opts) };
+      try { await prepare(); } catch (err) { hint.textContent = 'Could not prepare the FIX: ' + err.message; return; }
+      const item = { pcm: fix.pcm, seconds: fix.pcm.length / SAMPLE_RATE, name: `FIX for ${sent.name}`, logName: sent.name, kind: 'fix', mode: modeName(fix.opts) };
       if (await sendAudio(item)) card.remove();
     };
   } catch (err) {

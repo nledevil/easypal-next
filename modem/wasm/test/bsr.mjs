@@ -42,10 +42,31 @@ console.log(`BSR/FIX with ${name} (${original.length} bytes)`);
   play(rx, bsrTx.pcm);
   check(bsrs.length === 1 && bsrs[0].transportId === transportId && bsrs[0].segments.length === mine.total - mine.received,
     `BSR received over the air (${bsrs[0]?.segments.length} segments, from ${bsrs[0]?.callsign})`);
+  const bm = bsrs[0]?.mode;
+  check(bm && ['mode', 'qam', 'bandwidth', 'interleave', 'protection'].every((k) => bm[k] === mine.mode[k]),
+    `BSR names the mode the file arrived in (${JSON.stringify(bm)})`);
   const fix = m.encodeTx(original, name, { ...opts, segments: Array.from(bsrs[0].segments) });
   console.log(`       FIX ${(fix.pcm.length / m.sampleRate).toFixed(1)} s vs full ${len.toFixed(1)} s; same transport: ${fix.transportId === transportId}`);
   play(rx, fix.pcm);
   check(same(got?.data, original), 'after the FIX the file is complete and byte-identical');
+  rx.delete();
+}
+
+{
+  // EasyPal's "BSR Mode User Select" sends the FIX in the sender's own TX mode. Segments are cut to
+  // fit the mode, so the FIX must use the segment size the BSR names to send the same bytes.
+  const { pcm, transportId } = m.encodeTx(original, name, opts);
+  const rx = new m.Receiver();
+  let got = null, req = null;
+  rx.setCallbacks((f) => { got = f; }, () => {});
+  rx.setBsrCallback((b) => { req = b; });
+  const len = pcm.length / m.sampleRate;
+  play(rx, pcm, len * 0.4, len * 0.55);
+  play(rx, m.encodeTx(rx.makeBsr(transportId, true), 'bsr.bin', { ...opts, callsign: 'WASM2' }).pcm);
+  check(req?.segmentSize > 0, `BSR names the segment size (${req?.segmentSize} bytes)`);
+  const fix = m.encodeTx(original, name, { mode: 2, qam: 0, bandwidth: 0, interleave: 0, callsign: 'WASM1', segments: Array.from(req.segments), segmentSize: req.segmentSize });
+  play(rx, fix.pcm);
+  check(same(got?.data, original), `a FIX in E/4-QAM/2.3 kHz with those segments completes a file sent in B/16-QAM (${(fix.pcm.length / m.sampleRate).toFixed(1)} s)`);
   rx.delete();
 }
 

@@ -95,6 +95,20 @@ int main(int argc, char** argv)
         check(hamdrm::parseBsr(bsrEasypal, a) && hamdrm::parseBsr(bsrCompact, b), "both BSR formats parse");
         check(a.transportId == tid && a.segments == b.segments, "both formats give the same transport and segments");
         check(a.fileName == name, "EasyPal format names the file");
+        check(a.hasMode && a.mode.mode == params.mode && a.mode.qam == params.qam && a.mode.bandwidth == params.bandwidth &&
+                  a.mode.interleave == params.interleave && a.mode.protection == params.protection,
+              "EasyPal format gives the mode the file arrived in");
+        check(!b.hasMode, "compact format has no mode");
+        {
+            hamdrm::BsrRequest c;
+            const QByteArray base = "123\nH_OK\n400\n5\n-99\nx.jp2\n";
+            check(hamdrm::parseBsr(base + "20111", c) && c.hasMode && c.mode.mode == hamdrm::Mode::E &&
+                      c.mode.bandwidth == hamdrm::Bandwidth::BW2300 && c.mode.protection == hamdrm::Protection::Normal &&
+                      c.mode.qam == hamdrm::Qam::Qam16 && c.mode.interleave == hamdrm::Interleave::Short,
+                  "mode code 20111: E, 2.3 kHz, normal protection, 16-QAM, short interleave");
+            check(hamdrm::parseBsr(base + "30121", c) && !c.hasMode && c.segments == std::vector<int>{5},
+                  "an out-of-range mode code is ignored, the request still read");
+        }
         check(int(a.segments.size()) == mine->total - mine->received, "BSR lists exactly the missing segments");
         std::printf("       BSR asks for %zu segments (%lld bytes EasyPal format, %lld compact)\n", a.segments.size(),
                     static_cast<long long>(bsrEasypal.size()), static_cast<long long>(bsrCompact.size()));
@@ -115,6 +129,37 @@ int main(int argc, char** argv)
         check(seconds(fixPcm) < len, "FIX is shorter than the full transmission");
         play(rx, fixPcm);
         check(got == original, "after the FIX the file is complete and byte-identical");
+    }
+
+    // A FIX in another mode (EasyPal's "BSR Mode User Select"): the BSR names the original's
+    // segment size, and the FIX must cut the file the same way or the numbers mean other bytes.
+    for (const bool sameSize : {false, true}) {
+        unsigned tid = 0;
+        const auto pcm = hamdrm::encodeFile(original, name, params, {}, &tid);
+        hamdrm::Receiver rx(dir.path() + (sameSize ? "/xmode1" : "/xmode0"));
+        QByteArray got;
+        rx.onFile = [&](const hamdrm::ReceivedFile& f) {
+            QFile file(f.savedPath);
+            if (file.open(QIODevice::ReadOnly)) got = file.readAll();
+        };
+        const double len = seconds(pcm);
+        play(rx, pcm, len * 0.40, len * 0.55);
+        hamdrm::BsrRequest req;
+        check(hamdrm::parseBsr(rx.makeBsr(tid, true), req) && req.segmentSize > 0, "BSR names the segment size");
+        hamdrm::TxParams other;
+        other.callsign = "TEST1";
+        other.mode = hamdrm::Mode::E;
+        other.qam = hamdrm::Qam::Qam4;
+        other.bandwidth = hamdrm::Bandwidth::BW2300;
+        other.interleave = hamdrm::Interleave::Long;
+        other.segmentSize = sameSize ? req.segmentSize : 0;
+        const auto fix = hamdrm::encodeFile(original, name, other, req.segments);
+        play(rx, fix);
+        if (sameSize)
+            check(got == original, qPrintable(QString("FIX in E/4-QAM with the BSR's %1-byte segments completes a B/16-QAM file (%2 s)")
+                                                  .arg(req.segmentSize).arg(seconds(fix), 0, 'f', 1)));
+        else
+            check(got != original, "FIX in another mode with its own segment size does not (why the size is needed)");
     }
 
     // ---------------------------------------------------------------- Reed-Solomon

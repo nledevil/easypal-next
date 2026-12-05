@@ -29,6 +29,7 @@
 \******************************************************************************/
 
 #include "MOTSlideShow.h"
+#include "drmparams.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include "drm.h"
@@ -77,6 +78,9 @@ _BOOLEAN CMOTSlideShowEncoder::GetTransStat (string & strCurPict, _REAL & rCurPe
 void CMOTSlideShowEncoder::Init (CParameter &TParam)
 {
     bytesToBeUsed=(TParam.iNumDecodedBitsMSC/SIZEOF__BYTE);
+    // easypal-next: a FIX sent in another mode must cut the file into the original's segments,
+    // which the BSR names (SetMOTObject makes segments of bytesAvailable-14 bytes).
+    if (fixSegmentSize > 0) bytesToBeUsed = fixSegmentSize + 14;
     iPictureCnt = 0;
     strCurObjName = "";
     MOTDAB.Reset ();

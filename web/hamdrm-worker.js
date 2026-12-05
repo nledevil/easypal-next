@@ -5,7 +5,7 @@
 //      {type:'resetRx'}
 //      {type:'txActive', on}                           pause the receiver while we transmit
 //      {type:'encode', id, bytes: Uint8Array, name, opts}      -> result: {pcm: Int16Array 48 kHz, transportId}
-//            opts: mode, qam, bandwidth, interleave, protection, callsign, reedSolomon (0-4),
+//            opts: mode, qam, bandwidth, interleave, protection, callsign, reedSolomon (0-4), segmentSize (a FIX in another mode),
 //                  segments (FIX: only these body segments)
 //      {type:'incomplete', id}                         -> result: files received in part (for a BSR)
 //      {type:'makeBsr', id, transportId}               -> result: bsr.bin bytes, or null
@@ -17,7 +17,7 @@
 //      {type:'file', name, callsign, data: Uint8Array, preview?: Blob}   preview: PNG of a JPEG 2000 picture
 //      {type:'progress', name, callsign, received, total, preview?: Blob}   file being received;
 //                                                         preview: PNG of the picture so far
-//      {type:'bsr', transportId, segments: Int32Array, fileName, callsign}   someone asks for a FIX
+//      {type:'bsr', transportId, segments: Int32Array, segmentSize, fileName, callsign, mode}   someone asks for a FIX
 //      {type:'hybridRequest', host, port, user, password, directory, remoteName, snr}
 //            a hybrid announcement: fetch the file, then answer with hybridData
 //      {type:'status', text}

@@ -4,6 +4,7 @@
 int numTxFrames;
 drmTxParams drmParams;
 QList<short unsigned int> fixBlockList;
+int fixSegmentSize = 0;
 
 drmTxParams modeToParams(unsigned int mode)
 {

@@ -14,6 +14,7 @@ export const defaults = {
   pttTailMs: 200,         // audio ends, wait, then unkey
   mode: 1, qam: 1, bandwidth: 1, interleave: 1,
   reedSolomon: 0,         // 0 off, 1-4 = EasyPal's RS1-RS4
+  bsrMode: 'auto',        // auto | user: the mode a FIX goes out in (EasyPal's BSR Mode Automatic / User Select)
   // Hybrid mode: the picture goes by FTP, the radio sends where to fetch it (EasyPal's format).
   txHybrid: false,
   hybridRx: true,         // fetch pictures that hybrid announcements point to

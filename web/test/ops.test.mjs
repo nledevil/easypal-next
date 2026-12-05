@@ -3,7 +3,7 @@ import {
   SAMPLE_RATE, DRM_RMS, tonePcm, morseElements, morsePcm, joinPcm, MORSE,
   ChannelMonitor, bandPowerDb, toAdif, toCsv, loggable, bandOf,
   chatFileName, isMessageFile, encodeMessage, decodeMessage, waterfallPcm,
-  hybridSender, announcedServer,
+  hybridSender, announcedServer, fixMode,
 } from '../ops.js';
 
 let failures = 0;
@@ -205,6 +205,26 @@ console.log('Hybrid');
   check(s.host === 'ftp.qsl.net' && s.port === 21 && s.user === 'u' && s.password === 'p', 'server fields kept');
   check(s.directory === 'club', 'HybridFiles1 and slashes taken off the directory');
   check(announcedServer({ host: 'h', directory: 'HybridFiles1' }).directory === '', 'root directory');
+}
+
+console.log('FIX mode (EasyPal BSR Mode Automatic / User Select)');
+{
+  const sent = { mode: 1, qam: 1, bandwidth: 1, interleave: 1, protection: 0, reedSolomon: 2, callsign: 'N0CALL' };
+  const asked = { mode: 0, qam: 0, bandwidth: 0, interleave: 0, protection: 1 };
+  const mine = { mode: 2, qam: 2, bandwidth: 0, interleave: 0, protection: 0, reedSolomon: 0 };
+  const same = (a, b) => ['mode', 'qam', 'bandwidth', 'interleave', 'protection'].every((k) => a[k] === b[k]);
+  let r = fixMode('auto', asked, sent, mine);
+  check(same(r.opts, asked) && !r.note, 'automatic: the mode the BSR names');
+  check(r.opts.reedSolomon === 2 && r.opts.callsign === 'N0CALL', 'Reed-Solomon kept as sent (the segments are of the coded file)');
+  r = fixMode('auto', null, sent, mine);
+  check(same(r.opts, sent), 'automatic, BSR without a mode: as sent');
+  r = fixMode('user', { ...asked, qam: 2 }, sent, mine);
+  check(same(r.opts, mine) && !r.note && r.opts.reedSolomon === 2, 'user select: my TX mode when its QAM is no higher');
+  r = fixMode('user', asked, sent, mine);
+  check(same(r.opts, asked) && /64-QAM is higher than the BSR's 4-QAM/.test(r.note), 'user select, higher QAM: falls back to the BSR\'s mode, and says why');
+  r = fixMode('user', null, sent, { ...mine, qam: 1 });
+  check(r.opts.mode === 2 && r.opts.qam === 1 && !r.note, 'user select, equal QAM: my mode');
+  check(fixMode('user', null, sent, mine, 116).opts.segmentSize === 116 && !('segmentSize' in fixMode('auto', null, sent, mine).opts), 'the BSR\'s segment size goes with the FIX');
 }
 
 console.log(failures ? `${failures} FAILED` : 'all passed');
