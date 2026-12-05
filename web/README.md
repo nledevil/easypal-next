@@ -71,6 +71,7 @@ HYBRID_FTP_PORT=2121 node web/serve.mjs 8080    # Station setup → Hybrid: serv
   - messages: sending (Ctrl+Enter, the button, 23.2 s on air), the audio decoded back as a message with UTF-8 intact and kept out of the gallery, the conversation surviving a reload;
   - the station log surviving a reload, its CSV and ADIF exports, self-test results kept out, a decoded recording marked and kept out of the ADIF;
   - an older tab holding the database: the upgrade waited until it closed, then the gallery and log loaded;
+  - audio input problems explained: no input connected (as on a Mac mini with no microphone), input blocked, and a saved input that is unplugged (it listens on the default one and keeps the saved choice for later);
   - the layout at phone (375 px), tablet (768 px) and desktop (1280 px) widths, with every panel and option shown: nothing wider than the screen;
   - RS2 picture preparation and decode; a damaged recording listed for a BSR (105 of 132 segments); a BSR recording turned into a FIX card for a stored transmission (27 segments, 26.8 s on air).
 - **Not tested yet:** messages to and from real EasyPal and QSSTV (the name pattern comes from strings in the EasyPal binary), the busy check on a real band (the 10 dB margin may need tuning), the tune tone and CW ID through a real radio, hybrid with a real FTP server and with real EasyPal/QSSTV stations, real radio TX audio, serial and CAT PTT on hardware, live sound-card RX on the air, Safari and Firefox, and a real phone (the layout was checked with Chromium's device emulation).

@@ -232,6 +232,11 @@ async function listDevices() {
   fill($('output-device'), 'audiooutput', 'outputDevice');
   const labelled = devices.some((d) => d.label);
   $('devices-hint').hidden = labelled;
+  $('devices-hint').textContent = 'Device names appear after you allow microphone access (Start listening).';
+  if (!devices.some((d) => d.kind === 'audioinput')) {
+    $('devices-hint').hidden = false;
+    $('devices-hint').textContent = 'No audio input is connected. Plug in the radio\'s USB audio or a sound card; the list updates by itself.';
+  }
   if (typeof AudioContext.prototype.setSinkId !== 'function') {
     $('output-device').disabled = true;
     $('devices-hint').hidden = false;
@@ -243,18 +248,40 @@ navigator.mediaDevices?.addEventListener?.('devicechange', listDevices);
 // ---------------------------------------------------------------- live receive
 let mic = null;
 
+// getUserMedia's errors ("Requested device not found") don't say what to do: say it.
+function micError(err) {
+  const msg = {
+    NotFoundError: 'No audio input found. Connect the radio\'s audio: its USB port, or a USB sound card or interface (a Mac mini has no microphone), then press Start listening again. Decode a recording works without one.',
+    NotAllowedError: 'Audio input is blocked. Allow the microphone for this site (the icon at the left of the address bar); on a Mac also allow your browser under System Settings → Privacy & Security → Microphone.',
+    NotReadableError: 'The audio input is in use by another program or could not be opened. Close other programs using it, or pick another input under Station setup.',
+    OverconstrainedError: 'The saved audio input is not connected. Pick another under Station setup, or reconnect it.',
+    SecurityError: 'Audio input needs a secure page (https).',
+  }[err?.name];
+  return msg || err?.message || String(err);
+}
+
 async function startListening() {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser has no audio input here: open the page over https in Chrome, Edge, Firefox or Safari.');
   const ac = audioContext();
   await ac.resume();
   const deviceId = settings.inputDevice;
-  const stream = await navigator.mediaDevices.getUserMedia({
+  const open = (id) => navigator.mediaDevices.getUserMedia({
     audio: {
-      deviceId: deviceId ? { exact: deviceId } : undefined,
+      deviceId: id ? { exact: id } : undefined,
       channelCount: 1,
       // These "voice call" filters would destroy a data signal.
       echoCancellation: false, noiseSuppression: false, autoGainControl: false,
     },
   });
+  let stream, note = '';
+  try {
+    stream = await open(deviceId);
+  } catch (err) {
+    // A saved input that isn't plugged in now: fall back to the default one, and say so.
+    if (!deviceId || !['OverconstrainedError', 'NotFoundError'].includes(err.name)) throw new Error(micError(err));
+    stream = await open('').catch((e) => { throw new Error(micError(e)); });
+    note = ' (the saved input is not connected, so this is the default one)';
+  }
   await ac.audioWorklet.addModule(new URL('./capture-worklet.js', import.meta.url));
   const src = ac.createMediaStreamSource(stream);
   const node = new AudioWorkletNode(ac, 'capture', { numberOfInputs: 1, numberOfOutputs: 0 });
@@ -268,7 +295,7 @@ async function startListening() {
   $('listen').textContent = 'Stop listening';
   $('listen').classList.add('active');
   const label = stream.getAudioTracks()[0]?.label;
-  setStatus('rx-status', `Listening${label ? ' on ' + label : ''}…`);
+  setStatus('rx-status', `Listening${label ? ' on ' + label : ''}${note}…`);
 }
 
 function stopListening() {
