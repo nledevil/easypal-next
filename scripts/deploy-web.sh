@@ -19,6 +19,9 @@ stage="$(mktemp -d)"; trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/wasm"
 cp "$root"/web/*.html "$root"/web/*.css "$root"/web/*.js "$root"/web/*.webmanifest "$stage/"
 cp -R "$root/web/icons" "$stage/icons"
+# The hybrid relay people run on their own computer (easypal.org runs none), as one file.
+node "$root/scripts/bundle-relay.mjs" "$stage/easypal-relay.mjs"
+node --check "$stage/easypal-relay.mjs"
 cp "$wasm/hamdrm.mjs" "$wasm/hamdrm.wasm" "$stage/wasm/"
 # Every module the page imports must be in the upload.
 for m in $(grep -hoE "(from |new URL\()'\./[^']+'" "$stage"/*.js | grep -oE "\./[^']+" | sort -u); do

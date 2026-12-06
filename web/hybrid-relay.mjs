@@ -6,6 +6,7 @@
 //   download  { server, name }                     -> file bytes
 //   notify    { server, name, callsign, snr }      -> { ok }    "received" note for the sender
 //   receipts  { server, name }                     -> { receipts: [{ callsign, snr }] }
+//   ping      {}                                   -> { relay: 'easypal-next' }   (is a relay there?)
 //   server: { host, port, user, password, directory }
 //
 // Notes and their format follow EasyPal/QSSTV: a file named
@@ -35,6 +36,7 @@ async function withFtp(server, fn) {
 }
 
 export const actions = {
+  async ping() { return { relay: 'easypal-next' }; },
   async upload({ server, name, data }) {
     if (!safeName(name) || typeof data !== 'string') throw Object.assign(new Error('bad request'), { status: 400 });
     await withFtp(server, async (ftp) => {
@@ -79,17 +81,31 @@ export const actions = {
 };
 
 // Node http handler: returns true if it handled the request.
-export async function handleHybrid(req, res, pathname) {
+// allowOrigin(origin): pages from which other sites may use it. By default only pages from this
+// same server (serve.mjs); local-relay.mjs also lets easypal.org's page in, with CORS headers.
+export async function handleHybrid(req, res, pathname, { allowOrigin = () => false } = {}) {
   if (!pathname.startsWith('/hybrid/')) return false;
+  const origin = req.headers.origin;
+  const sameOrigin = (() => { try { return new URL(origin).host === req.headers.host; } catch { return false; } })();
+  const cors = origin && !sameOrigin && allowOrigin(origin) ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {};
   const send = (status, body, type = 'application/json') => {
-    res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+    res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', ...cors });
     res.end(type === 'application/json' ? JSON.stringify(body) : body);
   };
+  // A page on another site must not be able to make this relay do FTP, unless allowed.
+  if (origin && !sameOrigin && !cors['Access-Control-Allow-Origin']) { send(403, { error: 'forbidden' }); return true; }
+  if (req.method === 'OPTIONS' && cors['Access-Control-Allow-Origin']) {
+    // CORS preflight (the body is JSON), and Chrome's check before a public page reaches this computer.
+    res.writeHead(204, {
+      ...cors, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Max-Age': '600',
+      ...(req.headers['access-control-request-private-network'] ? { 'Access-Control-Allow-Private-Network': 'true' } : {}),
+    });
+    res.end();
+    return true;
+  }
   const action = actions[pathname.slice('/hybrid/'.length)];
   if (!action || req.method !== 'POST') { send(404, { error: 'not found' }); return true; }
-  // Same-origin only: a page on another site must not be able to make this server do FTP.
-  const origin = req.headers.origin;
-  if (origin && new URL(origin).host !== req.headers.host) { send(403, { error: 'forbidden' }); return true; }
   if (!/^application\/json\b/.test(req.headers['content-type'] || '')) { send(415, { error: 'JSON only' }); return true; }
   let size = 0;
   const chunks = [];

@@ -223,6 +223,9 @@
 
       <h3>Hybrid mode (FTP)</h3>
       <p class="hint">In hybrid mode a picture goes to an FTP server and the radio sends only a short announcement, which every EasyPal, QSSTV and EasyPal Next station can use to fetch it. The login goes out over the air as EasyPal sends it: scrambled, not encrypted. Use an account made for this.</p>
+      <p class="hint">Browsers can't use FTP, so a small relay does it. Served by <code>serve.mjs</code>, the page uses that one. On easypal.org, run the relay on this computer: <a href="easypal-relay.mjs" download>download easypal-relay.mjs</a>, then run <code>node easypal-relay.mjs</code> (needs <a href="https://nodejs.org/">Node.js</a> 18 or newer) and leave it running. Chrome may ask to let the page reach devices on your local network; allow it.
+        <label class="inline">Relay port on this computer <input type="number" min="1024" max="65535" data-setting="hybridRelayPort" data-number class="small"></label>
+        <span id="relay-state"></span></p>
       <div class="grid">
         <label>Server <input id="hybrid-host" data-setting="hybridHost" placeholder="ftp.example.org" spellcheck="false" autocomplete="off"></label>
         <label>Directory <input data-setting="hybridDir" placeholder="optional" spellcheck="false" autocomplete="off"></label>

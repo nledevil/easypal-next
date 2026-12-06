@@ -1,6 +1,8 @@
 // Hybrid relay and FTP client against the in-memory test server:  node web/test/hybrid-relay.test.mjs
 import { createServer } from 'node:http';
 import { actions, handleHybrid, FILES_DIR, NOTIFY_DIR } from '../hybrid-relay.mjs';
+import { startLocalRelay, allowOrigin } from '../local-relay.mjs';
+import { request as httpRequest } from 'node:http';
 import { startFtpServer } from './ftp-server.mjs';
 
 let failures = 0;
@@ -61,6 +63,47 @@ console.log('Over HTTP');
   r = await post('download', { server, name: 'nope.jp2' });
   check(r.status === 502 && /550|No such/.test((await r.json()).error), 'FTP error passed on');
   http.close();
+  await ftp.close();
+}
+
+console.log('Relay on this computer (local-relay.mjs), for the page on easypal.org');
+{
+  const ftp = await startFtpServer({ user: 'ham', password: 'radio' });
+  const server = { host: '127.0.0.1', port: ftp.port, user: 'ham', password: 'radio', directory: 'n0call' };
+  const relay = await startLocalRelay(0);
+  const base = `http://127.0.0.1:${relay.address().port}`;
+  const site = 'https://easypal.org';
+  const post = (action, body, origin = site) => fetch(`${base}/hybrid/${action}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(body),
+  });
+  check(allowOrigin(site) && allowOrigin('https://www.easypal.org') && allowOrigin('http://localhost:8080') && allowOrigin('http://127.0.0.1:5500')
+    && !allowOrigin('https://easypal.org.evil.example') && !allowOrigin('https://evil.example') && !allowOrigin('null'),
+    'answers easypal.org and localhost pages only');
+  // The preflight a browser sends first (JSON body), with Chrome's private-network question.
+  let r = await fetch(`${base}/hybrid/upload`, { method: 'OPTIONS', headers: {
+    Origin: site, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type',
+    'Access-Control-Request-Private-Network': 'true' } });
+  check(r.status === 204 && r.headers.get('access-control-allow-origin') === site && /POST/.test(r.headers.get('access-control-allow-methods'))
+    && /Content-Type/i.test(r.headers.get('access-control-allow-headers')) && r.headers.get('access-control-allow-private-network') === 'true',
+    'preflight from easypal.org: allowed, including Chrome\'s private network access');
+  r = await fetch(`${base}/hybrid/upload`, { method: 'OPTIONS', headers: { Origin: 'https://evil.example', 'Access-Control-Request-Method': 'POST' } });
+  check(r.status === 403 && !r.headers.get('access-control-allow-origin'), 'preflight from another site: refused');
+  r = await post('ping', {});
+  check(r.ok && (await r.json()).relay === 'easypal-next' && r.headers.get('access-control-allow-origin') === site, 'ping (how the page finds it), with CORS');
+  r = await post('upload', { server, name, data: Buffer.from(picture).toString('base64') });
+  check(r.ok && (await r.json()).ok, 'upload from easypal.org\'s page');
+  r = await post('download', { server, name });
+  check(r.ok && same(new Uint8Array(await r.arrayBuffer()), picture), 'download back, byte-identical');
+  r = await post('download', { server, name }, 'https://evil.example');
+  check(r.status === 403, 'another site\'s page is refused');
+  // DNS rebinding: a site's own name pointed at 127.0.0.1 arrives with that name as Host.
+  const status = await new Promise((resolve) => {
+    const q = httpRequest({ host: '127.0.0.1', port: relay.address().port, path: '/hybrid/ping', method: 'POST',
+      headers: { Host: 'rebind.evil.example', 'Content-Type': 'application/json' } }, (res) => { res.resume(); resolve(res.statusCode); });
+    q.end('{}');
+  });
+  check(status === 421, 'a request addressed to another host name is refused (DNS rebinding)');
+  relay.close();
   await ftp.close();
 }
 

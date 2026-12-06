@@ -716,11 +716,38 @@ const myServer = () => ({
 });
 const hybridServer = () => viaReceived() ? announcedServer(settings.hybridLast || {}) : myServer();
 
+// The relay: the page's own server if it has one (serve.mjs), otherwise the one on this computer
+// (easypal-relay.mjs), for the page on a static host such as easypal.org.
+let relayBase = null;
+const localRelay = () => `http://127.0.0.1:${settings.hybridRelayPort || 8765}/hybrid/`;
+const relayPost = (base, action, body) => fetch(base + action, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+});
+async function findRelay() {
+  const isRelay = async (base) => {
+    try {
+      const r = await relayPost(base, 'ping', {});
+      return r.ok && (await r.json()).relay === 'easypal-next';
+    } catch { return false; }
+  };
+  relayBase = (await isRelay('hybrid/')) ? 'hybrid/' : (await isRelay(localRelay())) ? localRelay() : null;
+  showRelay();
+  return relayBase;
+}
+function showRelay() {
+  $('relay-state').textContent = relayBase === null ? '' : relayBase === 'hybrid/' ? 'Using this page\'s server.' : 'Relay found on this computer.';
+}
 async function relay(action, body) {
-  const r = await fetch(`hybrid/${action}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  });
-  if (r.status === 404) throw new Error('No FTP relay here: hybrid mode needs the page served by serve.mjs.');
+  if (!relayBase && !(await findRelay())) {
+    throw new Error(`No FTP relay found: run easypal-relay.mjs on this computer (port ${settings.hybridRelayPort || 8765}), see Station setup → Hybrid mode.`);
+  }
+  let r;
+  try {
+    r = await relayPost(relayBase, action, body);
+  } catch {
+    relayBase = null;   // the local relay was stopped: look again next time
+    throw new Error('The FTP relay stopped answering: is easypal-relay.mjs still running?');
+  }
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `relay error ${r.status}`);
   return (r.headers.get('content-type') || '').startsWith('application/json') ? r.json() : new Uint8Array(await r.arrayBuffer());
 }
@@ -801,6 +828,7 @@ $('hybrid-test').onclick = async () => {
   if (!settings.hybridHost.trim()) return setStatus('hybrid-status', 'Enter a server first.', 'bad');
   const server = myServer();
   setStatus('hybrid-status', `Connecting to ${server.host}…`);
+  relayBase = null;   // look for the relay again (it may have been started since)
   try {
     // Upload a small file and read it back: proves login, directory and both directions.
     const probe = new TextEncoder().encode(`EasyPal Next test ${new Date().toISOString()}\r\n`);

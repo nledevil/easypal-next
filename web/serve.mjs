@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { bundleRelay } from '../scripts/bundle-relay.mjs';
 import { handleHybrid } from './hybrid-relay.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -20,6 +21,11 @@ createServer(async (req, res) => {
   try {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (await handleHybrid(req, res, path)) return;
+    if (path === '/easypal-relay.mjs') {   // the downloadable relay, built as the deploy builds it
+      res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' });
+      res.end(bundleRelay());
+      return;
+    }
     if (path.endsWith('/')) path += 'index.html';
     const prefix = Object.keys(roots).find((p) => path.startsWith(p));
     const file = normalize(join(roots[prefix], path.slice(prefix.length)));

@@ -137,4 +137,5 @@ jobs:
           [ "$got" = "$want" ] || { echo "::error::live hamdrm.wasm is $got bytes, built $want"; exit 1; }
           grep -q 'app.js' <<<"$(curl -fsS https://easypal.org/app/)"
           for f in web/*.js web/*.webmanifest web/icons/*; do curl -fsS -o /dev/null "https://easypal.org/app/${f#web/}"; done
+          grep -q "EasyPal Next hybrid relay" <<<"$(curl -fsS https://easypal.org/app/easypal-relay.mjs)"
           echo "https://easypal.org/app/ is live"

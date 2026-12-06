@@ -32,7 +32,15 @@ Browser front end for the HamDRM modem. The modem (`../modem`, compiled to WebAs
 node web/serve.mjs 8080        # then open http://localhost:8080/
 ```
 
-`serve.mjs` serves this folder, maps `/wasm/*` to `../modem/build-wasm/`, and runs the hybrid-mode FTP relay at `/hybrid/` (browsers can't speak FTP). The relay only answers pages from the same server. Hybrid mode needs the page served by `serve.mjs`; the rest works from any static host.
+`serve.mjs` serves this folder, maps `/wasm/*` to `../modem/build-wasm/`, and runs the hybrid-mode FTP relay at `/hybrid/` (browsers can't speak FTP). The relay only answers pages from the same server.
+
+On a static host such as easypal.org, run the relay on your own computer instead:
+
+```bash
+node easypal-relay.mjs          # downloaded from the page (Station setup → Hybrid mode), or: node web/local-relay.mjs
+```
+
+It listens on 127.0.0.1:8765 (the port is a setting) and answers only pages from easypal.org and localhost, with CORS. It also answers Chrome's Private Network Access check, so an HTTPS page can reach it. It refuses requests addressed to any other host name, which blocks DNS rebinding. The page tries its own server's relay first, then this one. `EASYPAL_RELAY_ORIGINS` adds other sites that may use it.
 
 To try hybrid mode without a real server, run the test FTP server and point the relay at it (EasyPal always uses port 21; `HYBRID_FTP_PORT` overrides that, for testing only):
 
@@ -45,7 +53,7 @@ Browsers allow microphone access and Web Serial on `localhost` without HTTPS. An
 
 ## Publish
 
-The page is live at https://easypal.org/app/ as static files only. No hybrid relay runs there, so hybrid mode needs `serve.mjs` on your own machine.
+The page is live at https://easypal.org/app/ as static files only. No hybrid relay runs there. For hybrid mode, users run the relay on their own computer, which the page offers as a download, `easypal-relay.mjs`.
 
 Every push to `main` runs `.github/workflows/deploy.yml`:
 1. It runs the web tests.
@@ -69,6 +77,7 @@ DEPLOY_SSH="ssh -i ~/.ssh/id_rsa_sandbox_prod" scripts/deploy-web.sh
 - `capture-worklet.js`: AudioWorklet that sends sound-card audio to the worker in 100 ms chunks, resampling to 48 kHz if needed.
 - `settings.js`: station settings in localStorage. Inputs with `data-setting="key"` are bound to them.
 - `ptt.js`: the radio connection. PTT methods are none, VOX, a CAT command, and the RTS or DTR line of a serial port, all through Web Serial (a USB interface or the radio's own USB port). Lines are dropped as soon as a port opens, because many systems raise them on open, which would key some radios. PTT is also released when the page closes. With CAT on, it reads the frequency every 2 s.
+- `local-relay.mjs`: the relay on your own computer, for the page on easypal.org. `scripts/bundle-relay.mjs` joins it, `hybrid-relay.mjs` and `ftp-client.mjs` into the single `easypal-relay.mjs` that the deploy uploads, and `serve.mjs` serves it the same way. `test/hybrid-relay.test.mjs` checks which sites it answers, the preflight and Private Network Access headers, and the DNS-rebinding refusal.
 - `hybrid-relay.mjs`, `ftp-client.mjs`: the FTP relay `serve.mjs` runs for hybrid mode (upload, download, the "received" notes, and listing them), and a small passive-mode FTP client. Like curl, it connects data channels to the control host, ignoring the address in a PASV reply, which is often a private one behind NAT.
 - `test/hybrid-relay.test.mjs`, `test/ftp-server.mjs`: relay tests against an in-memory FTP server (EPSV, and PASV-only with a private address), and over HTTP (another site's page and non-JSON posts are refused).
 - `cat.js`: the CAT protocols and `CatLink`, which sends one command at a time and matches replies. CI-V's echo of our own frames is skipped, and frequencies an Icom announces by itself (CI-V transceive) are picked up. No browser APIs apart from streams, so it runs in Node.

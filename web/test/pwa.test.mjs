@@ -28,7 +28,8 @@ console.log('Service worker file list');
   for (const f of page.filter((p) => p.endsWith('.js'))) {
     for (const m of read(f).matchAll(/(?:from |import\(|new URL\(|register\()'\.?\/?([^']+)'/g)) refs.add(m[1]);
   }
-  for (const m of read('index.html').matchAll(/(?:src|href)="([^"#:]+)"/g)) refs.add(m[1]);
+  // Download links (the hybrid relay) are files to save, not part of the page.
+  for (const m of read('index.html').matchAll(/(?:src|href)="([^"#:]+)"(?! download)/g)) refs.add(m[1]);
   refs.delete('sw.js');
   const unsaved = [...refs].filter((r) => !files.includes(r));
   check(unsaved.length === 0, `everything the page loads is saved${unsaved.length ? ` (not saved: ${unsaved.join(', ')})` : ''}`);

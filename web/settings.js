@@ -23,6 +23,7 @@ export const defaults = {
   hybridCount: 1,         // the n in "de_CALL-n-name", one more for each hybrid send
   hybridVia: 'mine',      // mine | received: EasyPal's "TX with received server"
   hybridLast: null,       // the server of the last hybrid picture fetched: {host, …, callsign, time}
+  hybridRelayPort: 8765,  // local-relay.mjs / easypal-relay.mjs, for pages on a static host such as easypal.org
   hybridRxOnlyHybrid: false,   // EasyPal's "Ignore Hybrid pics in normal mode"
   // Operating aids, as on EasyPal's main window.
   waitQrm: true,          // "Wait TX while QRM": hold a transmission while the channel is busy
