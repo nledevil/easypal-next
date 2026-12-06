@@ -91,6 +91,7 @@ Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfal
    - text on TX pictures (EasyPal's Add TX Text), from a template with callsign, UTC date and time, and frequency;
    - waterfall text (EasyPal's Waterfall Text), on demand or before each transmission;
    - forms (EasyPal's Send Form): Default, ICS 213, ICS 213 official, ICS 213 ARES and MARS, in EasyPal's `.frm` format;
+   - offline use and installing (2026-12-05): a service worker saves the page and modem, which try the network first and fall back to the saved copy; a manifest and icons let the page be installed as an app;
    - a layout for phones and tablets (one column below 900 px, larger touch targets);
    - BSR mode (2026-12-05): EasyPal's "BSR Mode Automatic" is not automatic sending. Traced in EasyPal.exe, it picks the FIX's mode: Automatic uses the mode in the BSR (A/B/E, 2.2/2.4, LO/HI, 4/16/64 read from its mode code), and User Select uses the station's TX mode, but "FIX not permitted with higher QAM" makes it fall back to Automatic. Both are built, plus the segment size a FIX in another mode needs;
    - "Repeat header" needs no work: QSSTV's encoder already sends the header segments in a run-in at the start and again every 50 segments.

@@ -164,8 +164,12 @@ int main(int argc, char** argv)
 
     // ---------------------------------------------------------------- Reed-Solomon
     for (int rs = 1; rs <= 4; ++rs) {
-        // Lose a bit less than each level can repair: RS1 12%, RS2 25%, RS3 37%, RS4 50% of the segments.
-        const double lose[] = {0, 0.08, 0.18, 0.28, 0.38};
+        // Each level rebuilds the file from any 88%, 75%, 63% or 50% of its segments. The cut is a
+        // share of the audio, which costs a larger share of segments (the gap falls in the body, and
+        // the receiver needs time to resync after it): 38% of RS4's audio loses 52% of its segments,
+        // past the limit. These cuts stay just inside it (measured with RS_CUT=<share>, which also
+        // prints the segments received).
+        const double lose[] = {0, 0.08, 0.18, 0.28, 0.32};
         params.reedSolomon = rs;
         const auto pcm = hamdrm::encodeFile(original, name, params);
         hamdrm::Receiver rx(dir.path() + QString("/rs%1").arg(rs));
@@ -176,9 +180,13 @@ int main(int argc, char** argv)
             if (file.open(QIODevice::ReadOnly)) got = file.readAll();
             gotName = f.fileName;
         };
+        int lastRx = 0, lastTotal = 0;
+        rx.onProgress = [&](const hamdrm::RxProgress& p) { lastRx = p.received; lastTotal = p.total; };
         const double len = seconds(pcm);
-        const double cut = qEnvironmentVariableIsSet("RS_NO_CUT") ? 0 : lose[rs];
+        double cut = qEnvironmentVariableIsSet("RS_NO_CUT") ? 0 : lose[rs];
+        if (qEnvironmentVariableIsSet("RS_CUT")) cut = qEnvironmentVariable("RS_CUT").toDouble();
         play(rx, pcm, len * 0.3, len * (0.3 + cut));
+        if (qEnvironmentVariableIsSet("RS_CUT")) std::printf("       last progress: %d of %d segments (%.0f%% missing)\n", lastRx, lastTotal, lastTotal ? 100.0 * (lastTotal - lastRx) / lastTotal : 0.0);
         std::printf("RS%d: %.1f s on air, %.0f%% of it silenced -> %s\n", rs, len, lose[rs] * 100,
                     got.isEmpty() ? "nothing" : qPrintable(gotName));
         if (got != original && !got.isEmpty()) {

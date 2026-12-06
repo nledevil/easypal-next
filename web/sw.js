@@ -1,0 +1,45 @@
+// Service worker: keeps a copy of the page and the modem so EasyPal Next opens without a network
+// (in the field, or when the internet is down during an emergency net).
+// Network first: online, every file comes from the server (through the browser's normal HTTP
+// cache), so a new version is used as soon as it is deployed, and the copy is refreshed. Offline,
+// the saved copy is used. Nothing is cached for the hybrid relay (/hybrid/), which needs the network.
+const CACHE = 'easypal-next';
+// Everything the page needs, saved on install. test/pwa.test.mjs checks this against the page.
+const FILES = [
+  './', 'index.html', 'style.css', 'manifest.webmanifest',
+  'app.js', 'cat.js', 'forms.js', 'ops.js', 'picture.js', 'ptt.js', 'settings.js', 'store.js',
+  'hamdrm-worker.js', 'capture-worklet.js', 'wasm/hamdrm.mjs', 'wasm/hamdrm.wasm',
+  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
+];
+
+if (typeof self !== 'undefined' && self.registration) {
+  self.addEventListener('install', (event) => {
+    // cache: 'reload' skips the HTTP cache, so the saved copy is the deployed one.
+    event.waitUntil(caches.open(CACHE)
+      .then((cache) => cache.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
+      .then(() => self.skipWaiting()));
+  });
+  self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+
+  self.addEventListener('fetch', (event) => {
+    const req = event.request;
+    const url = new URL(req.url);
+    if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/hybrid/')) return;
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      try {
+        const res = await fetch(req);
+        if (res.ok && res.type === 'basic') cache.put(req, res.clone()).catch(() => {});
+        return res;
+      } catch (err) {
+        const saved = await cache.match(req, { ignoreSearch: true });
+        if (saved) return saved;
+        if (req.mode === 'navigate') {
+          const page = await cache.match('./');
+          if (page) return page;
+        }
+        throw err;
+      }
+    })());
+  });
+}

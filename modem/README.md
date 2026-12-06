@@ -41,7 +41,7 @@ The web build also has `decodeJp2(bytes)` and `encodeJp2(rgba, width, height, ma
 
 Set `HAMDRM_DEBUG=1` to print receiver state once a second, QSSTV's internal log lines, and decoder events.
 
-`./build/hamdrm-bsr-test picture.jp2` runs the reliability tests in memory: BSR/FIX end to end (wipe part of a transmission, build a BSR, send it over the air, send a FIX, check the file is byte-identical), the BSR's mode code and segment size, a FIX in another mode, RS1–RS4 with part of the audio silenced, and RS on 32 file lengths around block edges. `node wasm/test/bsr.mjs build-wasm/hamdrm.mjs picture.jp2` runs BSR/FIX and RS2 through the WebAssembly build.
+`./build/hamdrm-bsr-test picture.jp2` runs the reliability tests in memory: BSR/FIX end to end (wipe part of a transmission, build a BSR, send it over the air, send a FIX, check the file is byte-identical), the BSR's mode code and segment size, a FIX in another mode, RS1–RS4 with part of the audio silenced (cut so the segments lost stay just under each level's limit; silencing a share of the audio costs a larger share of segments, so `RS_CUT=0.38` sets the cut and prints the segments received), and RS on 32 file lengths around block edges. `node wasm/test/bsr.mjs build-wasm/hamdrm.mjs picture.jp2` runs BSR/FIX and RS2 through the WebAssembly build.
 
 ## Hybrid mode
 

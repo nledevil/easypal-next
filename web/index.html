@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>EasyPal Next</title>
+  <meta name="theme-color" content="#0e1117">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,6 +18,8 @@
       <span id="radio-freq" class="pill" hidden></span>
       <span id="tx-state" class="pill">RX</span>
       <div id="modem-state" class="pill">Loading modem…</div>
+      <span id="offline-state" class="pill" hidden title="No network: running from the copy saved on this device. Everything works except hybrid mode.">Offline</span>
+      <button id="install-app" class="secondary" hidden title="Install EasyPal Next as an app, which also opens without a network">Install app</button>
     </div>
   </header>
 

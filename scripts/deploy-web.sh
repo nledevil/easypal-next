@@ -4,7 +4,7 @@
 # wasm-dir: where hamdrm.mjs and hamdrm.wasm are (default modem/build-wasm).
 # target:   rsync destination (default $DEPLOY_TARGET, else ubuntu@easypal.org:/var/www/easypal.org/www/app/).
 #           The CI deploy key is locked to the app folder by rrsync, so CI passes "ubuntu@easypal.org:".
-# Only the page goes up: web/*.html, *.css, *.js. The .mjs files in web/ (dev server, hybrid relay,
+# Only the page goes up: web/*.html, *.css, *.js, the manifest and icons/. The .mjs files in web/ (dev server, hybrid relay,
 # FTP client) run under Node and stay off the site. Files in app/ that are no longer part of the
 # page are deleted. DRY_RUN=1 shows what would change without changing it.
 set -euo pipefail
@@ -17,11 +17,16 @@ done
 
 stage="$(mktemp -d)"; trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/wasm"
-cp "$root"/web/*.html "$root"/web/*.css "$root"/web/*.js "$stage/"
+cp "$root"/web/*.html "$root"/web/*.css "$root"/web/*.js "$root"/web/*.webmanifest "$stage/"
+cp -R "$root/web/icons" "$stage/icons"
 cp "$wasm/hamdrm.mjs" "$wasm/hamdrm.wasm" "$stage/wasm/"
 # Every module the page imports must be in the upload.
 for m in $(grep -hoE "(from |new URL\()'\./[^']+'" "$stage"/*.js | grep -oE "\./[^']+" | sort -u); do
   [ -f "$stage/$m" ] || { echo "the page imports $m but it is not staged" >&2; exit 1; }
+done
+# Every file the service worker saves for offline use must be in the upload too.
+for f in $(grep -oE "'[^']+'" "$stage/sw.js" | sed -n "/'\.\/'/,/icon-maskable/p" | tr -d "'"); do
+  [ "$f" = ./ ] || [ -f "$stage/$f" ] || { echo "sw.js saves $f but it is not staged" >&2; exit 1; }
 done
 (cd "$stage" && find . -type f | sort)
 chmod -R u=rwX,go=rX "$stage"   # dirs 755, files 644 (macOS rsync has no --chmod)

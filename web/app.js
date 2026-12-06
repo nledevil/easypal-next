@@ -1330,6 +1330,32 @@ onStoreBlocked((blocked) => {
     setStatus('rx-status', '');
   }
 });
+// ---------------------------------------------------------------- offline and install
+// sw.js keeps a copy of the page and modem, so it opens without a network. Browsers allow
+// service workers only on HTTPS and localhost.
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('sw.js').catch((err) => console.warn('offline copy not available:', err));
+}
+const showOnline = () => { $('offline-state').hidden = navigator.onLine; };
+window.addEventListener('online', showOnline);
+window.addEventListener('offline', showOnline);
+showOnline();
+// Chrome and Edge offer installing through this event; Safari uses Share > Add to Dock / Home Screen.
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  $('install-app').hidden = false;
+});
+window.addEventListener('appinstalled', () => { installPrompt = null; $('install-app').hidden = true; });
+$('install-app').onclick = async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice.catch(() => {});
+  installPrompt = null;
+  $('install-app').hidden = true;
+};
+
 bindSettings();
 $('overlay-options').hidden = !settings.overlayOn;
 showWfSeconds();

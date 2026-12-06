@@ -136,5 +136,5 @@ jobs:
           got=$(curl -fsSI https://easypal.org/app/wasm/hamdrm.wasm | tr -d '\r' | awk 'tolower($1)=="content-length:"{print $2}')
           [ "$got" = "$want" ] || { echo "::error::live hamdrm.wasm is $got bytes, built $want"; exit 1; }
           grep -q 'app.js' <<<"$(curl -fsS https://easypal.org/app/)"
-          for f in web/*.js; do curl -fsS -o /dev/null "https://easypal.org/app/$(basename "$f")"; done
+          for f in web/*.js web/*.webmanifest web/icons/*; do curl -fsS -o /dev/null "https://easypal.org/app/${f#web/}"; done
           echo "https://easypal.org/app/ is live"
