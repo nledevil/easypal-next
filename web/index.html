@@ -270,9 +270,23 @@
         <span id="selftest-status" class="status"></span>
       </div>
     </details>
+    <details id="about-panel" class="panel wide">
+      <summary><h2>About</h2><span class="hint">Credits, licences and source code</span></summary>
+      <p>EasyPal Next rebuilds EasyPal, the HamDRM digital SSTV program, to run in a web browser and stay compatible on the air with stations still running EasyPal.
+        Version <span id="app-version" data-commit="">development</span>.</p>
+      <p><b>Source code:</b> <a href="https://github.com/nledevil/easypal-next">github.com/nledevil/easypal-next</a>, under the GNU General Public License version 3.
+        You may copy, change and share it under that licence. It comes with no warranty.</p>
+      <p><b>Credits</b></p>
+      <ul>
+        <li>EasyPal: Erik Sundstrup VK4AES, whose program this rebuilds.</li>
+        <li>HamDRM: Francesco Lanza HB9TLK, from the Dream DRM receiver (Technische Universität Darmstadt) and RXAMADRM (PA0MBO).</li>
+        <li>Modem: QSSTV by Johan Maes ON4QZ (GPL-3), compiled to WebAssembly.</li>
+        <li>Libraries: FFTW (GPL-2+), Qt (LGPL-3) and OpenJPEG (BSD-2-Clause, JPEG 2000).</li>
+      </ul>
+    </details>
   </main>
 
-  <footer>GPL-3.0. Modem from QSSTV (ON4QZ), based on Dream (TU Darmstadt) and RXAMADRM (PA0MBO). JPEG 2000 by OpenJPEG. EasyPal by Erik Sundstrup VK4AES.</footer>
+  <footer>GPL-3.0. Modem from QSSTV (ON4QZ), based on Dream (TU Darmstadt) and RXAMADRM (PA0MBO). JPEG 2000 by OpenJPEG. EasyPal by Erik Sundstrup VK4AES. <a href="#about-panel" id="about-link">About and source code</a></footer>
   <script type="module" src="app.js"></script>
 </body>
 </html>

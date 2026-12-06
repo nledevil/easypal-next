@@ -1330,6 +1330,20 @@ onStoreBlocked((blocked) => {
     setStatus('rx-status', '');
   }
 });
+// ---------------------------------------------------------------- about
+// deploy-web.sh stamps the commit into data-commit; the version links to that exact source.
+{
+  const v = $('app-version'), commit = v.dataset.commit;
+  if (commit) {
+    v.textContent = '';
+    const a = document.createElement('a');
+    a.href = `https://github.com/nledevil/easypal-next/tree/${commit}`;
+    a.textContent = commit.slice(0, 7);
+    v.append(a);
+  }
+  $('about-link').onclick = () => { $('about-panel').open = true; };
+}
+
 // ---------------------------------------------------------------- offline and install
 // sw.js keeps a copy of the page and modem, so it opens without a network. Browsers allow
 // service workers only on HTTPS and localhost.

@@ -3,3 +3,6 @@ modem/build/
 .DS_Store
 modem/wasm/deps/
 modem/build-wasm/
+# Extracted from EasyPal.exe, whose licence is unconfirmed: kept locally, not published.
+reference/forms/
+reference/event-handlers.txt

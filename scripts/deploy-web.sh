@@ -29,6 +29,10 @@ for f in $(grep -oE "'[^']+'" "$stage/sw.js" | sed -n "/'\.\/'/,/icon-maskable/p
   [ "$f" = ./ ] || [ -f "$stage/$f" ] || { echo "sw.js saves $f but it is not staged" >&2; exit 1; }
 done
 (cd "$stage" && find . -type f | sort)
+# The About panel links the source of exactly this version (GPL-3).
+commit="${GITHUB_SHA:-$(git -C "$root" rev-parse HEAD)}"
+sed -i.bak "s/data-commit=\"\"/data-commit=\"$commit\"/" "$stage/index.html" && rm "$stage/index.html.bak"
+grep -q "data-commit=\"$commit\"" "$stage/index.html" || { echo "could not stamp the version into index.html" >&2; exit 1; }
 chmod -R u=rwX,go=rX "$stage"   # dirs 755, files 644 (macOS rsync has no --chmod)
 
 COPYFILE_DISABLE=1 rsync -rlpz ${DRY_RUN:+--dry-run} --checksum --delete --itemize-changes \
