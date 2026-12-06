@@ -720,8 +720,11 @@ const hybridServer = () => viaReceived() ? announcedServer(settings.hybridLast |
 // (easypal-relay.mjs), for the page on a static host such as easypal.org.
 let relayBase = null;
 const localRelay = () => `http://127.0.0.1:${settings.hybridRelayPort || 8765}/hybrid/`;
+// targetAddressSpace tells Chrome's Local Network Access check that a public page means to reach
+// this computer; Chrome then asks the user once. Other browsers ignore it.
 const relayPost = (base, action, body) => fetch(base + action, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  ...(base.startsWith('http://127.0.0.1') ? { targetAddressSpace: 'loopback' } : {}),
 });
 async function findRelay() {
   const isRelay = async (base) => {
@@ -730,12 +733,18 @@ async function findRelay() {
       return r.ok && (await r.json()).relay === 'easypal-next';
     } catch { return false; }
   };
-  relayBase = (await isRelay('hybrid/')) ? 'hybrid/' : (await isRelay(localRelay())) ? localRelay() : null;
+  if (await isRelay('hybrid/')) relayBase = 'hybrid/';
+  else {
+    // Chrome holds the request until the user answers its permission prompt: say so.
+    const slow = setTimeout(() => { $('relay-state').textContent = 'Waiting for the browser: if it asks to let this page reach apps or devices on this computer or your local network, choose Allow.'; }, 1500);
+    relayBase = (await isRelay(localRelay())) ? localRelay() : null;
+    clearTimeout(slow);
+  }
   showRelay();
   return relayBase;
 }
 function showRelay() {
-  $('relay-state').textContent = relayBase === null ? '' : relayBase === 'hybrid/' ? 'Using this page\'s server.' : 'Relay found on this computer.';
+  $('relay-state').textContent = relayBase === null ? 'No relay found.' : relayBase === 'hybrid/' ? 'Using this page\'s server.' : 'Relay found on this computer.';
 }
 async function relay(action, body) {
   if (!relayBase && !(await findRelay())) {
