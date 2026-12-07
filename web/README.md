@@ -1,6 +1,6 @@
 # Web app
 
-Browser front end for EasyPal Next. It has two modes, picked with the tabs in the header: **EasyPal** (HamDRM pictures and files; the modem, `../modem` compiled to WebAssembly, runs in a Web Worker) and **FT8** (WSJT-X compatible, below). The shell's parts (receive, waterfall, Tune/ID, station setup, the log) are shared.
+Browser front end for EasyPal Next. It has three modes, picked with the tabs in the header: **EasyPal** (HamDRM pictures and files; the modem, `../modem` compiled to WebAssembly, runs in a Web Worker), **FT8** and **FT4** (WSJT-X compatible, below). The shell's parts (receive, waterfall, Tune/ID, station setup, the log) are shared.
 
 **FT8** (`modes/ft8/`):
 
@@ -10,7 +10,9 @@ Browser front end for EasyPal Next. It has two modes, picked with the tabs in th
 - **What goes out:** FT8 carries 77 bits. A message with a non-standard call (more than three letters after the digit, like N0CALL, or a prefix like VE3/K1ABC) loses its report, and free text is cut to 13 characters. ft8ts does this without complaint, so the page decodes each message once and warns: "it goes out as …".
 - **The clock:** FT8 needs it within about a second. The median DT of the stations heard shows how far off it is; "Correct from the stations heard" sets the clock correction (also editable).
 - **Log:** QSOs go to the station log and the ADIF as MODE FT8 with grid, reports sent and received, time on and off, and band. Set your grid square under Station setup.
-- **Decode a recording:** a WAV is decoded 15 s at a time from its start (WSJT-X saves one file per period).
+- **Decode a recording:** a WAV is decoded a period at a time from its start (WSJT-X saves one file per period).
+
+**FT4** is the same panel and works the same way, faster: 7.5 s periods (the 1st at :00, :15, :30 and :45), 5.04 s transmissions, each period decoded 6.2 s in, joining at most 0.7 s late. The settings (TX audio, depth, auto sequence, clock correction) are shared with FT8, as in WSJT-X. Switching between FT8 and FT4 clears the band activity and the QSO. In ADIF an FT4 QSO is MODE MFSK, SUBMODE FT4, as WSJT-X logs it.
 
 - **Receive:** live from the sound card with a waterfall, or from a recording. While a file arrives, a strip shows its progress. A JPEG 2000 picture fills in as segments arrive, decoded from the part received so far (the worker re-renders after each further 1.5 KB). If segments are lost, the partial picture stays on screen.
 - **Replay RX** (EasyPal's button of that name): while listening, the page keeps the audio of the last reception (from 5 s before HamDRM sync to 5 s after it ends, up to 8 minutes) and can decode it again, for example after turning on hybrid or when a file came in damaged. "Save last RX as WAV" saves that audio, for a bug report or to decode elsewhere. Replayed files are marked "replayed" in the log and messages.
@@ -101,13 +103,13 @@ The EasyPal mode (`modes/easypal/`):
 - `defaults.js`: its settings. `modem.js`: the worker, its requests and the receiver's state. `hybrid.js`: hybrid mode and the FTP relay. `bsr.js`: BSR and FIX. `messages.js`: text messages. `forms-panel.js`: the Forms panel.
 - `hamdrm-worker.js` (in `modes/easypal/`): loads `hamdrm.mjs` and runs the receiver, the modem encoder and the JPEG 2000 codec off the main thread. It ignores incoming audio while we transmit, so our own signal isn't decoded back through the radio's monitor.
 - `rx-recorder.js` (in `modes/easypal/`): Replay RX's recorder, which the worker feeds with live audio only (not recordings, self-tests or replays). A "reception" with under 3 s of sync is dropped and the previous one kept, because noise, or sync left over from a self-test, can give a moment of false sync. `node web/test/rx-recorder.test.mjs` checks where receptions start and end, the pre-roll and tail, sync blips, the 8-minute cap and clipping; `node modem/wasm/test/replay.mjs modem/build-wasm/hamdrm.mjs` records a transmission between two stretches of noise through the real modem and decodes the recording again.
-The FT8 mode (`modes/ft8/`):
+The FT8 and FT4 modes (`modes/ft8/`):
 
-- `index.js`: band activity, the QSO box, the transmit schedule, the clock check, decoding a recording, and the mode object.
-- `ft8-worker.js`: the receiver. Live audio blocks are timed as they arrive: each gives an upper bound on when the first sample was heard, and the lowest recent one is kept (creeping up slowly to follow the sound card's clock, restarting after a gap). Each period is cut from a 40 s ring buffer by the corrected clock and decoded, except periods we transmitted in.
-- `slots.js`: periods, which one to transmit in, and the clock error from DTs. `qso.js`: parsing messages, Tx1–Tx6, and the QSO sequence. `signal.js`: audio from text, and what a message really says on the air. `defaults.js`: its settings.
+- `index.js`: band activity, the QSO box, the transmit schedule, the clock check, decoding a recording, and the two mode objects (FT8 and FT4 share this controller; activating one sets the protocol).
+- `ft8-worker.js`: the receiver. Live audio blocks are timed as they arrive: each gives an upper bound on when the first sample was heard, and the lowest recent one is kept (creeping up slowly to follow the sound card's clock, restarting after a gap). Each period is cut from a 40 s ring buffer by the corrected clock and decoded, except periods we transmitted in. It decodes the protocol its config names.
+- `slots.js`: each protocol's timing (`PROTOCOLS`), periods, which one to transmit in, and the clock error from DTs. `qso.js`: parsing messages, Tx1–Tx6, and the QSO sequence. `signal.js`: FT8 or FT4 audio from text, decoding, and what a message really says on the air. `defaults.js`: its settings.
 - `vendor/ft8ts.js`: ft8ts, unchanged (see `../third_party/ft8ts/VENDORED.md`).
-- `node web/test/ft8.test.mjs`: slots, messages, both QSO sequences (answering a CQ, calling CQ, a missed RR73), messages FT8 can't carry, ft8ts decoding three stations at 48 kHz, and the worker on a simulated clock fed audio blocks 20–80 ms late.
+- `node web/test/ft8.test.mjs`: slots, messages, both QSO sequences (answering a CQ, calling CQ, a missed RR73), messages FT8 can't carry, ft8ts decoding three stations at 48 kHz in FT8 and in FT4, and the worker on a simulated clock fed audio blocks 20–80 ms late, in FT8 and then switched to FT4.
 
 - `capture-worklet.js`: AudioWorklet that sends sound-card audio to the worker in 100 ms chunks, resampling to 48 kHz if needed.
 - `settings.js`: station settings in localStorage. Inputs with `data-setting="key"` are bound to them.

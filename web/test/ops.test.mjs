@@ -173,6 +173,8 @@ console.log('FT8 QSO in ADIF');
     '<TIME_ON:6>180015', '<TIME_OFF:6>180145', '<BAND:3>20m', '<STATION_CALLSIGN:5>N0XYZ', '<MY_GRIDSQUARE:4>EN61']) {
     check(adif.includes(f), f);
   }
+  const ft4 = toAdif([{ ...e, kind: 'ft4', adifMode: 'MFSK', adifSubmode: 'FT4', freqHz: 14080000 }], { myCall: 'N0XYZ' });
+  check(ft4.includes('<MODE:4>MFSK <SUBMODE:3>FT4') && ft4.includes('<BAND:3>20m'), 'an FT4 QSO: MODE MFSK, SUBMODE FT4');
 }
 
 console.log('Waterfall text');

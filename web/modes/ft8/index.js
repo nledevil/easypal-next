@@ -1,7 +1,10 @@
-// The FT8 mode: WSJT-X-style FT8 with the band activity list, answering a CQ or calling one, and
-// the QSO sequence (qso.js) run on the 15 s clock (slots.js). The receiver and decoder are in
-// ft8-worker.js; the transmitter encodes here, at the moment it sends, so a reply always carries
-// the latest decode. The shell (../../app.js) calls the hooks on the object exported at the end.
+// The FT8 and FT4 modes: WSJT-X-style FT8 and FT4 with the band activity list, answering a CQ or
+// calling one, and the QSO sequence (qso.js) run on the period clock (slots.js: 15 s for FT8,
+// 7.5 s for FT4). The two are one panel and one controller with the protocol switched: the
+// messages, the QSO and the settings are the same, only the timing and the modulation differ.
+// The receiver and decoder are in ft8-worker.js; the transmitter encodes here, at the moment it
+// sends, so a reply always carries the latest decode. The shell (../../app.js) calls the hooks on
+// the two mode objects exported at the end.
 import './defaults.js';
 import { settings, save, onSettingsChange } from '../../settings.js';
 import { currentFrequency } from '../../ptt.js';
@@ -10,12 +13,15 @@ import { sendAudio, transmitting, stopTransmitting, onTxChange } from '../../tra
 import { log } from '../../log.js';
 import { $, setStatus, showHeaderState } from '../../ui.js';
 import { encodePcm, sameText } from './signal.js';
-import { TX_DELAY_MS, slotOf, slotStart, isEven, txSlot, utcLabel, clockError } from './slots.js';
+import { PROTOCOLS, slotOf as slotOfP, slotStart as slotStartP, isEven, txSlot, utcLabel, clockError } from './slots.js';
 import { parse, answer, step, sent, messages, newQso, fmtReport, sameCall, bareCall, grid4, validGrid } from './qso.js';
 
 const MAX_ROWS = 400;
-const LATE_MS = 1500;      // join our period this late at most (DT up to 1.5 s still decodes)
-const REPEAT_LIMIT = 10;   // the same message this many times with no answer: stop (5 minutes)
+const REPEAT_LIMIT = 10;   // the same message this many times with no answer: stop (FT8 5 minutes, FT4 2.5)
+
+let proto = PROTOCOLS.ft8;   // the protocol of the active mode
+const slotOf = (ms) => slotOfP(ms, proto.periodMs);
+const slotStart = (slot) => slotStartP(slot, proto.periodMs);
 
 // ---------------------------------------------------------------- the worker
 const worker = new Worker(new URL('./ft8-worker.js', import.meta.url), { type: 'module' });
@@ -37,13 +43,13 @@ worker.onmessage = (e) => {
   if (m.type === 'error') p.reject(new Error(m.message)); else p.resolve(m.result);
 };
 worker.onerror = (e) => {
-  showHeaderState({ mode: 'ft8', ready: false, text: 'FT8 decoder failed' });
-  setStatus('ft8-status', `The FT8 decoder did not load: ${e.message || 'unknown error'}`, 'bad');
+  for (const id of ['ft8', 'ft4']) showHeaderState({ mode: id, ready: false, text: `${PROTOCOLS[id].name} decoder failed` });
+  setStatus('ft8-status', `The decoder did not load: ${e.message || 'unknown error'}`, 'bad');
 };
 
 const myCall = () => settings.callsign;
 const correctedNow = () => Date.now() + settings.ft8ClockOffset * 1000;
-const sendConfig = () => worker.postMessage({ type: 'config', myCall: myCall(), depth: settings.ft8Depth, clockOffset: settings.ft8ClockOffset });
+const sendConfig = () => worker.postMessage({ type: 'config', proto: proto.id, myCall: myCall(), depth: settings.ft8Depth, clockOffset: settings.ft8ClockOffset });
 
 // ---------------------------------------------------------------- band activity
 let lastSlotShown = null;
@@ -79,7 +85,8 @@ function refilter() {
   }
 }
 
-function onDecodes({ slot, list, ms }) {
+function onDecodes({ proto: from, slot, list, ms }) {
+  if (from !== proto.id) return;   // decoded just before a switch
   list.sort((a, b) => a.freq - b.freq);
   for (const d of list) addRow({ slot, d });
   lastDts = list.filter((d) => !d.ap).map((d) => d.dt);
@@ -170,7 +177,7 @@ function onAirWarning(text) {
   }
   const got = onAirCache.get(text);
   if (got == null || sameText(got, text)) return '';
-  return got ? `FT8 can't carry all of "${text}": it goes out as "${got}".` : `FT8 can't send "${text}".`;
+  return got ? `${proto.name} can't carry all of "${text}": it goes out as "${got}".` : `${proto.name} can't send "${text}".`;
 }
 
 function showTxState() {
@@ -179,7 +186,7 @@ function showTxState() {
   const warn = myCall() ? onAirWarning(currentMessages()[qso?.next ?? 6]) : '';
   let note = '';
   if (!myCall()) note = 'Set your callsign in Station setup to transmit.';
-  else if (!validGrid(settings.grid)) note = 'Set your grid square in Station setup: FT8 sends it to the stations you answer.';
+  else if (!validGrid(settings.grid)) note = `Set your grid square in Station setup: ${proto.name} sends it to the stations you answer.`;
   else if (txEnabled) note = `Sending Tx${qso?.next ?? 6} in the ${txEven ? '1st' : '2nd'} period.`;
   $('ft8-tx-note').textContent = [warn, note].filter(Boolean).join(' ');
   $('ft8-tx-note').classList.toggle('bad', !!warn);
@@ -215,13 +222,14 @@ $('ft8-clear').onclick = () => { $('ft8-list').tBodies[0].textContent = ''; last
 
 // ---------------------------------------------------------------- the transmitter
 // Each of our periods: encode the message chosen now and key up so the audio starts 0.5 s in.
+// A transmission is made for the protocol of its period: a mode switch cancels it (deactivate).
 let scheduled = null;      // { slot, cancel() }
 
 function txTick() {
   if (!txEnabled || !active || scheduled || transmitting() || !myCall()) return;
   const now = correctedNow();
-  const slot = txSlot(now, txEven, LATE_MS);
-  const fireAt = slotStart(slot) + TX_DELAY_MS - settings.pttLeadMs;
+  const slot = txSlot(now, txEven, proto.lateMs, proto.periodMs);
+  const fireAt = slotStart(slot) + proto.txDelayMs - settings.pttLeadMs;
   const wait = fireAt - now;
   if (wait > 400) return;
   let timer = null;
@@ -235,14 +243,14 @@ async function transmitIn(slot) {
     const n = qso?.next ?? 6;
     const text = currentMessages()[n];
     let pcm;
-    try { pcm = encodePcm(text, settings.ft8TxHz); } catch (err) {
+    try { pcm = encodePcm(text, settings.ft8TxHz, SAMPLE_RATE, proto.id); } catch (err) {
       enableTx(false);
       setStatus('ft8-status', `Can't send "${text}": ${err.message}`, 'bad');
       return;
     }
     repeats = repeats.text === text ? { n: repeats.n + 1, text } : { n: 1, text };
     addRow({ slot, d: { msg: text, freq: settings.ft8TxHz }, mine: true });
-    const ok = await sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name: `FT8 "${text}"`, kind: 'ft8', noWait: true, noId: true, noLog: true });
+    const ok = await sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name: `${proto.name} "${text}"`, kind: proto.id, noWait: true, noId: true, noLog: true });
     if (!ok) return;
     if (qso) {
       const r = sent(qso, n);
@@ -260,9 +268,10 @@ async function transmitIn(slot) {
   }
 }
 
+// ADIF files FT8 as a mode of its own and FT4 as a submode of MFSK, as WSJT-X does.
 function logQso(q) {
   log({
-    dir: 'qso', kind: 'ft8', adifMode: 'FT8', callsign: q.dx, grid: grid4(q.dxGrid),
+    dir: 'qso', kind: proto.id, ...(proto.id === 'ft4' ? { adifMode: 'MFSK', adifSubmode: 'FT4' } : { adifMode: 'FT8' }), callsign: q.dx, grid: grid4(q.dxGrid),
     rstSent: fmtReport(q.rptSent ?? 0), rstRcvd: fmtReport(q.rptRcvd ?? 0), timeOn: q.timeOn,
     name: `${grid4(q.dxGrid) || 'no grid'}, sent ${fmtReport(q.rptSent ?? 0)}, received ${fmtReport(q.rptRcvd ?? 0)}`,
     freqHz: currentFrequency() || null,
@@ -326,25 +335,56 @@ onSettingsChange((changes) => {
 });
 onTxChange(() => showTxState());
 
-// ---------------------------------------------------------------- the mode
-export default {
-  id: 'ft8',
-  name: 'FT8',
-  title: 'weak-signal QSOs, WSJT-X compatible',
-  logLabels: { qso: { ft8: 'FT8 QSO with' } },
-  init() {
-    sendConfig();
-    showQso();
-    request({ type: 'ping' }).then(() => showHeaderState({ mode: 'ft8', ready: true, text: 'FT8 ready' }));
-  },
-  activate() { active = true; clockTick(); },
-  deactivate() {
-    active = false;
-    enableTx(false);
-    scheduled?.cancel();
-    worker.postMessage({ type: 'stop' });
-  },
-  attachInput(port) { worker.postMessage({ type: 'rxPort' }, [port]); },
-  signalPresent: () => false,   // FT8 shares the band by the clock, not by waiting
-  txActive(on) { worker.postMessage({ type: 'txActive', on }); },
-};
+// ---------------------------------------------------------------- the modes
+// FT8 and FT4 share the panel (data-mode="ft8 ft4"), the settings and this controller; activating
+// one sets the protocol, the period clock and the decoder, and starts the band activity afresh.
+function useProtocol(p) {
+  if (p === proto) return;
+  proto = p;
+  $('ft8-list').tBodies[0].textContent = '';
+  $('ft8-count').textContent = '';
+  lastSlotShown = null;
+  lastDts = [];
+  showClockCheck();
+  setQso(null);
+}
+
+let started = false;
+function makeMode(id, title) {
+  const p = PROTOCOLS[id];
+  return {
+    id,
+    name: p.name,
+    title,
+    logLabels: { qso: { [id]: `${p.name} QSO with` } },
+    init() {
+      request({ type: 'ping' }).then(() => showHeaderState({ mode: id, ready: true, text: `${p.name} ready` }));
+      if (started) return;
+      started = true;
+      sendConfig();
+      showQso();
+    },
+    activate() {
+      useProtocol(p);
+      sendConfig();
+      $('ft8-title').textContent = p.name;
+      $('ft8-slot').max = p.periodMs / 1000;
+      $('ft8-slot').value = 0;
+      active = true;
+      clockTick();
+    },
+    deactivate() {
+      active = false;
+      enableTx(false);
+      scheduled?.cancel();
+      worker.postMessage({ type: 'stop' });
+    },
+    attachInput(port) { worker.postMessage({ type: 'rxPort' }, [port]); },
+    signalPresent: () => false,   // the band is shared by the clock, not by waiting
+    txActive(on) { worker.postMessage({ type: 'txActive', on }); },
+  };
+}
+
+export const ft8 = makeMode('ft8', 'weak-signal QSOs, WSJT-X compatible');
+export const ft4 = makeMode('ft4', 'fast QSOs for contests, WSJT-X compatible');
+export default ft8;

@@ -27,9 +27,9 @@ import { loadGallery } from './gallery.js';
 import { initStation } from './station.js';
 import { $, setStatus, showHeaderState } from './ui.js';
 import easypal from './modes/easypal/index.js';
-import ft8 from './modes/ft8/index.js';
+import { ft8, ft4 } from './modes/ft8/index.js';
 
-const MODES = [easypal, ft8];
+const MODES = [easypal, ft8, ft4];
 for (const m of MODES) addLogLabels(m.logLabels);
 let mode = null;
 

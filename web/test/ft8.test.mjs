@@ -1,9 +1,9 @@
-// FT8: the slot clock, the QSO sequence, ft8ts at 48 kHz, and the worker's live receiver on a
+// FT8 and FT4: the slot clock, the QSO sequence, ft8ts at 48 kHz, and the worker's live receiver on a
 // simulated clock:  node web/test/ft8.test.mjs
-import { encodeFT8, decodeFT8, HashCallBook } from '../modes/ft8/vendor/ft8ts.js';
-import { slotOf, slotStart, isEven, txSlot, utcLabel, clockError } from '../modes/ft8/slots.js';
+import { encodeFT8, decodeFT8, decodeFT4, HashCallBook } from '../modes/ft8/vendor/ft8ts.js';
+import { PROTOCOLS, slotOf, slotStart, isEven, txSlot, utcLabel, clockError } from '../modes/ft8/slots.js';
 import { parse, answer, step, sent, messages, newQso, fmtReport, grid4 } from '../modes/ft8/qso.js';
-import { encodePcm, onAir, sameText } from '../modes/ft8/signal.js';
+import { encode, encodePcm, onAir, sameText } from '../modes/ft8/signal.js';
 
 let failures = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };
@@ -15,6 +15,16 @@ let seed = 12345;
 const rand = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32);
 const gauss = () => Math.sqrt(-2 * Math.log(rand() + 1e-12)) * Math.cos(2 * Math.PI * rand());
 const tx = (msg, hz) => encodeFT8(msg, { sampleRate: SR, samplesPerSymbol: SR * 0.16, baseFrequency: hz });
+// A 6.048 s FT4 decode window (from a period's start) with signals as period() takes them.
+function period4(signals, noise = 0.02) {
+  const out = new Float32Array(Math.round(SR * 6.048));
+  for (let i = 0; i < out.length; i++) out[i] = gauss() * noise;
+  for (const s of signals) {
+    const w = encode(s.msg, s.hz, SR, 'ft4'), at = Math.round((0.5 + (s.dt || 0)) * SR);
+    for (let i = 0; i < w.length && at + i < out.length; i++) if (at + i >= 0) out[at + i] += w[i] * (s.amp ?? 0.05);
+  }
+  return out;
+}
 // A 15 s period: signals [{msg, hz, dt, amp}] over white noise of the given RMS.
 function period(signals, noise = 0.02) {
   const out = new Float32Array(SR * 15);
@@ -36,6 +46,11 @@ console.log('Slots');
   check(txSlot(T + 16000, true) === slotOf(T) + 2, 'from inside a 2nd period');
   check(clockError([0.1, 0.2]) === null, 'too few stations to judge the clock');
   check(clockError([0.9, 1.1, 1.0, -0.4, 1.2]) === 1.0, 'median DT');
+  const P4 = PROTOCOLS.ft4.periodMs;
+  check(P4 === 7500 && slotStart(slotOf(T + 8000, P4), P4) === T + 7500, 'FT4: 7.5 s periods');
+  check(isEven(slotOf(T + 15000, P4)) && !isEven(slotOf(T + 22500, P4)), 'FT4: :00, :15, :30, :45 are the 1st period');
+  check(txSlot(T + 600, true, 700, P4) === slotOf(T, P4) && txSlot(T + 800, true, 700, P4) === slotOf(T, P4) + 2, 'FT4: joins 0.6 s late, not 0.8 s');
+  check(txSlot(T + 100, false, 700, P4) === slotOf(T, P4) + 1, 'FT4: the next 2nd period, 7.5 s on');
 }
 
 console.log('Messages');
@@ -128,6 +143,23 @@ console.log('ft8ts at 48 kHz');
   console.log(`    (${ms.toFixed(0)} ms at depth 3)`);
 }
 
+console.log('FT4 at 48 kHz');
+{
+  const w = encode('CQ K1ABC FN42', 1200, SR, 'ft4');
+  check(w.length === SR * 5.04, `a transmission is 5.04 s (${(w.length / SR).toFixed(3)})`);
+  check(encodePcm('CQ K1ABC FN42', 1200, SR, 'ft4').length === w.length, '16-bit audio for the transmitter');
+  const got = decodeFT4(period4([
+    { msg: 'CQ K1ABC FN42', hz: 1200, dt: 0 },
+    { msg: 'N0XYZ W1AW R-07', hz: 1800, dt: 0.2 },
+    { msg: 'K1ABC N0XYZ RR73', hz: 600, dt: -0.1, amp: 0.02 },
+  ]), { sampleRate: SR, depth: 3 });
+  const has = (m) => got.find((d) => d.msg.trim() === m);
+  check(has('CQ K1ABC FN42') && Math.abs(has('CQ K1ABC FN42').freq - 1200) < 10, 'CQ at 1200 Hz');
+  check(has('N0XYZ W1AW R-07') && Math.abs(has('N0XYZ W1AW R-07').dt - 0.25) < 0.1, `R-07 at DT ${has('N0XYZ W1AW R-07')?.dt?.toFixed(2)} (sent +0.2; FT4 reads its ramp-up symbol as +0.05)`);
+  check(has('K1ABC N0XYZ RR73'), 'RR73');
+  check(got.length === 3, `no false decodes (${got.length})`);
+}
+
 console.log('The worker, on a simulated clock');
 {
   // The worker reads Date.now, sets an interval and talks with postMessage: give it fakes.
@@ -173,6 +205,30 @@ console.log('The worker, on a simulated clock');
   send({ type: 'decodeFile', id: 9, samples: audio.subarray(SR * 3) });
   const file = out.find((m) => m.id === 9)?.result;
   check(file?.length === 2 && file[0].list[0]?.msg === 'N0XYZ K1ABC -11' && file[1].list[0]?.msg === 'CQ W1AW FN31', 'a recording decodes period by period');
+
+  // Switched to FT4: 7.5 s periods, decoded 6.2 s in, tagged FT4.
+  out.length = 0;
+  send({ type: 'config', proto: 'ft4', clockOffset: 0 });
+  now = T + 60000 - 2000;
+  send({ type: 'rxPort' }, [port]);
+  const a4 = new Float32Array(SR * 18);
+  a4.set(period4([{ msg: 'N0XYZ K1ABC R+02', hz: 1000, amp: 0.03 }]), SR * 2);              // 18:01:00.0
+  a4.set(period4([{ msg: 'CQ TEST W1AW FN31', hz: 1400, amp: 0.03 }]), SR * 9.5);           // 18:01:07.5
+  const s0 = now;
+  for (let i = 0; i < a4.length; i += 4800) {
+    now = s0 + ((i + 4800) / SR) * 1000 + 20 + rand() * 60;
+    port.onmessage({ data: a4.slice(i, i + 4800) });
+    ticks.forEach((f) => f());
+  }
+  const d4 = out.filter((m) => m.type === 'decodes');
+  const P4 = PROTOCOLS.ft4.periodMs, first = slotOf(T + 60000, P4);
+  check(d4.length === 2 && d4.every((d) => d.proto === 'ft4'), `FT4: two periods decoded (${d4.map((d) => utcLabel(slotStart(d.slot, P4))).join(', ')})`);
+  check(d4.find((d) => d.slot === first)?.list.some((d) => d.msg === 'N0XYZ K1ABC R+02'), '18:01:00: N0XYZ K1ABC R+02');
+  check(d4.find((d) => d.slot === first + 1)?.list.some((d) => d.msg === 'CQ TEST W1AW FN31'), '18:01:07.5: CQ TEST W1AW FN31');
+  out.length = 0;
+  send({ type: 'decodeFile', id: 10, samples: a4.subarray(SR * 2) });
+  const f4 = out.find((m) => m.id === 10)?.result;
+  check(f4?.[0]?.list[0]?.msg === 'N0XYZ K1ABC R+02' && f4?.[1]?.offset === 7.5 && f4[1].list[0]?.msg === 'CQ TEST W1AW FN31', 'FT4: a recording decodes in 7.5 s pieces');
   Date.now = realNow;
 }
 

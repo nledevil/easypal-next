@@ -162,7 +162,7 @@ export function bandOf(hz) {
 
 // Only entries that name another station make a log record: pictures and files received from it,
 // BSRs it sent, and hybrid receipts (it fetched our picture). Not files decoded from a recording.
-// A completed QSO (FT8: dir 'qso') is a log record too.
+// A completed QSO (FT8, FT4: dir 'qso') is a log record too.
 export function loggable(e, myCall = '') {
   return !!e.callsign && e.callsign.toUpperCase() !== myCall.toUpperCase() && e.source !== 'recording' &&
     (e.dir === 'qso' || ['picture', 'file', 'hybrid', 'bsr', 'receipt', 'message', 'form'].includes(e.kind));
@@ -186,12 +186,13 @@ export function toAdif(entries, { myCall = '', myGrid = '', program = 'EasyPal N
   return head + recs.join('');
 }
 
-// A QSO with reports both ways, as WSJT-X logs it: MODE FT8, RST_SENT/RCVD in dB, the grids.
+// A QSO with reports both ways, as WSJT-X logs it: MODE FT8 (FT4: MODE MFSK, SUBMODE FT4),
+// RST_SENT/RCVD in dB, the grids.
 function adifQso(e, d, myCall, myGrid) {
   const time = (t) => new Date(t).toISOString().slice(11, 19).replace(/:/g, '');
   return adifField('CALL', e.callsign.toUpperCase()) +
     (e.grid ? adifField('GRIDSQUARE', e.grid) : '') +
-    adifField('MODE', e.adifMode || e.kind.toUpperCase()) +
+    adifField('MODE', e.adifMode || e.kind.toUpperCase()) + (e.adifSubmode ? adifField('SUBMODE', e.adifSubmode) : '') +
     (e.rstSent ? adifField('RST_SENT', e.rstSent) : '') + (e.rstRcvd ? adifField('RST_RCVD', e.rstRcvd) : '') +
     adifField('QSO_DATE', d.slice(0, 10).replace(/-/g, '')) + adifField('TIME_ON', time(e.timeOn || e.time)) + adifField('TIME_OFF', time(e.time)) +
     (e.freqHz ? adifField('FREQ', (e.freqHz / 1e6).toFixed(6)) + adifField('BAND', bandOf(e.freqHz)) : '') +

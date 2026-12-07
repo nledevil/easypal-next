@@ -55,11 +55,11 @@
       </div>
     </section>
 
-    <section id="ft8-panel" class="panel wide" data-mode="ft8" hidden>
+    <section id="ft8-panel" class="panel wide" data-mode="ft8 ft4" hidden>
       <div class="row">
-        <h2>FT8</h2>
+        <h2 id="ft8-title">FT8</h2>
         <span id="ft8-clock" class="meter" title="UTC by this computer's clock, with the correction below">--:--:--</span>
-        <progress id="ft8-slot" max="15" value="0" title="Where we are in the 15 s cycle"></progress>
+        <progress id="ft8-slot" max="15" value="0" title="Where we are in the period"></progress>
         <span id="ft8-status" class="status grow"></span>
         <label class="inline">Depth <select data-setting="ft8Depth" data-number title="How hard the decoder tries: 3 finds the most, and is slower"><option value="1">1 fast</option><option value="2">2</option><option value="3">3 deep</option></select></label>
         <label class="inline">Decode a recording <input id="ft8-file" type="file" accept="audio/*,.wav"></label>
@@ -84,7 +84,7 @@
             <label>TX audio <span class="inline-input"><input type="number" min="200" max="3000" step="1" data-setting="ft8TxHz" data-number class="small"> Hz</span></label>
           </div>
           <div id="ft8-msgs" class="ft8-msgs"></div>
-          <label class="inline"><input type="checkbox" id="ft8-tx-first"> Transmit in the 1st period (:00 and :30); off: the 2nd (:15 and :45)</label>
+          <label class="inline"><input type="checkbox" id="ft8-tx-first"> Transmit in the 1st period (FT8 :00 and :30, FT4 :00, :15, :30 and :45); off: the 2nd</label>
           <label class="inline"><input type="checkbox" data-setting="ft8AutoSeq"> Move through the QSO by itself (WSJT-X's auto sequence)</label>
           <div class="row">
             <button id="ft8-cq" class="needs-tx">Call CQ</button>
@@ -94,7 +94,7 @@
           </div>
         </div>
       </div>
-      <p class="hint">FT8 needs the computer's clock right to within about a second. <span id="ft8-dt"></span>
+      <p class="hint">FT8 and FT4 need the computer's clock right to within about a second (FT4 half that). <span id="ft8-dt"></span>
         <label class="inline">Clock correction <input type="number" step="0.1" min="-10" max="10" data-setting="ft8ClockOffset" data-number class="small"> s</label>
         <button id="ft8-fix-clock" class="secondary" disabled>Correct from the stations heard</button></p>
     </section>
@@ -234,7 +234,7 @@
       <h2>Station setup</h2>
       <div class="grid">
         <label>Callsign <input id="callsign" data-setting="callsign" maxlength="9" autocapitalize="characters" placeholder="Required to transmit"></label>
-        <label>Grid square <input id="grid" data-setting="grid" maxlength="6" spellcheck="false" placeholder="e.g. FN42" title="Maidenhead locator: FT8 sends the first 4 characters"></label>
+        <label>Grid square <input id="grid" data-setting="grid" maxlength="6" spellcheck="false" placeholder="e.g. FN42" title="Maidenhead locator: FT8 and FT4 send the first 4 characters"></label>
         <label>TX level <span class="inline-input"><input id="tx-level" type="range" min="-30" max="0" step="1" data-setting="txLevelDb"> <b id="tx-level-db"></b></span></label>
         <label>Audio in (from radio) <select id="input-device" data-setting="inputDevice"><option value="">Default</option></select></label>
         <label>Audio out (to radio) <select id="output-device" data-setting="outputDevice"><option value="">Default</option></select></label>
@@ -308,7 +308,7 @@
 
     <details id="log-panel" class="panel wide">
       <summary><h2>Station log</h2> <span id="log-count" class="hint"></span></summary>
-      <p class="hint">Every transmission and reception, kept in this browser. The ADIF export has the stations heard or that received your pictures, filed as SSTV (ADIF has no HamDRM mode), and FT8 QSOs with their reports and grids, for import into a logbook.</p>
+      <p class="hint">Every transmission and reception, kept in this browser. The ADIF export has the stations heard or that received your pictures, filed as SSTV (ADIF has no HamDRM mode), and FT8 and FT4 QSOs with their reports and grids, for import into a logbook.</p>
       <div class="row">
         <a id="log-adif" class="button secondary" download>Export ADIF</a>
         <a id="log-csv" class="button secondary" download>Export CSV</a>

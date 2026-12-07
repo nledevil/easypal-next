@@ -1,28 +1,29 @@
-// The FT8 receiver, in a worker so a deep decode (about half a second) never holds up
-// the page. Decoding is ft8ts (vendor/ft8ts.js, a TypeScript port of WSJT-X's FT8; GPL-3).
+// The FT8 and FT4 receiver, in a worker so a deep decode (about half a second) never holds up
+// the page. Decoding is ft8ts (vendor/ft8ts.js, a TypeScript port of WSJT-X's FT8 and FT4; GPL-3).
+// It decodes one protocol at a time, the one the config names (FT8 by default).
 //
 // Messages in:
 //   {type:'rxPort'} + MessagePort transfer   live audio: 48 kHz Float32Array blocks (~100 ms)
-//   {type:'config', myCall, depth, clockOffset}     clockOffset: seconds added to Date.now()
+//   {type:'config', proto, myCall, depth, clockOffset}   proto 'ft8' | 'ft4'; clockOffset: seconds added to Date.now()
 //   {type:'txActive', on}                    we're transmitting: don't decode this period
 //   {type:'stop'}                            the receiver is off (another mode is active)
 //   {type:'ping', id}                        -> result: 'ready' (the decoder has loaded)
 //   {type:'check', id, text}                 -> result: the text a receiver will decode from it
-//   {type:'decodeFile', id, samples}         -> result: [{offset (s), list}] for each 15 s of a recording
+//   {type:'decodeFile', id, samples}         -> result: [{offset (s), list}] for each period of a recording
 // Messages out:
-//   {type:'decodes', slot, list: [{freq, dt, snr, msg, ap}], ms, audioSeconds}
+//   {type:'decodes', proto, slot, list: [{freq, dt, snr, msg, ap}], ms, audioSeconds}
 //   {type:'result', id, result} | {type:'error', id, message}
-import { decodeFT8, HashCallBook, FT8History } from './vendor/ft8ts.js';
-import { onAir } from './signal.js';
-import { SLOT_MS, slotOf, slotStart } from './slots.js';
+import { HashCallBook, FT8History } from './vendor/ft8ts.js';
+import { onAir, decode } from './signal.js';
+import { PROTOCOLS, slotOf, slotStart } from './slots.js';
 
 const SR = 48000;
-const DECODE_AT_MS = 13900;   // into the period: signals with DT up to +0.7 s are over, and a reply can still be made for the next one
 const RING = SR * 40;         // the last 40 s of audio
 
 const book = new HashCallBook();
-const history = new FT8History();
-const cfg = { myCall: '', depth: 3, clockOffset: 0 };
+let history = new FT8History();   // FT8 only: last period's decodes, for a7 decoding
+const cfg = { proto: 'ft8', myCall: '', depth: 3, clockOffset: 0 };
+const P = () => PROTOCOLS[cfg.proto];
 
 // ---------------------------------------------------------------- live audio, with its times
 // Each block's sample count is known exactly; when it was heard is not (blocks arrive late by a
@@ -67,21 +68,23 @@ const now = () => Date.now() + cfg.clockOffset * 1000;
 
 function tick() {
   if (!port || t0 === null) return;
-  const t = now(), s = slotOf(t);
+  const p = P(), t = now(), s = slotOf(t, p.periodMs);
   if (txOn) txSlots.add(s);
-  if (t - slotStart(s) < DECODE_AT_MS || s <= lastDecoded) return;
+  if (t - slotStart(s, p.periodMs) < p.decodeAtMs || s <= lastDecoded) return;
   lastDecoded = s;
   if (txSlots.has(s)) return;   // we were on the air: all we'd hear is ourselves
-  const { out, real } = samplesFrom(slotStart(s), SLOT_MS);
-  if (real < 11) return;        // started listening part way through
+  const { out, real } = samplesFrom(slotStart(s, p.periodMs), p.windowMs);
+  if (real < p.minAudioSec) return;   // started listening part way through
   const t1 = performance.now();
   let list = [];
   try {
-    list = decodeFT8(out, { sampleRate: SR, depth: cfg.depth, hashCallBook: book, history, slotStart: new Date(slotStart(s)) });
+    const opts = { sampleRate: SR, depth: cfg.depth, hashCallBook: book };
+    if (cfg.proto === 'ft8') Object.assign(opts, { history, slotStart: new Date(slotStart(s, p.periodMs)) });
+    list = decode(out, opts, cfg.proto);
   } catch (err) {
-    console.warn('FT8 decode failed:', err);
+    console.warn(`${p.name} decode failed:`, err);
   }
-  postMessage({ type: 'decodes', slot: s, list: list.map(clean), ms: Math.round(performance.now() - t1), audioSeconds: real });
+  postMessage({ type: 'decodes', proto: cfg.proto, slot: s, list: list.map(clean), ms: Math.round(performance.now() - t1), audioSeconds: real });
   if (txSlots.size > 8) txSlots = new Set([...txSlots].filter((x) => x >= s - 2));
 }
 setInterval(tick, 100);
@@ -89,18 +92,18 @@ setInterval(tick, 100);
 const clean = (d) => ({ freq: Math.round(d.freq), dt: Math.round(d.dt * 10) / 10, snr: Math.round(d.snr), msg: d.msg.trim(), ap: d.ap || 0 });
 
 // ---------------------------------------------------------------- requests
-// A recording: decode each 15 s from its start (WSJT-X saves one file per period, so a saved
+// A recording: decode each period from its start (WSJT-X saves one file per period, so a saved
 // period decodes right; a longer recording may cut signals between pieces).
 function decodeFile({ samples }) {
-  const per = SR * 15, out = [];
+  const p = P(), per = Math.round(SR * p.periodMs / 1000), win = Math.round(SR * p.windowMs / 1000), out = [];
   const fileBook = new HashCallBook();
   if (cfg.myCall) fileBook.save(cfg.myCall);
   for (let o = 0; o < samples.length; o += per) {
-    let piece = samples.subarray(o, o + per);
-    if (piece.length < SR * 11) break;
-    if (piece.length < per) { const p = new Float32Array(per); p.set(piece); piece = p; }
-    const list = decodeFT8(piece, { sampleRate: SR, depth: cfg.depth, hashCallBook: fileBook });
-    out.push({ offset: o / SR, list: list.map(clean) });
+    let piece = samples.subarray(o, o + win);
+    if (piece.length < SR * p.minAudioSec) break;
+    if (piece.length < win) { const z = new Float32Array(win); z.set(piece); piece = z; }
+    const list = decode(piece, { sampleRate: SR, depth: cfg.depth, hashCallBook: fileBook }, cfg.proto);
+    out.push({ offset: Math.round((o / SR) * 10) / 10, list: list.map(clean) });
   }
   return out;
 }
@@ -114,7 +117,7 @@ globalThis.onmessage = (e) => {
       port.onmessage = (p) => onAudio(p.data);
       t0 = null;
       total = 0;
-      lastDecoded = slotOf(now());   // the period under way is only part heard
+      lastDecoded = slotOf(now(), P().periodMs);   // the period under way is only part heard
       break;
     case 'stop':
       port?.close();
@@ -123,11 +126,17 @@ globalThis.onmessage = (e) => {
       break;
     case 'config':
       if (msg.myCall && msg.myCall !== cfg.myCall) book.save(msg.myCall);
+      if (msg.proto && msg.proto !== cfg.proto && PROTOCOLS[msg.proto]) {
+        cfg.proto = msg.proto;
+        history = new FT8History();
+        txSlots = new Set();
+        lastDecoded = slotOf(now(), P().periodMs);   // periods are counted differently now
+      }
       Object.assign(cfg, { myCall: msg.myCall ?? cfg.myCall, depth: msg.depth ?? cfg.depth, clockOffset: msg.clockOffset ?? cfg.clockOffset });
       break;
     case 'txActive':
       txOn = !!msg.on;
-      txSlots.add(slotOf(now()));
+      txSlots.add(slotOf(now(), P().periodMs));
       break;
     case 'ping':
       postMessage({ type: 'result', id: msg.id, result: 'ready' });
