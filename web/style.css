@@ -25,7 +25,16 @@ input:not([type=file]), select { padding: 5px 8px; border: 1px solid var(--line)
 button, .button { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; text-decoration: none; }
 button:disabled, .button.disabled { opacity: .45; cursor: default; pointer-events: none; }
 button.active { background: var(--bad); border-color: var(--bad); }
-canvas#waterfall { width: 100%; height: 220px; background: #000; border-radius: 4px; image-rendering: pixelated; }
+canvas#waterfall { width: 100%; height: 220px; background: #000; border-radius: 4px; image-rendering: pixelated; display: block; }
+/* Frequency marks a mode puts on the waterfall (FT8: TX, the station worked). */
+.wf-wrap { position: relative; }
+.wf-wrap.clickable canvas { cursor: crosshair; }
+.wf-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: 4px; }
+.wf-mark { position: absolute; top: 0; bottom: 0; min-width: 2px; box-sizing: border-box; border: 0 solid; border-left-width: 2px; border-right-width: 2px; }
+.wf-mark span { position: absolute; top: 2px; left: 3px; font: 11px/1 ui-monospace, Menlo, Consolas, monospace; color: #fff; text-shadow: 0 0 3px #000; white-space: nowrap; }
+.wf-mark.tx { border-color: #ff5a5a; background: rgba(255, 90, 90, 0.15); }
+.wf-mark.dx { border-color: #4ade80; background: rgba(74, 222, 128, 0.12); }
+.wf-mark.dx span { top: 16px; }
 .scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: -6px; }
 .meter { font-size: 13px; color: var(--muted); }
 .meter b { color: var(--text); font-variant-numeric: tabular-nums; }
@@ -167,6 +176,10 @@ table.credits td:last-child { white-space: nowrap; color: var(--muted); }
 .ft8-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 16px; }
 @media (max-width: 900px) { .ft8-cols { grid-template-columns: 1fr; } }
 #ft8-slot { width: 90px; }
+/* The clock runs without audio; dimmed until the sound card is open, with a note why. */
+#ft8-panel.idle #ft8-slot, #ft8-panel.idle #ft8-clock { opacity: 0.4; }
+.ft8-idle { color: var(--muted); font-size: 13px; }
+.ft8-idle button { margin-left: 4px; }
 .ft8-list-wrap { max-height: 380px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
 table.ft8-list { width: 100%; border-collapse: collapse; font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; }
 table.ft8-list th { position: sticky; top: 0; background: var(--panel); text-align: left; font-weight: 600; padding: 3px 6px; border-bottom: 1px solid var(--line); }

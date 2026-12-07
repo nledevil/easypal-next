@@ -1,7 +1,7 @@
 // FT8 and FT4: the slot clock, the QSO sequence, ft8ts at 48 kHz, and the worker's live receiver on a
 // simulated clock:  node web/test/ft8.test.mjs
 import { encodeFT8, decodeFT8, decodeFT4, HashCallBook } from '../modes/ft8/vendor/ft8ts.js';
-import { PROTOCOLS, slotOf, slotStart, isEven, txSlot, utcLabel, clockError } from '../modes/ft8/slots.js';
+import { PROTOCOLS, txHzFor, slotOf, slotStart, isEven, txSlot, utcLabel, clockError } from '../modes/ft8/slots.js';
 import { parse, answer, step, sent, messages, newQso, fmtReport, grid4 } from '../modes/ft8/qso.js';
 import { encode, encodePcm, onAir, sameText } from '../modes/ft8/signal.js';
 
@@ -51,6 +51,7 @@ console.log('Slots');
   check(isEven(slotOf(T + 15000, P4)) && !isEven(slotOf(T + 22500, P4)), 'FT4: :00, :15, :30, :45 are the 1st period');
   check(txSlot(T + 600, true, 700, P4) === slotOf(T, P4) && txSlot(T + 800, true, 700, P4) === slotOf(T, P4) + 2, 'FT4: joins 0.6 s late, not 0.8 s');
   check(txSlot(T + 100, false, 700, P4) === slotOf(T, P4) + 1, 'FT4: the next 2nd period, 7.5 s on');
+  check(txHzFor(1234.6, 50) === 1235 && txHzFor(80, 50) === 200 && txHzFor(2990, 50) === 2950 && txHzFor(2990, 83.3) === 2917, 'TX frequency from a waterfall click: kept inside 200 Hz to 3 kHz');
 }
 
 console.log('Messages');

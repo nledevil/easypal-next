@@ -5,6 +5,7 @@
 export const PROTOCOLS = {
   ft8: {
     id: 'ft8', name: 'FT8', periodMs: 15000, txDelayMs: 500, txMs: 12640, symbolSec: 0.16,
+    bandwidthHz: 50,     // 8 tones 6.25 Hz apart, from the frequency given up
     decodeAtMs: 13900,   // into the period: signals with DT up to +0.7 s are over, and a reply can still be made for the next one
     windowMs: 15000,     // the audio the decoder takes
     minAudioSec: 11,     // less than this heard (we started part way through): don't decode
@@ -12,6 +13,7 @@ export const PROTOCOLS = {
   },
   ft4: {
     id: 'ft4', name: 'FT4', periodMs: 7500, txDelayMs: 500, txMs: 5040, symbolSec: 0.048,
+    bandwidthHz: 83.3,   // 4 tones 20.8 Hz apart
     decodeAtMs: 6200,    // the decoder's 6.048 s window is over, with 1.3 s left to reply in the next period
     windowMs: 6048,
     minAudioSec: 5,
@@ -36,6 +38,10 @@ export function txSlot(nowMs, even, lateMs = 0, period = SLOT_MS) {
   if (isEven(s) !== even) s += 1;
   return s;
 }
+
+// A TX audio frequency picked at hz (a waterfall click): whole Hz, the signal (bw Hz up from it)
+// kept between 200 Hz and 3 kHz, where every SSB radio passes it.
+export const txHzFor = (hz, bw) => Math.round(Math.max(200, Math.min(3000 - bw, hz)));
 
 // "hh:mm:ss" UTC, as the band activity list shows a period (FT4's :07.5 shows as :07).
 export function utcLabel(ms) {

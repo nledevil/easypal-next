@@ -4,6 +4,7 @@ import {
   ChannelMonitor, bandPowerDb, toAdif, toCsv, loggable, bandOf,
   chatFileName, isMessageFile, encodeMessage, decodeMessage, waterfallPcm,
   hybridSender, announcedServer, fixMode,
+  wfHz, wfBox,
 } from '../ops.js';
 
 let failures = 0;
@@ -175,6 +176,14 @@ console.log('FT8 QSO in ADIF');
   }
   const ft4 = toAdif([{ ...e, kind: 'ft4', adifMode: 'MFSK', adifSubmode: 'FT4', freqHz: 14080000 }], { myCall: 'N0XYZ' });
   check(ft4.includes('<MODE:4>MFSK <SUBMODE:3>FT4') && ft4.includes('<BAND:3>20m'), 'an FT4 QSO: MODE MFSK, SUBMODE FT4');
+}
+
+console.log('Waterfall scale');
+{
+  check(wfHz(512, 1024) === 1500 && wfHz(-5, 1024) === 0 && wfHz(2000, 1024) === 3000, 'x to Hz, 0 to 3 kHz');
+  const b = wfBox(1500, 50);
+  check(b.left === 50 && Math.abs(b.width - 50 / 30) < 1e-9, 'a 50 Hz mark at 1500 Hz');
+  check(wfBox(2990, 50).width < 0.34 && wfBox(-10).left === 0, 'marks clipped to the waterfall');
 }
 
 console.log('Waterfall text');

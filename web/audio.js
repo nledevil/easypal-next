@@ -3,15 +3,18 @@
 // The active mode gets the live input (attachInput) and says when its own signal is on the
 // channel (signalPresent); see app.js.
 import { settings, refreshBound, onSettingsChange } from './settings.js';
-import { ChannelMonitor, bandPowerDb } from './ops.js';
+import { ChannelMonitor, bandPowerDb, wfHz, wfBox } from './ops.js';
 import { $, setStatus } from './ui.js';
 
 export const SAMPLE_RATE = 48000;
 
 let mode = null;   // the active mode
-// A new active mode gets the live audio from now on (the old one's port is closed).
+// A new active mode gets the live audio from now on (the old one's port is closed). Its
+// waterfall marks go: it sets its own (setWaterfallMarks).
 export function setAudioMode(m) {
   mode = m;
+  setWaterfallMarks([]);
+  $('waterfall').parentElement.classList.toggle('clickable', !!m.waterfallClick);
   if (mic) {
     mic.chan.port1.close();
     mic.chan = new MessageChannel();
@@ -96,6 +99,28 @@ function startWaterfall() {
   };
   requestAnimationFrame(draw);
 }
+
+// Marks over the waterfall: [{hz, bw, kind, label}], kind a class (tx, dx). The active mode sets
+// them; a mode with a waterfallClick(hz) hook gets clicks, as WSJT-X's click to set a frequency.
+export function setWaterfallMarks(marks) {
+  const box = $('wf-marks');
+  box.textContent = '';
+  for (const m of marks) {
+    if (!Number.isFinite(m.hz)) continue;
+    const { left, width } = wfBox(m.hz, m.bw || 0);
+    const el = document.createElement('div');
+    el.className = `wf-mark ${m.kind || ''}`;
+    el.style.left = `${left}%`;
+    el.style.width = `${width}%`;
+    if (m.label) { const s = document.createElement('span'); s.textContent = m.label; el.append(s); }
+    box.append(el);
+  }
+}
+const hzOf = (e) => wfHz(e.offsetX, wf.clientWidth);
+wf.addEventListener('click', (e) => mode?.waterfallClick?.(hzOf(e)));
+wf.addEventListener('mousemove', (e) => {
+  wf.title = `${Math.round(hzOf(e))} Hz${mode?.waterfallClick ? ': click to transmit here' : ''}`;
+});
 
 export function ensureAnalyser() {
   if (!analyser) {

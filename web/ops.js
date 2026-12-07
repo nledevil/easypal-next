@@ -253,6 +253,17 @@ export function decodeMessage(bytes, callsign = '') {
   return text;
 }
 
+// ---------------------------------------------------------------- waterfall scale and marks
+// The waterfall shows 0 to 3 kHz across its width. A click or hover at x of a width-pixel
+// waterfall is at wfHz Hz; a mark at hz, bw Hz wide, sits at wfBox's left and width (in %).
+export const WF_MAX_HZ = 3000;
+export const wfHz = (x, width) => Math.max(0, Math.min(WF_MAX_HZ, (x / width) * WF_MAX_HZ));
+export function wfBox(hz, bw = 0) {
+  const pct = (f) => Math.max(0, Math.min(100, (f / WF_MAX_HZ) * 100));
+  const left = pct(hz);
+  return { left, width: Math.max(0, pct(hz + bw) - left) };
+}
+
 // ---------------------------------------------------------------- text in the waterfall
 // EasyPal's "Waterfall Text" (fldigi calls it Video ID): audio whose spectrum draws a picture on
 // every waterfall that tunes it. A bitmap's columns are frequencies across loHz..hiHz, its rows

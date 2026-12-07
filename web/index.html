@@ -33,7 +33,7 @@
         <span class="meter" data-mode="easypal">Sync <b id="sync" class="dot"></b></span>
         <span id="rx-status" class="status grow"></span>
       </div>
-      <canvas id="waterfall" width="1024" height="200" aria-label="Waterfall, 0 to 3 kHz"></canvas>
+      <div class="wf-wrap"><canvas id="waterfall" width="1024" height="200" aria-label="Waterfall, 0 to 3 kHz"></canvas><div id="wf-marks" class="wf-marks"></div></div>
       <div class="scale"><span>0</span><span>500</span><span>1000</span><span>1500</span><span>2000</span><span>2500</span><span>3000 Hz</span></div>
       <div data-mode="easypal">
       <div id="rx-now" class="rx-now" hidden>
@@ -60,6 +60,7 @@
         <h2 id="ft8-title">FT8</h2>
         <span id="ft8-clock" class="meter" title="UTC by this computer's clock, with the correction below">--:--:--</span>
         <progress id="ft8-slot" max="15" value="0" title="Where we are in the period"></progress>
+        <span id="ft8-idle" class="ft8-idle" hidden>Not listening: start listening to decode. <button id="ft8-listen" class="secondary">Start listening</button></span>
         <span id="ft8-status" class="status grow"></span>
         <label class="inline">Depth <select data-setting="ft8Depth" data-number title="How hard the decoder tries: 3 finds the most, and is slower"><option value="1">1 fast</option><option value="2">2</option><option value="3">3 deep</option></select></label>
         <label class="inline">Decode a recording <input id="ft8-file" type="file" accept="audio/*,.wav"></label>

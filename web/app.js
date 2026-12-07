@@ -11,6 +11,7 @@
 //   signalPresent()          true while its decoder hears its own kind of signal ("wait while busy")
 //   txActive(on)             our transmission starts or stops (ignore what the receiver hears meanwhile)
 //   activate(), deactivate() optional: the mode is switched to, or away from
+//   waterfallClick(hz)       optional: a click on the waterfall (FT8: TX there); marks with setWaterfallMarks() (audio.js)
 //
 // A mode transmits with sendAudio() (transmit.js), logs with log() (log.js), keeps received files
 // with addToGallery() (gallery.js), declares its settings with addDefaults() (settings.js) and

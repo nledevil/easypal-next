@@ -6,14 +6,14 @@
 // sends, so a reply always carries the latest decode. The shell (../../app.js) calls the hooks on
 // the two mode objects exported at the end.
 import './defaults.js';
-import { settings, save, onSettingsChange } from '../../settings.js';
+import { settings, save, onSettingsChange, refreshBound } from '../../settings.js';
 import { currentFrequency } from '../../ptt.js';
-import { SAMPLE_RATE, decodeAudioFile } from '../../audio.js';
+import { SAMPLE_RATE, decodeAudioFile, isListening, setWaterfallMarks } from '../../audio.js';
 import { sendAudio, transmitting, stopTransmitting, onTxChange } from '../../transmit.js';
 import { log } from '../../log.js';
 import { $, setStatus, showHeaderState } from '../../ui.js';
 import { encodePcm, sameText } from './signal.js';
-import { PROTOCOLS, slotOf as slotOfP, slotStart as slotStartP, isEven, txSlot, utcLabel, clockError } from './slots.js';
+import { PROTOCOLS, txHzFor, slotOf as slotOfP, slotStart as slotStartP, isEven, txSlot, utcLabel, clockError } from './slots.js';
 import { parse, answer, step, sent, messages, newQso, fmtReport, sameCall, bareCall, grid4, validGrid } from './qso.js';
 
 const MAX_ROWS = 400;
@@ -100,6 +100,7 @@ let qso = null;            // null: not in a QSO or calling CQ
 let txEnabled = false;
 let txEven = false;        // transmit in the 1st period (:00, :30)
 let repeats = { n: 0, text: '' };
+let dxHz = null;           // where the station we're working was last heard (its waterfall mark)
 
 function pickLine(d, slot) {
   const m = parse(d.msg);
@@ -109,6 +110,8 @@ function pickLine(d, slot) {
     return;
   }
   setQso(q);
+  dxHz = d.freq;
+  showMarks();
   txEven = !isEven(slot);    // answer in the other period
   $('ft8-tx-first').checked = txEven;
   if (m.kind === 'cq' || (m.kind === 'std' && sameCall(m.to, myCall()))) enableTx(true);
@@ -120,6 +123,7 @@ function heard(d, slot) {
   const r = step(qso, d.msg, { me: myCall(), snr: d.snr, now: Date.now() });
   if (!r.changed) return;
   const was = qso.next;
+  dxHz = d.freq;
   if (settings.ft8AutoSeq) {
     setQso(r.qso);
     if (r.qso.done) enableTx(false);
@@ -130,6 +134,7 @@ function heard(d, slot) {
 }
 
 function setQso(q) {
+  if (!q?.dx) dxHz = null;
   qso = q;
   repeats = { n: 0, text: '' };
   showQso();
@@ -160,6 +165,23 @@ function showQso() {
     box.append(label);
   }
   showTxState();
+  showMarks();
+}
+
+// ---------------------------------------------------------------- the waterfall
+// Our TX frequency in red and the station we're working in green, each as wide as the signal;
+// a click on the waterfall moves our TX there (WSJT-X: shift-click), whole signal kept inside 3 kHz.
+function showMarks() {
+  if (!active) return;
+  const bw = proto.bandwidthHz;
+  setWaterfallMarks([
+    { hz: settings.ft8TxHz, bw, kind: 'tx', label: `TX ${settings.ft8TxHz}` },
+    ...(qso?.dx && dxHz != null ? [{ hz: dxHz, bw, kind: 'dx', label: qso.dx }] : []),
+  ]);
+}
+function waterfallClick(hz) {
+  save({ ft8TxHz: txHzFor(hz, proto.bandwidthHz) });
+  refreshBound('ft8TxHz');
 }
 
 function enableTx(on) {
@@ -218,6 +240,7 @@ $('ft8-rpt').onchange = () => {
   if (Number.isFinite(n)) qso = { ...(qso || newQso({ next: 1 })), rptSent: n };
   showQso();
 };
+$('ft8-listen').onclick = () => { if (!isListening()) $('listen').click(); };   // the shell's button: same permission prompt and errors
 $('ft8-clear').onclick = () => { $('ft8-list').tBodies[0].textContent = ''; lastSlotShown = null; };
 
 // ---------------------------------------------------------------- the transmitter
@@ -300,6 +323,10 @@ function clockTick() {
   const now = correctedNow(), s = slotOf(now);
   const into = (now - slotStart(s)) / 1000;
   $('ft8-clock').textContent = utcLabel(now);
+  // The clock runs from the computer's time either way; nothing decodes until the sound card is open.
+  const idle = !isListening();
+  $('ft8-panel').classList.toggle('idle', idle);
+  $('ft8-idle').hidden = !idle;
   $('ft8-slot').value = into;
   const mine = txEnabled && isEven(s) === txEven;
   $('ft8-slot').title = `${into.toFixed(1)} s into the ${isEven(s) ? '1st' : '2nd'} period${mine ? ' (ours)' : ''}`;
@@ -332,6 +359,7 @@ onSettingsChange((changes) => {
   if ('callsign' in changes || 'ft8Depth' in changes || 'ft8ClockOffset' in changes) sendConfig();
   if ('ft8CqOnly' in changes || 'callsign' in changes) refilter();
   if ('callsign' in changes || 'grid' in changes) showQso();
+  if ('ft8TxHz' in changes) showMarks();
 });
 onTxChange(() => showTxState());
 
@@ -372,7 +400,9 @@ function makeMode(id, title) {
       $('ft8-slot').value = 0;
       active = true;
       clockTick();
+      showMarks();
     },
+    waterfallClick,
     deactivate() {
       active = false;
       enableTx(false);
