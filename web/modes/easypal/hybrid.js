@@ -2,7 +2,7 @@
 // fetch it. Browsers can't speak FTP, so a relay does: the page's own server (serve.mjs) or one
 // on this computer (easypal-relay.mjs), for the page on a static host such as easypal.org.
 import { settings, save, onSettingsChange } from '../../settings.js';
-import { hybridSender, announcedServer } from '../../ops.js';
+import { hybridSender, announcedServer } from './hybrid-format.js';
 import { sendAudio } from '../../transmit.js';
 import { log } from '../../log.js';
 import { $, setStatus } from '../../ui.js';

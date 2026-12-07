@@ -1,5 +1,7 @@
-// Operating aids, as on EasyPal's main window: Tune, CW ID, "Wait TX while QRM" and the station
-// log's ADIF export. No browser APIs, so the tests run in Node.
+// Operating aids the shell shares, as on EasyPal's main window: Tune, CW ID, "Wait TX while QRM",
+// the waterfall's scale and brightness, and text in the waterfall. No browser APIs, so the tests
+// run in Node. The station log's export is in log-format.js; EasyPal's own helpers (text messages,
+// hybrid, BSR/FIX) are in modes/easypal/.
 
 export const SAMPLE_RATE = 48000;
 
@@ -140,118 +142,8 @@ export function bandPowerDb(spectrumDb, hzPerBin, loHz = 300, hiHz = 2700) {
   return n ? 10 * Math.log10(sum / n) : -Infinity;
 }
 
-// ---------------------------------------------------------------- station log
-// Entries: { time (ms), dir: 'rx' | 'tx', kind, callsign, name, snr, freqHz, mode, seconds, note,
-//            source: 'recording' for a file decoded from a recording rather than off the air }
-//   kind: picture | file | hybrid | bsr | fix | receipt | tune | id | message (text: the message)
-// ADIF has no HamDRM mode; QSSTV and most loggers file digital SSTV under SSTV.
-
-const adifField = (tag, value) => {
-  if (value == null || value === '') return '';
-  const s = String(value);
-  return `<${tag}:${new TextEncoder().encode(s).length}>${s} `;
-};
-
-export function bandOf(hz) {
-  const mhz = hz / 1e6;
-  const bands = [[1.8, 2, '160m'], [3.5, 4, '80m'], [5.06, 5.45, '60m'], [7, 7.3, '40m'], [10.1, 10.15, '30m'],
-    [14, 14.35, '20m'], [18.068, 18.168, '17m'], [21, 21.45, '15m'], [24.89, 24.99, '12m'], [28, 29.7, '10m'],
-    [50, 54, '6m'], [144, 148, '2m'], [420, 450, '70cm']];
-  return bands.find(([lo, hi]) => mhz >= lo && mhz <= hi)?.[2] || '';
-}
-
-// Only entries that name another station make a log record: pictures and files received from it,
-// BSRs it sent, and hybrid receipts (it fetched our picture). Not files decoded from a recording.
-// A completed QSO (FT8, FT4: dir 'qso') is a log record too.
-export function loggable(e, myCall = '') {
-  return !!e.callsign && e.callsign.toUpperCase() !== myCall.toUpperCase() && e.source !== 'recording' &&
-    (e.dir === 'qso' || ['picture', 'file', 'hybrid', 'bsr', 'receipt', 'message', 'form'].includes(e.kind));
-}
-
-export function toAdif(entries, { myCall = '', myGrid = '', program = 'EasyPal Next', version = '0.1' } = {}) {
-  const head = `Station log exported by ${program}\n` + adifField('ADIF_VER', '3.1.4') + adifField('PROGRAMID', program) +
-    adifField('PROGRAMVERSION', version) + '<EOH>\n';
-  const recs = entries.filter((e) => loggable(e, myCall)).map((e) => {
-    const d = new Date(e.time).toISOString();
-    if (e.dir === 'qso') return adifQso(e, d, myCall, myGrid);
-    const what = { picture: 'received picture', file: 'received file', hybrid: 'received hybrid picture', bsr: 'BSR for', receipt: 'received our picture', message: 'text message' }[e.kind];
-    return adifField('CALL', e.callsign.toUpperCase()) +
-      adifField('QSO_DATE', d.slice(0, 10).replace(/-/g, '')) + adifField('TIME_ON', d.slice(11, 19).replace(/:/g, '')) +
-      adifField('MODE', 'SSTV') +
-      (e.freqHz ? adifField('FREQ', (e.freqHz / 1e6).toFixed(6)) + adifField('BAND', bandOf(e.freqHz)) : '') +
-      (e.snr != null && Number.isFinite(e.snr) ? adifField('RST_RCVD', `${Math.round(e.snr)}`) : '') +
-      adifField('STATION_CALLSIGN', myCall.toUpperCase()) +
-      adifField('COMMENT', (e.kind === 'message' ? `HamDRM ${what}` : `HamDRM ${what} ${e.name || ''}`.trim()) + (e.mode ? `, ${e.mode}` : '')) + '<EOR>\n';
-  });
-  return head + recs.join('');
-}
-
-// A QSO with reports both ways, as WSJT-X logs it: MODE FT8 (FT4: MODE MFSK, SUBMODE FT4),
-// RST_SENT/RCVD in dB, the grids.
-function adifQso(e, d, myCall, myGrid) {
-  const time = (t) => new Date(t).toISOString().slice(11, 19).replace(/:/g, '');
-  return adifField('CALL', e.callsign.toUpperCase()) +
-    (e.grid ? adifField('GRIDSQUARE', e.grid) : '') +
-    adifField('MODE', e.adifMode || e.kind.toUpperCase()) + (e.adifSubmode ? adifField('SUBMODE', e.adifSubmode) : '') +
-    (e.rstSent ? adifField('RST_SENT', e.rstSent) : '') + (e.rstRcvd ? adifField('RST_RCVD', e.rstRcvd) : '') +
-    adifField('QSO_DATE', d.slice(0, 10).replace(/-/g, '')) + adifField('TIME_ON', time(e.timeOn || e.time)) + adifField('TIME_OFF', time(e.time)) +
-    (e.freqHz ? adifField('FREQ', (e.freqHz / 1e6).toFixed(6)) + adifField('BAND', bandOf(e.freqHz)) : '') +
-    adifField('STATION_CALLSIGN', myCall.toUpperCase()) + (myGrid ? adifField('MY_GRIDSQUARE', myGrid) : '') + '<EOR>\n';
-}
-
-const csvCell = (v) => {
-  const s = v == null ? '' : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
-export function toCsv(entries) {
-  const cols = ['time', 'dir', 'kind', 'callsign', 'name', 'snr', 'freqHz', 'mode', 'seconds', 'note', 'text'];
-  return cols.join(',') + '\n' + entries.map((e) => cols.map((c) => csvCell(c === 'time' ? new Date(e.time).toISOString() : e[c])).join(',')).join('\n') + '\n';
-}
-
-// ---------------------------------------------------------------- text messages
-// EasyPal's "Send Text" goes out as an ordinary file whose name ends in "-chat.chat"; EasyPal and
-// QSSTV show a received .chat or .txt file as a message instead of a picture. The EasyPal binary
-// builds the name from FormatDateTime('ddd-dd-mmm-yyy-hh-mm') and puts "de <call>" in the text.
-// We add seconds to the name: the transport ID is a hash of the name, and two messages in the same
-// minute must not look like one file to a receiver. Receivers go by the ".chat" suffix only.
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const two = (n) => String(n).padStart(2, '0');
-
-export const MAX_MESSAGE = 2000;   // characters
-
-export function chatFileName(date = new Date()) {
-  const d = date;
-  return `${DAYS[d.getUTCDay()]}-${two(d.getUTCDate())}-${MONTHS[d.getUTCMonth()]}-${d.getUTCFullYear()}-` +
-    `${two(d.getUTCHours())}-${two(d.getUTCMinutes())}-${two(d.getUTCSeconds())}-chat.chat`;
-}
-
-export const isMessageFile = (name) => /\.(chat|txt)$/i.test(name || '');
-
-// "de CALL" line, then the text, CRLF line ends (EasyPal is a Windows program). Plain ASCII stays
-// ASCII; anything else goes as UTF-8, which old EasyPal shows as odd characters.
-export function encodeMessage(callsign, text) {
-  const body = `de ${callsign}\r\n${text.replace(/\r?\n/g, '\r\n').trimEnd()}\r\n`;
-  return new TextEncoder().encode(body);
-}
-
-// Bytes -> text. UTF-8 if it is valid UTF-8, else Windows-1252 (what EasyPal, a Delphi 7 program,
-// writes). A first line "de <the sender's call>" is dropped: the page shows the callsign anyway.
-export function decodeMessage(bytes, callsign = '') {
-  let text;
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  } catch {
-    text = new TextDecoder('windows-1252').decode(bytes);
-  }
-  text = text.replace(/\r\n?/g, '\n').replace(/\0+$/, '').trim();
-  const first = text.split('\n', 1)[0].trim();
-  if (/^de\s+\S+$/i.test(first) && (!callsign || first.slice(3).trim().toUpperCase() === callsign.toUpperCase())) {
-    text = text.slice(text.indexOf('\n') + 1 || text.length).trim();
-  }
-  return text;
-}
+// bandOf lives in log-format.js; modes/ft8/index.js still imports it from here.
+export { bandOf } from './log-format.js';
 
 // ---------------------------------------------------------------- waterfall scale and marks
 // The waterfall shows 0 to 3 kHz across its width. A click or hover at x of a width-pixel
@@ -343,45 +235,4 @@ export function waterfallPcm(bitmap, { loHz = 600, hiHz = 2400, rowSeconds = 0.1
   const pcm = new Int16Array(out.length);
   for (let i = 0; i < out.length; i++) pcm[i] = Math.max(-32767, Math.min(32767, Math.round(out[i] * k * 32767)));
   return pcm;
-}
-
-// ---------------------------------------------------------------- hybrid
-// Hybrid files are named "de_<call>-<n>-<name>" (EasyPal; "/" in the call is sent as "-").
-// Returns the sender's callsign, or '' if the name isn't in that form.
-export function hybridSender(remoteName) {
-  const m = /^\.?de_(.+?)-\d+-./i.exec(remoteName || '');
-  return m ? m[1].toUpperCase() : '';
-}
-
-// The server an announcement named, in the form our own server setting takes: the announcement's
-// directory ends in HybridFiles1, which the relay adds back itself.
-export function announcedServer(req) {
-  return {
-    host: String(req.host || ''), port: Number(req.port) || 21,
-    user: String(req.user || ''), password: String(req.password || ''),
-    directory: String(req.directory || '').replace(/^\/+|\/+$/g, '').replace(/\/?HybridFiles1$/i, ''),
-  };
-}
-
-// ---------------------------------------------------------------- BSR / FIX
-// The mode a FIX goes out in, as EasyPal's BSR menu sets it:
-//  - 'auto' ("BSR Mode Automatic", EasyPal's default): the mode the BSR names, which is the mode
-//    the asking station received the file in; our original mode if the BSR names none.
-//  - 'user' ("BSR Mode User Select"): our current TX mode, except that a FIX may not use a higher
-//    QAM than the request; then it goes out as 'auto' does ("FIX will be sent in AUTO mode").
-// Reed-Solomon coding stays as sent: the segments asked for are segments of the coded file.
-// requested: the BSR's mode or null; sent: the original send's options; mine: our TX options.
-const MODE_KEYS = ['mode', 'qam', 'bandwidth', 'interleave', 'protection'];
-const pickMode = (o) => Object.fromEntries(MODE_KEYS.map((k) => [k, Number(o?.[k]) || 0]));
-// segmentSize: the BSR's segment size; the FIX cuts the file the same way, so in another mode the
-// numbers it asks for still mean the same bytes.
-export function fixMode(bsrMode, requested, sent, mine, segmentSize = 0) {
-  const asked = pickMode(requested || sent);
-  let mode = asked, note = '';
-  if (bsrMode === 'user') {
-    const own = pickMode(mine);
-    if (own.qam > asked.qam) note = `${[4, 16, 64][own.qam]}-QAM is higher than the BSR's ${[4, 16, 64][asked.qam]}-QAM, so the FIX goes in the BSR's mode`;
-    else mode = own;
-  }
-  return { opts: { ...sent, ...mode, ...(segmentSize > 0 ? { segmentSize } : {}) }, note };
 }

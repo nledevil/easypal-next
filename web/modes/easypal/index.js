@@ -7,7 +7,7 @@ import { currentFrequency, onFrequency } from '../../ptt.js';
 import { preparePicture, expandTemplate } from '../../picture.js';
 import { isFormFile, decodeForm } from '../../forms.js';
 import { addSent } from '../../store.js';
-import { isMessageFile, decodeMessage } from '../../ops.js';
+import { isMessageFile, decodeMessage } from './messages-format.js';
 import { SAMPLE_RATE, pcmToFloat, wavBlob, decodeAudioFile } from '../../audio.js';
 import { sendAudio, transmitting, stopTransmitting, onTxChange, idExtras } from '../../transmit.js';
 import { log } from '../../log.js';

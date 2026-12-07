@@ -1,7 +1,7 @@
 // EasyPal's text messages (Send Text, .chat files). They are kept in the station log (kind
 // 'message'); this shows the last 100 as a conversation.
 import { settings } from '../../settings.js';
-import { chatFileName, encodeMessage } from '../../ops.js';
+import { chatFileName, encodeMessage } from './messages-format.js';
 import { SAMPLE_RATE } from '../../audio.js';
 import { sendAudio, transmitting } from '../../transmit.js';
 import { onLogChange } from '../../log.js';

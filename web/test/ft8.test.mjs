@@ -4,7 +4,7 @@ import { encodeFT8, decodeFT8, decodeFT4, HashCallBook } from '../modes/ft8/vend
 import { PROTOCOLS, DIALS, txHzFor, slotOf, slotStart, isEven, txSlot, utcLabel, clockError } from '../modes/ft8/slots.js';
 import { parse, answer, step, sent, messages, newQso, fmtReport, grid4 } from '../modes/ft8/qso.js';
 import { encode, encodePcm, onAir, sameText } from '../modes/ft8/signal.js';
-import { bandOf } from '../ops.js';
+import { bandOf } from '../log-format.js';
 import { baseCall, isWorkedEntry, workedIndex, addWorked, workedStatus, workedTitle } from '../modes/ft8/worked.js';
 
 let failures = 0;
