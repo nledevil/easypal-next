@@ -3,11 +3,15 @@
 //             { id, name, callsign, time (ms), data: Blob, preview: Blob | null }
 //   sent:     the last files we transmitted, so a BSR (request for missing segments) can be
 //             answered with a FIX later. { transportId, name, bytes: Uint8Array, opts, time }
+//   recent:   the pictures and files we sent lately, as picked (before scaling), for the Transmit
+//             panel's Recent row (EasyPal's list of sent pictures). { id, name, data: Blob,
+//             thumb: Blob | null, time }; the newest KEEP_RECENT, one per name and size.
 //   log:      the station log, one entry per transmission or reception (see ops.js for fields),
 //             the newest KEEP_LOG kept.
 const DB = 'easypal-next';
 const KEEP_SENT = 20;
 const KEEP_LOG = 5000;
+const KEEP_RECENT = 8;
 
 let dbPromise = null;
 let blockedHandler = () => {};
@@ -17,7 +21,7 @@ export function onStoreBlocked(fn) { blockedHandler = fn; }
 
 function db() {
   dbPromise ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 3);
+    const req = indexedDB.open(DB, 4);
     // An older version of the page in another tab holds the database open; the upgrade (and every
     // read and write) waits until it closes. Say so rather than hang without a word.
     // Chrome doesn't always fire "blocked" (not when the old tab is in the background), so also
@@ -31,6 +35,7 @@ function db() {
       if (!d.objectStoreNames.contains('received')) d.createObjectStore('received', { keyPath: 'id', autoIncrement: true });
       if (!d.objectStoreNames.contains('sent')) d.createObjectStore('sent', { keyPath: 'transportId' });
       if (!d.objectStoreNames.contains('log')) d.createObjectStore('log', { keyPath: 'id', autoIncrement: true });
+      if (!d.objectStoreNames.contains('recent')) d.createObjectStore('recent', { keyPath: 'id', autoIncrement: true });
     };
     req.onsuccess = () => {
       const d = req.result;
@@ -66,6 +71,23 @@ export async function addSent(rec) {
   all.sort((a, b) => b.time - a.time);
   for (const old of all.slice(KEEP_SENT)) await tx('sent', 'readwrite', (s) => s.delete(old.transportId));
 }
+
+// A file sent again moves to the front instead of appearing twice. Returns the list, newest first.
+export async function addRecent(rec) {
+  const all = await tx('recent', 'readonly', (s) => s.getAll());
+  for (const old of all.filter((r) => r.name === rec.name && r.data.size === rec.data.size)) {
+    await tx('recent', 'readwrite', (s) => s.delete(old.id));
+  }
+  await tx('recent', 'readwrite', (s) => s.add(rec));
+  return trimRecent();
+}
+async function trimRecent() {
+  const all = (await tx('recent', 'readonly', (s) => s.getAll())).sort((a, b) => b.time - a.time);
+  for (const old of all.slice(KEEP_RECENT)) await tx('recent', 'readwrite', (s) => s.delete(old.id));
+  return all.slice(0, KEEP_RECENT);
+}
+export const allRecent = () => trimRecent();
+export const deleteRecent = (id) => tx('recent', 'readwrite', (s) => s.delete(id));
 
 export const findSent = (transportId) => tx('sent', 'readonly', (s) => s.get(transportId));
 

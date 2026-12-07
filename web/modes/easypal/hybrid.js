@@ -75,6 +75,7 @@ const toBase64 = (bytes) => {
   return btoa(s);
 };
 
+// Returns true once the announcement went out in full.
 export async function transmitHybrid(p) {
   if (!settings.callsign) return sendAudio(p);   // says what is missing
   const server = hybridServer();
@@ -88,6 +89,7 @@ export async function transmitHybrid(p) {
   if (!(await sendAudio(p))) return;
   save({ hybridCount: settings.hybridCount + 1 });   // the next send gets a new name
   watchReceipts(server, p.name);
+  return true;
 }
 
 // Stations that fetched the picture leave a note on the server; check for 10 minutes.

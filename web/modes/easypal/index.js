@@ -18,6 +18,7 @@ import { hybridConfigured, hybridServer, fileSafe, transmitHybrid, fetchHybrid, 
 import { onBsrReceived, showIncomplete } from './bsr.js';
 import { showMessageSend } from './messages.js';
 import { viewForm, formSummary, showFormSend } from './forms-panel.js';
+import { fileFromReceived, useForTx, rememberSent, loadRecent } from './resend.js';
 
 const TRANSMIT_TITLE = $('transmit').title;   // the page's tooltip, put back once a callsign is set
 
@@ -203,7 +204,7 @@ async function prepareTx() {
       : await encode(pic.bytes, name, opts);
     if (seq !== prepareSeq) return;   // superseded by a newer change
     prepared = {
-      ...pic, name, pcm, transportId, opts, hybrid, seconds: pcm.length / SAMPLE_RATE, preparedAt: Date.now(),
+      ...pic, name, pcm, transportId, opts, hybrid, source: file, seconds: pcm.length / SAMPLE_RATE, preparedAt: Date.now(),
       kind: hybrid ? 'hybrid' : pic.width ? 'picture' : 'file',
       mode: hybrid ? 'E/4-QAM announcement' : modeName(opts) + (opts.reedSolomon ? ` RS${opts.reedSolomon}` : ''),
     };
@@ -265,8 +266,12 @@ async function transmitPrepared() {
   }
   const p = prepared;   // a settings change during TX re-prepares; keep what we started
   if (!p) return;
-  if (p.hybrid) return transmitHybrid(p);
+  if (p.hybrid) {
+    if (await transmitHybrid(p)) rememberSent(p.source);
+    return;
+  }
   if (await sendAudio(p)) {
+    rememberSent(p.source);
     // Keep it, so a BSR for it can be answered with a FIX.
     addSent({ transportId: p.transportId, name: p.name, bytes: p.bytes, opts: p.opts, time: Date.now() })
       .catch((err) => console.warn('not kept for FIX:', err));
@@ -361,6 +366,15 @@ onSettingsChange((changes) => {
   if ('overlayOn' in changes) $('overlay-options').hidden = !settings.overlayOn;
 });
 onFrequency(() => { if (overlayHas('freq')) prepareTxSoon(); });
+
+// EasyPal's ">>Tx": a received picture or file into the Transmit panel, to send on or back.
+addGalleryLink({
+  test: (rec) => !isFormFile(rec.name) && !isMessageFile(rec.name),
+  text: 'send again',
+  title: 'Put this in the Transmit panel, to send it on (EasyPal\'s >>Tx)',
+  open: (rec) => useForTx(fileFromReceived(rec), `${rec.name} from ${rec.callsign || 'unknown'} is in the Transmit panel`),
+});
+loadRecent();
 
 addGalleryLink({
   test: (rec) => isFormFile(rec.name),

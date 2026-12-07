@@ -7,7 +7,7 @@ import { $ } from './ui.js';
 
 export const IMAGE_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp' };
 
-const links = [];   // { test(rec), text, open(rec) }
+const links = [];   // { test(rec), text, title?, open(rec) }
 export function addGalleryLink(link) { links.push(link); }
 
 // rec: { name, callsign, time, freqHz, data: Blob, preview: Blob | null }
@@ -39,7 +39,7 @@ function showInGallery(rec) {
   fig.querySelector('span').textContent = rec.callsign || '?';
   Object.assign(fig.querySelector('a.save'), { href: url, download: rec.name });
   for (const link of links.filter((l) => l.test(rec))) {
-    const a = Object.assign(document.createElement('a'), { href: '#', textContent: link.text });
+    const a = Object.assign(document.createElement('a'), { href: '#', textContent: link.text, title: link.title || '' });
     a.onclick = (e) => { e.preventDefault(); link.open(rec); };
     fig.querySelector('a.save').before(a, ' · ');
   }

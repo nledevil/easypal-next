@@ -137,6 +137,18 @@ dialog.setup[open] { display: flex; flex-direction: column; gap: 10px; }
 dialog.setup::backdrop { background: rgba(0, 0, 0, 0.45); }
 .setup-head { position: sticky; top: 0; z-index: 1; background: var(--panel); padding: 14px 0 8px; border-bottom: 1px solid var(--line); }
 #received-panel .gallery { max-height: 640px; overflow-y: auto; align-content: start; }
+/* The Recent row: what was sent lately, to pick again. */
+.recent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.recent-item { position: relative; display: inline-flex; }
+.recent-pick { padding: 0; height: 52px; min-width: 52px; max-width: 140px; border: 1px solid var(--line); background: var(--bg); color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.recent-pick:not(:has(img)) { padding: 0 8px; }
+.recent-pick img { height: 50px; display: block; }
+.recent-pick:hover { border-color: var(--accent); }
+.recent-del { position: absolute; top: -6px; right: -6px; padding: 0; width: 18px; height: 18px; min-height: 0; border-radius: 50%; font-size: 12px; line-height: 1;
+  background: var(--panel); color: var(--muted); border: 1px solid var(--line); opacity: 0; }
+.recent-item:hover .recent-del, .recent-del:focus { opacity: 1; }
+@media (pointer: coarse) { .recent-del { opacity: 1; } }
 details.more > summary { cursor: pointer; font-size: 13px; color: var(--muted); }
 details.more[open] { display: flex; flex-direction: column; gap: 8px; }
 details.more[open] > summary { margin-bottom: 2px; }
