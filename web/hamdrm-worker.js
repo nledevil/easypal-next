@@ -13,6 +13,9 @@
 //      {type:'encodeHybrid', id, name, server, callsign}  -> result: {pcm, transportId}, the announcement
 //      {type:'hybrid', enabled}                        act on hybrid announcements (default off)
 //      {type:'hybridData', bytes: Uint8Array | null}   the file a hybridRequest asked for, or null
+//      {type:'replay', id}                             decode the last reception again (EasyPal's Replay RX)
+//                                                      -> result: {seconds}; its files arrive as usual
+//      {type:'lastRx', id}                             -> result: Int16Array 48 kHz, the last reception, or null
 // out: {type:'ready', sampleRate}
 //      {type:'file', name, callsign, data: Uint8Array, preview?: Blob}   preview: PNG of a JPEG 2000 picture
 //      {type:'progress', name, callsign, received, total, preview?: Blob}   file being received;
@@ -21,16 +24,20 @@
 //      {type:'hybridRequest', host, port, user, password, directory, remoteName, snr}
 //            a hybrid announcement: fetch the file, then answer with hybridData
 //      {type:'status', text}
-//      {type:'stats', snr, sync}
+//      {type:'stats', snr, sync, recording, recorded}   recording: a reception is being kept now;
+//                                                         recorded: seconds of the last one kept
 //      {type:'result', id, value} | {type:'error', id, message}
 
 import createHamdrm from './wasm/hamdrm.mjs';
+import { RxRecorder, int16ToFloat } from './rx-recorder.js';
 
 const m = await createHamdrm();
 let rx = null;
 let lastStats = 0;
 let txActive = false;
 let hybridEnabled = false;
+// Only live sound-card audio is recorded: not recordings, self-tests or replays.
+const recorder = new RxRecorder({ sampleRate: m.sampleRate });
 
 // EasyPal sends pictures as JPEG 2000, which browsers cannot show: decode them to PNG here.
 async function jp2Preview(name, data) {
@@ -90,15 +97,29 @@ function newReceiver() {
   );
 }
 
-function pushRx(samples) {
+function pushRx(samples, live = false) {
   if (txActive) return;   // our own signal coming back through the radio's monitor
   if (!rx) newReceiver();
   rx.push(samples);
+  if (live) recorder.push(samples, rx.frameSync());
   const now = performance.now();
   if (now - lastStats > 250) {
     lastStats = now;
-    postMessage({ type: 'stats', snr: rx.snr(), sync: rx.frameSync() });
+    postMessage({ type: 'stats', snr: rx.snr(), sync: rx.frameSync(), recording: recorder.active, recorded: recorder.lastSeconds });
   }
+}
+
+// Replay RX: a fresh receiver decodes the last reception, then carries on with live audio (so a
+// file it got only part of can still be asked for with a BSR). Live audio arriving meanwhile
+// waits in this worker's message queue and follows the replay.
+function replay() {
+  if (recorder.active) throw new Error('A reception is still being recorded: replay it when it ends.');
+  const pcm = recorder.last;
+  if (!pcm) throw new Error('Nothing received yet.');
+  newReceiver();
+  for (let i = 0; i < pcm.length; i += 4800) rx.push(int16ToFloat(pcm.subarray(i, i + 4800)));
+  rx.push(new Float32Array(m.sampleRate * 3));   // flush
+  return { seconds: recorder.lastSeconds, truncated: recorder.truncated };
 }
 
 function reply(id, fn) {
@@ -118,7 +139,7 @@ onmessage = (e) => {
       pushRx(msg.samples);
       break;
     case 'rxPort':
-      e.ports[0].onmessage = (p) => pushRx(p.data);
+      e.ports[0].onmessage = (p) => pushRx(p.data, true);
       break;
     case 'resetRx':
       newReceiver();
@@ -144,6 +165,12 @@ onmessage = (e) => {
       break;
     case 'hybridData':
       rx?.hybridDownloadFinished(msg.bytes ?? null);
+      break;
+    case 'replay':
+      reply(msg.id, replay);
+      break;
+    case 'lastRx':
+      reply(msg.id, () => recorder.last?.slice() ?? null);   // a copy: the reply transfers it
       break;
     case 'encodeJp2':
       reply(msg.id, () => {

@@ -23,7 +23,7 @@ const fileWaiters = [];             // resolvers waiting for the next received f
 let nextId = 1;
 let modemReady = false;
 let rxStats = { snr: 0, sync: false, time: 0 };   // latest from the receiver
-let rxSource = 'air';   // 'air' (sound card), 'recording' (a file being decoded) or 'selftest'
+let rxSource = 'air';   // 'air' (sound card), 'recording' (a file being decoded), 'replay' (Replay RX) or 'selftest'
 
 worker.onmessage = (e) => {
   const msg = e.data;
@@ -62,6 +62,7 @@ worker.onmessage = (e) => {
       $('snr').textContent = msg.snr > 0 ? msg.snr.toFixed(1) : '–';
       $('sync').classList.toggle('on', msg.sync);
       rxStats = { snr: msg.snr, sync: msg.sync, time: performance.now() };
+      showReplay(msg);
       break;
     case 'result':
       pending.get(msg.id)?.resolve(msg.value);
@@ -337,6 +338,53 @@ $('wav-file').onchange = async (e) => {
   e.target.value = '';
 };
 
+// ---------------------------------------------------------------- Replay RX
+// The worker keeps the audio of the last reception heard while listening (see rx-recorder.js).
+let replayState = { recording: false, recorded: 0 };
+
+function showReplay({ recording = false, recorded = 0 }) {
+  if (recording === replayState.recording && recorded === replayState.recorded) return;
+  replayState = { recording, recorded };
+  const btn = $('replay-rx');
+  btn.disabled = recording || !recorded || rxSource !== 'air';
+  btn.textContent = recorded ? `Replay RX (${fmtTime(recorded)})` : 'Replay RX';
+  const save = $('save-rx');
+  save.hidden = !recorded;
+  if (save.href) URL.revokeObjectURL(save.href);
+  save.removeAttribute('href');   // made when clicked, so a long recording isn't copied every time
+}
+
+$('replay-rx').onclick = async () => {
+  const btn = $('replay-rx');
+  btn.disabled = true;
+  hideProgress();
+  completedName = null;
+  setStatus('rx-status', `Replaying the last reception (${fmtTime(replayState.recorded)})…`);
+  rxSource = 'replay';
+  const got = nextFile(4000);
+  try {
+    const r = await request({ type: 'replay' });
+    const f = await got.catch(() => null);
+    if (!f) setStatus('rx-status', `Replay of ${fmtTime(r.seconds)} finished: no complete file. Use "Ask for missing parts" if part of one came in.`);
+    else if (r.truncated) setStatus('rx-status', `Replayed ${f.name}, but the recording stopped at ${fmtTime(r.seconds)}.`);
+  } catch (err) {
+    setStatus('rx-status', err.message, 'bad');
+  } finally {
+    setTimeout(() => { rxSource = 'air'; btn.disabled = replayState.recording || !replayState.recorded; }, 1000);
+  }
+};
+
+$('save-rx').onclick = async (e) => {
+  const a = $('save-rx');
+  if (a.href) return;   // already made: let the browser save it
+  e.preventDefault();
+  const pcm = await request({ type: 'lastRx' });
+  if (!pcm) return;
+  a.href = URL.createObjectURL(wavBlob(pcm));
+  a.download = `rx-${new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')}Z.wav`;
+  a.click();
+};
+
 // ---------------------------------------------------------------- file being received
 let completedName = null;
 
@@ -374,8 +422,10 @@ function hideProgress() {
 
 // ---------------------------------------------------------------- gallery
 async function onReceived(msg) {
-  const fromRecording = rxSource === 'recording' ? { source: 'recording', note: 'from a recording' } : {};
-  const snr = rxStats.snr > 0 ? Math.round(rxStats.snr * 10) / 10 : null;
+  const fromRecording = rxSource === 'recording' ? { source: 'recording', note: 'from a recording' }
+    : rxSource === 'replay' ? { source: 'replay', note: 'replayed' } : {};
+  // A replay's SNR isn't known: the meter shows the live audio's.
+  const snr = rxStats.snr > 0 && rxSource !== 'replay' ? Math.round(rxStats.snr * 10) / 10 : null;
   const freqHz = rxSource === 'air' ? currentFrequency() || null : null;
   // A text message (EasyPal's .chat, or any .txt): show it under Messages. A .chat file is only a
   // message; a .txt file is also a file someone sent, so it goes to the gallery as well.
