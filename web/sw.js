@@ -7,8 +7,13 @@ const CACHE = 'easypal-next';
 // Everything the page needs, saved on install. test/pwa.test.mjs checks this against the page.
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
-  'app.js', 'cat.js', 'forms.js', 'ops.js', 'picture.js','rx-recorder.js', 'ptt.js', 'settings.js', 'store.js',
-  'hamdrm-worker.js', 'capture-worklet.js', 'wasm/hamdrm.mjs', 'wasm/hamdrm.wasm',
+  // the shell
+  'app.js', 'ui.js', 'audio.js', 'transmit.js', 'log.js', 'gallery.js', 'station.js', 'capture-worklet.js',
+  'cat.js', 'forms.js', 'ops.js', 'picture.js', 'ptt.js', 'settings.js', 'store.js',
+  // the EasyPal mode
+  'modes/easypal/index.js', 'modes/easypal/defaults.js', 'modes/easypal/modem.js', 'modes/easypal/hybrid.js',
+  'modes/easypal/bsr.js', 'modes/easypal/messages.js', 'modes/easypal/forms-panel.js',
+  'modes/easypal/hamdrm-worker.js', 'modes/easypal/rx-recorder.js', 'wasm/hamdrm.mjs', 'wasm/hamdrm.wasm',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
 

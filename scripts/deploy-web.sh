@@ -4,7 +4,7 @@
 # wasm-dir: where hamdrm.mjs and hamdrm.wasm are (default modem/build-wasm).
 # target:   rsync destination (default $DEPLOY_TARGET, else ubuntu@easypal.org:/var/www/easypal.org/www/app/).
 #           The CI deploy key is locked to the app folder by rrsync, so CI passes "ubuntu@easypal.org:".
-# Only the page goes up: web/*.html, *.css, *.js, the manifest and icons/. The .mjs files in web/ (dev server, hybrid relay,
+# Only the page goes up: web/*.html, *.css, *.js, the manifest, icons/ and modes/ (each mode's .js). The .mjs files in web/ (dev server, hybrid relay,
 # FTP client) run under Node and stay off the site. Files in app/ that are no longer part of the
 # page are deleted. DRY_RUN=1 shows what would change without changing it.
 set -euo pipefail
@@ -19,14 +19,17 @@ stage="$(mktemp -d)"; trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/wasm"
 cp "$root"/web/*.html "$root"/web/*.css "$root"/web/*.js "$root"/web/*.webmanifest "$stage/"
 cp -R "$root/web/icons" "$stage/icons"
+(cd "$root/web" && find modes -name '*.js' -not -path '*/test/*' | while read -r f; do mkdir -p "$stage/$(dirname "$f")"; cp "$f" "$stage/$f"; done)
 # The hybrid relay people run on their own computer (easypal.org runs none), as one file.
 node "$root/scripts/bundle-relay.mjs" "$stage/easypal-relay.mjs"
 node --check "$stage/easypal-relay.mjs"
 cp "$wasm/hamdrm.mjs" "$wasm/hamdrm.wasm" "$stage/wasm/"
-# Every module the page imports must be in the upload.
-for m in $(grep -hoE "(from |new URL\()'\./[^']+'" "$stage"/*.js | grep -oE "\./[^']+" | sort -u); do
-  [ -f "$stage/$m" ] || { echo "the page imports $m but it is not staged" >&2; exit 1; }
-done
+# Every module the page imports must be in the upload (paths are relative to the importing file).
+while read -r js; do
+  for m in $(grep -hoE "(from |import |new URL\()'\.\.?/[^']+'" "$js" | grep -oE "\.\.?/[^']+" | sort -u); do
+    [ -f "$(dirname "$js")/$m" ] || { echo "${js#"$stage"/} imports $m but it is not staged" >&2; exit 1; }
+  done
+done < <(find "$stage" -name '*.js')
 # Every file the service worker saves for offline use must be in the upload too.
 for f in $(grep -oE "'[^']+'" "$stage/sw.js" | sed -n "/'\.\/'/,/icon-maskable/p" | tr -d "'"); do
   [ "$f" = ./ ] || [ -f "$stage/$f" ] || { echo "sw.js saves $f but it is not staged" >&2; exit 1; }

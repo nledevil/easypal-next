@@ -28,7 +28,7 @@
 //                                                         recorded: seconds of the last one kept
 //      {type:'result', id, value} | {type:'error', id, message}
 
-import createHamdrm from './wasm/hamdrm.mjs';
+import createHamdrm from '../../wasm/hamdrm.mjs';
 import { RxRecorder, int16ToFloat } from './rx-recorder.js';
 
 const m = await createHamdrm();

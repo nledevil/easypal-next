@@ -1,6 +1,6 @@
 // Replay RX through the WebAssembly build, in memory:  node replay.mjs <hamdrm.mjs>
 // Plays noise, a transmission and more noise into a receiver as live audio, with the page's
-// recorder keeping the reception (web/rx-recorder.js), then decodes the recording again with a
+// recorder keeping the reception (web/modes/easypal/rx-recorder.js), then decodes the recording again with a
 // fresh receiver, as the worker's Replay RX does.
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 const [modPath] = process.argv.slice(2);
 const m = await (await import(pathToFileURL(modPath).href)).default();
 const { RxRecorder, int16ToFloat } = await import(
-  pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), '../../../web/rx-recorder.js')).href);
+  pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), '../../../web/modes/easypal/rx-recorder.js')).href);
 let failures = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };
 const same = (a, b) => a && a.length === b.length && a.every((v, i) => v === b[i]);

@@ -1,0 +1,79 @@
+// Received files, kept in the browser (IndexedDB). JPEG 2000 pictures come with a PNG preview made
+// by the mode's worker. Modes add files with addToGallery, and can add links to a file's card
+// (addGalleryLink: EasyPal's "open form").
+import { formatFrequency } from './cat.js';
+import { addReceived, allReceived, deleteReceived, clearReceived } from './store.js';
+import { $ } from './ui.js';
+
+export const IMAGE_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp' };
+
+const links = [];   // { test(rec), text, open(rec) }
+export function addGalleryLink(link) { links.push(link); }
+
+// rec: { name, callsign, time, freqHz, data: Blob, preview: Blob | null }
+export async function addToGallery(rec) {
+  try {
+    rec.id = await addReceived(rec);
+  } catch (err) {
+    console.warn('gallery not saved:', err);   // still show it
+  }
+  showInGallery(rec);
+  return rec;
+}
+
+function showInGallery(rec) {
+  const gallery = $('gallery');
+  gallery.querySelector('.hint')?.remove();
+  const ext = rec.name.split('.').pop().toLowerCase();
+  const file = new Blob([rec.data], { type: IMAGE_TYPES[ext] || 'application/octet-stream' });
+  const url = URL.createObjectURL(file);
+  // preview: PNG the worker made from a JPEG 2000 picture; "save" still gives the file as received.
+  const imgUrl = rec.preview ? URL.createObjectURL(rec.preview) : IMAGE_TYPES[ext] ? url : null;
+  const fig = document.createElement('figure');
+  const when = new Date(rec.time);
+  const time = when.toISOString().slice(0, 16).replace('T', ' ') + 'Z';
+  fig.innerHTML = (imgUrl ? `<a class="open" target="_blank"><img alt=""></a>` : '<div class="nofile">file</div>') +
+    `<figcaption><b></b><br>de <span></span> · ${time}${rec.freqHz ? ' · ' + formatFrequency(rec.freqHz) : ''}<br><a class="save" download>save</a> · <a class="del" href="#">delete</a></figcaption>`;
+  if (imgUrl) { fig.querySelector('img').src = imgUrl; fig.querySelector('a.open').href = imgUrl; }
+  fig.querySelector('b').textContent = rec.name;
+  fig.querySelector('span').textContent = rec.callsign || '?';
+  Object.assign(fig.querySelector('a.save'), { href: url, download: rec.name });
+  for (const link of links.filter((l) => l.test(rec))) {
+    const a = Object.assign(document.createElement('a'), { href: '#', textContent: link.text });
+    a.onclick = (e) => { e.preventDefault(); link.open(rec); };
+    fig.querySelector('a.save').before(a, ' · ');
+  }
+  fig.querySelector('a.del').onclick = async (e) => {
+    e.preventDefault();
+    if (rec.id != null) await deleteReceived(rec.id);
+    URL.revokeObjectURL(url);
+    if (imgUrl && imgUrl !== url) URL.revokeObjectURL(imgUrl);
+    fig.remove();
+    updateGalleryCount();
+  };
+  gallery.prepend(fig);
+  updateGalleryCount();
+}
+
+function updateGalleryCount() {
+  const n = $('gallery').querySelectorAll('figure').length;
+  $('gallery-count').textContent = n ? `${n} file${n === 1 ? '' : 's'}, kept in this browser` : '';
+  $('gallery-clear').disabled = n === 0;
+  if (!n && !$('gallery').querySelector('.hint')) $('gallery').innerHTML = '<p class="hint">Nothing received yet.</p>';
+}
+
+$('gallery-clear').onclick = async () => {
+  if (!confirm('Delete every received file from this browser?')) return;
+  await clearReceived();
+  $('gallery').innerHTML = '';
+  updateGalleryCount();
+};
+
+export async function loadGallery() {
+  try {
+    for (const rec of await allReceived()) showInGallery(rec);
+  } catch (err) {
+    console.warn('gallery not loaded:', err);
+  }
+}
+

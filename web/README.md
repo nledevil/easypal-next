@@ -73,9 +73,24 @@ DEPLOY_SSH="ssh -i ~/.ssh/id_rsa_sandbox_prod" scripts/deploy-web.sh
 
 ## Files
 
-- `app.js`, `index.html`, `style.css`: the UI.
-- `hamdrm-worker.js`: loads `hamdrm.mjs` and runs the receiver, the modem encoder and the JPEG 2000 codec off the main thread. It ignores incoming audio while we transmit, so our own signal isn't decoded back through the radio's monitor.
-- `rx-recorder.js`: Replay RX's recorder, which the worker feeds with live audio only (not recordings, self-tests or replays). A "reception" with under 3 s of sync is dropped and the previous one kept, because noise, or sync left over from a self-test, can give a moment of false sync. `node web/test/rx-recorder.test.mjs` checks where receptions start and end, the pre-roll and tail, sync blips, the 8-minute cap and clipping; `node modem/wasm/test/replay.mjs modem/build-wasm/hamdrm.mjs` records a transmission between two stretches of noise through the real modem and decodes the recording again.
+The page is a **shell** with the digital **modes** plugged in. The shell handles what every mode needs: sound card, waterfall, PTT and CAT, sending audio (with wait-while-busy, CW ID and waterfall text), the station log, received files and station setup. Each mode lives in `modes/<id>/` and default-exports an object of hooks the shell calls (`app.js` lists them): `init()`, `attachInput(port)` for live audio, `signalPresent()` for wait-while-busy, `txActive(on)`, and `logLabels`. A mode sends with `sendAudio()`, logs with `log()`, keeps files with `addToGallery()` and declares its settings with `addDefaults()`. Only EasyPal exists so far, so it is always active and its panels always show. A mode switcher, and showing each mode's panels only while it is active, come with the second mode.
+
+The shell:
+
+- `app.js`, `index.html`, `style.css`: the page, and start-up: it plugs in the modes, then About and offline/install.
+- `ui.js`: small helpers (`$`, status lines, times, the header pill).
+- `audio.js`: the audio context and output device, live input from the sound card (handed to the active mode), the waterfall, the channel monitor, and WAV and audio-file helpers.
+- `transmit.js`: `sendAudio()`: PTT, wait while busy, CW ID and waterfall text around a transmission, logging it; also Tune, CW ID and waterfall text on their own. Buttons with class `needs-tx` are disabled during a transmission, and modes hear about it with `onTxChange()`.
+- `log.js`: the station log, its exports, and the words for each kind of entry (`addLogLabels()`, from each mode).
+- `gallery.js`: received files. Modes add files with `addToGallery()` and links on a file's card with `addGalleryLink()`.
+- `station.js`: station setup: callsign, TX level, PTT and CAT.
+
+The EasyPal mode (`modes/easypal/`):
+
+- `index.js`: receive (live, from a recording, Replay RX, the progress strip, received files sorted into messages, forms and the gallery), picture preparation and transmit, the self-test, and the mode object.
+- `defaults.js`: its settings. `modem.js`: the worker, its requests and the receiver's state. `hybrid.js`: hybrid mode and the FTP relay. `bsr.js`: BSR and FIX. `messages.js`: text messages. `forms-panel.js`: the Forms panel.
+- `hamdrm-worker.js` (in `modes/easypal/`): loads `hamdrm.mjs` and runs the receiver, the modem encoder and the JPEG 2000 codec off the main thread. It ignores incoming audio while we transmit, so our own signal isn't decoded back through the radio's monitor.
+- `rx-recorder.js` (in `modes/easypal/`): Replay RX's recorder, which the worker feeds with live audio only (not recordings, self-tests or replays). A "reception" with under 3 s of sync is dropped and the previous one kept, because noise, or sync left over from a self-test, can give a moment of false sync. `node web/test/rx-recorder.test.mjs` checks where receptions start and end, the pre-roll and tail, sync blips, the 8-minute cap and clipping; `node modem/wasm/test/replay.mjs modem/build-wasm/hamdrm.mjs` records a transmission between two stretches of noise through the real modem and decodes the recording again.
 - `capture-worklet.js`: AudioWorklet that sends sound-card audio to the worker in 100 ms chunks, resampling to 48 kHz if needed.
 - `settings.js`: station settings in localStorage. Inputs with `data-setting="key"` are bound to them.
 - `ptt.js`: the radio connection. PTT methods are none, VOX, a CAT command, and the RTS or DTR line of a serial port, all through Web Serial (a USB interface or the radio's own USB port). Lines are dropped as soon as a port opens, because many systems raise them on open, which would key some radios. PTT is also released when the page closes. With CAT on, it reads the frequency every 2 s.

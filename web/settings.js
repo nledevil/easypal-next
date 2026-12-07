@@ -1,4 +1,5 @@
 // Station settings, kept in localStorage. Inputs with data-setting="key" are bound both ways.
+// These are the shell's; each mode adds its own with addDefaults (modes/easypal/defaults.js).
 const KEY = 'easypal-next.settings';
 
 export const defaults = {
@@ -12,39 +13,25 @@ export const defaults = {
   civAddress: 0x94,       // Icom CI-V address: IC-7300 94, IC-705 A4, IC-9700 A2, IC-7610 98
   pttLeadMs: 200,         // key, wait, then start audio
   pttTailMs: 200,         // audio ends, wait, then unkey
-  mode: 1, qam: 1, bandwidth: 1, interleave: 1,
-  reedSolomon: 0,         // 0 off, 1-4 = EasyPal's RS1-RS4
-  bsrMode: 'auto',        // auto | user: the mode a FIX goes out in (EasyPal's BSR Mode Automatic / User Select)
-  // Hybrid mode: the picture goes by FTP, the radio sends where to fetch it (EasyPal's format).
-  txHybrid: false,
-  hybridRx: true,         // fetch pictures that hybrid announcements point to
-  hybridNotify: true,     // leave the sender a "received" note on the server, as EasyPal does
-  hybridHost: '', hybridUser: '', hybridPassword: '', hybridDir: '',
-  hybridCount: 1,         // the n in "de_CALL-n-name", one more for each hybrid send
-  hybridVia: 'mine',      // mine | received: EasyPal's "TX with received server"
-  hybridLast: null,       // the server of the last hybrid picture fetched: {host, …, callsign, time}
-  hybridRelayPort: 8765,  // local-relay.mjs / easypal-relay.mjs, for pages on a static host such as easypal.org
-  hybridRxOnlyHybrid: false,   // EasyPal's "Ignore Hybrid pics in normal mode"
-  // Operating aids, as on EasyPal's main window.
+  // Operating aids, as on EasyPal's main window (the shell sends them for every mode).
   waitQrm: true,          // "Wait TX while QRM": hold a transmission while the channel is busy
   cwId: false,            // send "DE <call>" in Morse after each transmission
   cwWpm: 20,
   wfText: '',             // text drawn in the waterfall (blank: the callsign)
   wfId: false,            // send it before each transmission
   tuneSeconds: 10,
-  // Text on TX pictures (EasyPal's "Add TX Text"); fields {call} {date} {time} {freq}.
-  overlayOn: false,
-  overlayText: 'de {call}',
-  overlayPosition: 'bottom',   // top | bottom
-  overlayColor: '#ffffff',
-  overlayStyle: 'band',        // band (dark strip behind the text) | outline
-  overlaySize: 8,              // text height, % of the picture height
-  picFormat: 'jp2',       // jp2 | jpeg | raw
-  picMaxSide: 640,
-  picTargetKb: 15,
 };
 
 export const settings = { ...defaults, ...safeLoad() };
+
+// A mode's settings: its defaults, under anything already saved. Call before bindSettings().
+export function addDefaults(more) {
+  const saved = safeLoad();
+  for (const [k, v] of Object.entries(more)) {
+    defaults[k] = v;
+    if (!(k in saved)) settings[k] = v;
+  }
+}
 
 function safeLoad() {
   try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }

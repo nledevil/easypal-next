@@ -1,6 +1,6 @@
 // Replay RX's recorder:  node web/test/rx-recorder.test.mjs
 // Feeds blocks with a made-up sync flag and checks what the recorder keeps.
-import { RxRecorder, int16ToFloat } from '../rx-recorder.js';
+import { RxRecorder, int16ToFloat } from '../modes/easypal/rx-recorder.js';
 
 let failures = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };

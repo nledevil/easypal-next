@@ -1,0 +1,78 @@
+// The station log: every transmission and reception, kept in the browser, with CSV and ADIF export.
+// Modes add the words for their kinds of entry (addLogLabels) and can follow changes (onLogChange).
+import { settings, onSettingsChange } from './settings.js';
+import { formatFrequency } from './cat.js';
+import { addLog, allLog, clearLog } from './store.js';
+import { toAdif, toCsv } from './ops.js';
+import { $, fmtTime } from './ui.js';
+
+export let logEntries = [];
+const logListeners = new Set();
+export function onLogChange(fn) { logListeners.add(fn); }
+
+export function log(entry) {
+  const e = { time: Date.now(), callsign: '', ...entry };
+  logEntries.push(e);
+  addLog(e).catch((err) => console.warn('log entry not saved:', err));
+  renderLog();
+}
+
+const LOG_WHAT = {
+  rx: {},
+  tx: { tune: 'Tune', id: 'CW ID', wftext: 'Waterfall text' },
+};
+export function addLogLabels({ rx = {}, tx = {} }) {
+  Object.assign(LOG_WHAT.rx, rx);
+  Object.assign(LOG_WHAT.tx, tx);
+}
+
+function renderLog() {
+  const body = $('log').tBodies[0];
+  body.innerHTML = '';
+  const shown = logEntries.slice(-300).reverse();
+  for (const e of shown) {
+    const tr = body.insertRow();
+    const cell = (text, cls) => { const td = tr.insertCell(); td.textContent = text ?? ''; if (cls) td.className = cls; };
+    cell(new Date(e.time).toISOString().slice(0, 19).replace('T', ' '));
+    cell(e.dir.toUpperCase(), 'dir-' + e.dir);
+    cell(e.callsign || (e.dir === 'tx' ? settings.callsign : ''));
+    const excerpt = (t) => `“${t.length > 60 ? t.slice(0, 59) + '…' : t}”`;
+    const parts = [LOG_WHAT[e.dir]?.[e.kind] || e.kind, e.kind === 'message' || e.kind === 'form' ? excerpt((e.text || '').replace(/\s+/g, ' ')) : e.name];
+    if (e.seconds) parts.push(`(${fmtTime(e.seconds)}${e.mode ? ', ' + e.mode : ''})`);
+    else if (e.mode) parts.push(`(${e.mode})`);
+    if (e.note) parts.push('· ' + e.note);
+    cell(parts.filter(Boolean).join(' '), 'what');
+    cell(e.snr != null ? `${e.snr} dB` : '');
+    cell(e.freqHz ? formatFrequency(e.freqHz) : '');
+  }
+  const n = logEntries.length;
+  $('log-count').textContent = n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : '';
+  $('log-clear').disabled = !n;
+  // Export links, rebuilt with the log (it is small).
+  const day = new Date().toISOString().slice(0, 10);
+  const link = (id, text, type, file) => {
+    const a = $(id);
+    if (a.href) URL.revokeObjectURL(a.href);
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = file;
+    a.classList.toggle('disabled', !n);
+  };
+  link('log-adif', toAdif(logEntries, { myCall: settings.callsign }), 'text/plain', `easypal-next-${day}.adi`);
+  link('log-csv', toCsv(logEntries), 'text/csv', `easypal-next-${day}.csv`);
+  logListeners.forEach((fn) => fn(logEntries));
+}
+
+$('log-clear').onclick = async () => {
+  if (!confirm('Delete the whole station log from this browser? Export it first to keep a copy.')) return;
+  await clearLog();
+  logEntries = [];
+  renderLog();
+};
+
+export async function loadLog() {
+  try { logEntries = await allLog(); } catch (err) { console.warn('log not loaded:', err); }
+  renderLog();
+}
+
+
+onSettingsChange((changes) => { if ('callsign' in changes) renderLog(); });

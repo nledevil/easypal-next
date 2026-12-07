@@ -71,6 +71,8 @@ How it works: the sender uploads the encoded file to an FTP server, and only a s
 | 4 | WSPR | WSJT-X `wsprd` (C, GPL-3) | 2-minute slots, WSPRnet upload |
 | 5 | Rest of fldigi (DominoEX, MT63, Hell, FSQ, IFKP, NAVTEX, WEFAX…), analog SSTV (QSSTV), JT65/JT9 | fldigi, QSSTV, WSJT-X | JT65/JT9 are Fortran and need porting; low use today |
 
+**Shell and modes split (2026-12-06):** the page is now a shell (`web/app.js`, `audio.js`, `transmit.js`, `log.js`, `gallery.js`, `station.js`) with EasyPal as the first mode in `web/modes/easypal/`, behind a small set of hooks (see `web/README.md`). Still to do when the second mode arrives: a mode switcher, each mode's panels shown only while it is active, and splitting `ops.js` (shared operating aids, plus EasyPal's message and hybrid helpers).
+
 Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfall, beta June 2026) and e04's ft8js (MIT, ft8_lib compiled to WebAssembly).
 
 ## Milestones
