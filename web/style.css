@@ -253,6 +253,19 @@ table.ft8-list td { padding: 1px 6px; white-space: nowrap; cursor: pointer; }
 table.ft8-list td:nth-child(2), table.ft8-list td:nth-child(3), table.ft8-list td:nth-child(4) { text-align: right; }
 table.ft8-list tr.slot-start td { border-top: 1px solid var(--line); }
 table.ft8-list tr.cq td:last-child { color: var(--ok); }
+/* Worked before (worked.js): a new station's CQ is bold with a "new" tag, one new on this band has a
+   dashed "new band" tag, one already worked on this band is grey. The tags are CSS, not text, so
+   the message cell still reads as the message. */
+table.ft8-list tr.cq.new-call td:last-child { font-weight: 700; }
+table.ft8-list tr.cq.worked td:last-child { color: var(--muted); }
+.ft8-tag, table.ft8-list tr.cq.new-call td:last-child::after, table.ft8-list tr.cq.worked-other td:last-child::after {
+  margin-left: 6px; padding: 0 4px; border: 1px solid currentColor; border-radius: 3px; font-size: 11px; font-weight: 400; }
+table.ft8-list tr.cq.new-call td:last-child::after { content: 'new'; }
+table.ft8-list tr.cq.worked-other td:last-child::after { content: 'new band'; border-style: dashed; }
+.ft8-legend .cq-new { color: var(--ok); font-weight: 700; }
+.ft8-legend .cq-band { color: var(--ok); }
+.ft8-legend .cq-worked { color: var(--muted); }
+.ft8-legend .ft8-tag.dashed { border-style: dashed; }
 table.ft8-list tr.to-me td { background: color-mix(in srgb, var(--bad) 18%, transparent); }
 table.ft8-list tr.mine td { color: var(--muted); font-style: italic; }
 table.ft8-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, transparent); }

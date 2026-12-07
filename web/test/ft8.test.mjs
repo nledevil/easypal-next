@@ -5,6 +5,7 @@ import { PROTOCOLS, DIALS, txHzFor, slotOf, slotStart, isEven, txSlot, utcLabel,
 import { parse, answer, step, sent, messages, newQso, fmtReport, grid4 } from '../modes/ft8/qso.js';
 import { encode, encodePcm, onAir, sameText } from '../modes/ft8/signal.js';
 import { bandOf } from '../ops.js';
+import { baseCall, isWorkedEntry, workedIndex, addWorked, workedStatus, workedTitle } from '../modes/ft8/worked.js';
 
 let failures = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };
@@ -237,6 +238,34 @@ console.log('The worker, on a simulated clock');
   const f4 = out.find((m) => m.id === 10)?.result;
   check(f4?.[0]?.list[0]?.msg === 'N0XYZ K1ABC R+02' && f4?.[1]?.offset === 7.5 && f4[1].list[0]?.msg === 'CQ TEST W1AW FN31', 'FT4: a recording decodes in 7.5 s pieces');
   Date.now = realNow;
+}
+
+console.log('Worked before');
+{
+  check(baseCall('K1ABC') === 'K1ABC' && baseCall('k1abc/p') === 'K1ABC' && baseCall('VE3/K1ABC') === 'K1ABC', 'base call: K1ABC/P and VE3/K1ABC are K1ABC');
+  check(baseCall('<K1ABC>') === 'K1ABC' && baseCall('W1AW/7') === 'W1AW' && baseCall('KH6/K1A') === 'K1A' && baseCall('K1ABC/MM') === 'K1ABC', 'base call: hashed <K1ABC>, W1AW/7, KH6/K1A, K1ABC/MM');
+  check(baseCall('<...>') === '' && baseCall('') === '' && baseCall('DX') === '', 'not a call: unresolved hash, empty, a word');
+  const qso = (callsign, kind, freqHz) => ({ dir: 'qso', kind, callsign, freqHz });
+  const entries = [
+    qso('K1ABC/P', 'ft8', 14074000),                       // 20m, portable
+    qso('N0XYZ', 'ft4', 7047500),                          // 40m, FT4 counts too
+    qso('W1AW', 'ft8', null),                              // no dial logged
+    { dir: 'rx', kind: 'picture', callsign: 'K9EEE', freqHz: 14233000 },   // HamDRM: doesn't count
+    { dir: 'tx', kind: 'ft8', callsign: '' },
+  ];
+  check(isWorkedEntry(entries[0]) && isWorkedEntry(entries[1]) && !isWorkedEntry(entries[3]) && !isWorkedEntry(entries[4]), 'FT8 and FT4 QSOs count, HamDRM pictures and transmissions don\'t');
+  const ix = workedIndex(entries, bandOf);
+  check(ix.size === 3 && !ix.has('K9EEE'), 'index has the three stations worked');
+  check(workedStatus(ix, 'K1ABC', '20m') === 'worked' && workedStatus(ix, 'VE3/K1ABC', '20m') === 'worked' && workedStatus(ix, '<K1ABC>', '20m') === 'worked', 'K1ABC worked on 20m, under any portable form');
+  check(workedStatus(ix, 'K1ABC', '40m') === 'other' && workedStatus(ix, 'N0XYZ', '20m') === 'other', 'worked on another band: other');
+  check(workedStatus(ix, 'N0XYZ', '40m') === 'worked' && workedStatus(ix, 'N0XYZ', '') === 'worked', 'N0XYZ worked on 40m; band unknown: worked');
+  check(workedStatus(ix, 'W1AW', '20m') === 'other' && workedStatus(ix, 'W1AW') === 'worked', 'a QSO with no dial: not "on this band", but worked');
+  check(workedStatus(ix, 'K9EEE', '20m') === 'new' && workedStatus(ix, 'W9XYZ/P', '20m') === 'new', 'never worked: new');
+  check(workedStatus(ix, '<...>', '20m') === '', 'an unresolved hash has no status');
+  addWorked(ix, qso('VE3/K9EEE', 'ft8', 14074000), bandOf);
+  check(workedStatus(ix, 'K9EEE', '20m') === 'worked', 'a QSO logged later is added to the index');
+  check(workedIndex(entries, bandOf, ['ft4']).size === 1, 'per mode, if wanted: FT4 only has N0XYZ');
+  check(workedTitle('new').startsWith('New') && workedTitle('other', '40m').includes('40m') && workedTitle('') === '', 'tooltips');
 }
 
 console.log(failures ? `\n${failures} FAILED` : '\nAll passed');

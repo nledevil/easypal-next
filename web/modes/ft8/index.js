@@ -12,11 +12,12 @@ import { formatFrequency } from '../../cat.js';
 import { bandOf } from '../../ops.js';
 import { SAMPLE_RATE, decodeAudioFile, isListening, setWaterfallMarks } from '../../audio.js';
 import { sendAudio, sendTune, transmitting, stopTransmitting, onTxChange } from '../../transmit.js';
-import { log } from '../../log.js';
+import { log, onLogChange } from '../../log.js';
 import { $, setStatus, showHeaderState, openSetup } from '../../ui.js';
 import { encodePcm, sameText } from './signal.js';
 import { PROTOCOLS, DIALS, txHzFor, slotOf as slotOfP, slotStart as slotStartP, isEven, txSlot, utcLabel, clockError } from './slots.js';
 import { parse, answer, step, sent, messages, newQso, fmtReport, sameCall, bareCall, grid4, validGrid } from './qso.js';
+import { addWorked, workedStatus, workedTitle } from './worked.js';
 
 const MAX_ROWS = 400;
 const REPEAT_LIMIT = 10;   // the same message this many times with no answer: stop (FT8 5 minutes, FT4 2.5)
@@ -63,12 +64,14 @@ function addRow({ slot, d, mine = false, label }) {
   const toMe = m.kind === 'std' && sameCall(m.to, myCall());
   const tr = document.createElement('tr');
   if (m.kind === 'cq') tr.classList.add('cq');
+  if (m.kind === 'cq' && !mine && !sameCall(m.from, myCall())) tr.dataset.from = m.from;
   if (toMe) tr.classList.add('to-me');
   if (mine) tr.classList.add('mine');
   if (slot !== lastSlotShown) { tr.classList.add('slot-start'); lastSlotShown = slot; }
   const cells = [label ?? utcLabel(slotStart(slot)), mine ? 'TX' : d.snr, mine ? '' : d.dt.toFixed(1), d.freq, d.msg + (d.ap ? ' ?' : '')];
   for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.append(td); }
-  if (d.ap) tr.title = 'Found with a priori information (likely next messages): more often wrong than a plain decode.';
+  if (d.ap) tr.dataset.ap = 'true';
+  markWorked(tr);
   tr.dataset.show = String(!settings.ft8CqOnly || m.kind === 'cq' || toMe || mine);
   tr.hidden = tr.dataset.show === 'false';
   if (!mine) tr.onclick = () => pickLine(d, slot);
@@ -77,6 +80,37 @@ function addRow({ slot, d, mine = false, label }) {
   tbody.append(tr);
   while (tbody.rows.length > MAX_ROWS) tbody.deleteRow(0);
   if (atBottom) wrap.scrollTop = wrap.scrollHeight;
+}
+
+// ---------------------------------------------------------------- worked before
+// CQs are marked by whether their station is in the log (worked.js): the index is built from the
+// whole log when it loads and grows by one entry per QSO logged, so a decode costs a Map lookup.
+const AP_TITLE = 'Found with a priori information (likely next messages): more often wrong than a plain decode.';
+const WORKED_CLASS = { new: 'new-call', worked: 'worked', other: 'worked-other' };
+let worked = new Map();
+let workedLog = null, workedCount = 0;   // the log array indexed, and how many of its entries
+onLogChange((entries) => {
+  let changed = false;
+  if (entries !== workedLog || entries.length < workedCount) {   // loaded or cleared: start again
+    worked = new Map();
+    workedLog = entries;
+    workedCount = 0;
+    changed = true;
+  }
+  for (; workedCount < entries.length; workedCount++) { addWorked(worked, entries[workedCount], bandOf); changed = true; }
+  if (changed) remarkWorked();
+});
+
+function markWorked(tr) {
+  const band = bandOf(currentFrequency() || 0);
+  const status = tr.dataset.from ? workedStatus(worked, tr.dataset.from, band) : '';
+  tr.classList.remove(...Object.values(WORKED_CLASS));
+  if (status) tr.classList.add(WORKED_CLASS[status]);
+  const title = [workedTitle(status, band), tr.dataset.ap ? AP_TITLE : ''].filter(Boolean).join('. ');
+  if (title) tr.title = title; else tr.removeAttribute('title');
+}
+function remarkWorked() {
+  for (const tr of $('ft8-list').tBodies[0].rows) markWorked(tr);
 }
 
 function refilter() {
@@ -292,6 +326,7 @@ onFrequency((hz) => {
   if (band && lastBand && band !== lastBand) $('ft8-clear').click();
   if (band) lastBand = band;
   showBands();
+  remarkWorked();
 });
 
 // ---------------------------------------------------------------- the transmitter
