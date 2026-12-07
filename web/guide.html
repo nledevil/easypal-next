@@ -57,7 +57,7 @@
         <li><b>Mode tabs</b> (EasyPal, FT8, FT4): one mode has the radio at a time. You can't switch while transmitting.</li>
         <li><b>The header pills:</b> your callsign (red until it is set), the dial frequency and band when CAT reports it (dashed if you picked it by hand, without CAT), RX or TX (red while on the air), and whether the mode is ready.</li>
         <li><b>Receive:</b> <b>Start listening</b> opens the sound card. Until then nothing is decoded.</li>
-        <li><b>Waterfall:</b> the radio's audio from 0 to 3 kHz, newest at the top. Hover over it to see the frequency.</li>
+        <li><b>Waterfall:</b> the radio's audio from 0 to 3 kHz, newest at the top. Hover over it to see the frequency. If it is too dark or washed out, move <b>Gain</b> and <b>Zero</b> beside Start listening (as WSJT-X's): Zero makes it all brighter or darker, Gain makes weak signals stand out more. <b>Auto</b> keeps the band noise a dark blue however loud the radio's audio is.</li>
         <li><b>Help:</b> the tour of the mode shown, this guide, and About.</li>
       </ul>
     </section>
@@ -118,6 +118,7 @@
         <li>Set the radio to USB (or USB-D / DATA) with a wide filter (about 3 kHz), and turn off noise reduction and processing.</li>
         <li>Press <b>Start listening</b>. Decodes appear in <b>Band activity</b> at the end of each period.</li>
       </ol>
+      <p>The waterfall holds two periods. A thin line with the UTC time marks the start of each period, so you can see which period a signal was sent in.</p>
       <h3>Reading band activity</h3>
       <p>Each line is a station heard: UTC, signal strength (dB), time offset (DT, in seconds), audio frequency (Hz) and the message. CQs are green, messages to you red, your own transmissions grey. "CQs and calls to me only" hides the rest. Lines marked "?" were found by guessing the likely next message and are more often wrong.</p>
       <p>CQs are also marked from your station log: <b>bold, tagged "new"</b> if you have never worked that station, tagged "new band" if you have worked it but not on the band you are on, and grey if you have already worked it on this band. Only FT8 and FT4 QSOs count (either one), not HamDRM pictures, and a portable call such as VE3/K1ABC or K1ABC/P counts as K1ABC. Point at a CQ to see why it is marked.</p>

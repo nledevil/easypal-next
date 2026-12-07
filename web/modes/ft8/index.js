@@ -10,7 +10,7 @@ import { settings, save, onSettingsChange, refreshBound } from '../../settings.j
 import { currentFrequency, onFrequency, tuneTo, canTune, catEnabled } from '../../ptt.js';
 import { formatFrequency } from '../../cat.js';
 import { bandOf } from '../../ops.js';
-import { SAMPLE_RATE, decodeAudioFile, isListening, setWaterfallMarks } from '../../audio.js';
+import { SAMPLE_RATE, decodeAudioFile, isListening, setWaterfallMarks, markWaterfallRow } from '../../audio.js';
 import { sendAudio, sendTune, transmitting, stopTransmitting, onTxChange } from '../../transmit.js';
 import { log, onLogChange } from '../../log.js';
 import { $, setStatus, showHeaderState, openSetup } from '../../ui.js';
@@ -404,9 +404,15 @@ function showClockCheck() {
 }
 
 let active = false;
+let lastSlotTicked = null;   // null after a switch: the first period seen is joined part way through
 function clockTick() {
   if (!active) return;
   const now = correctedNow(), s = slotOf(now);
+  // A line across the waterfall at each period's start, labelled with its UTC time, as WSJT-X.
+  if (s !== lastSlotTicked) {
+    if (lastSlotTicked != null) markWaterfallRow(utcLabel(slotStart(s)));
+    lastSlotTicked = s;
+  }
   const into = (now - slotStart(s)) / 1000;
   $('ft8-clock').textContent = utcLabel(now);
   // The clock runs from the computer's time either way; nothing decodes until the sound card is open.
@@ -487,11 +493,15 @@ function makeMode(id, title) {
       $('ft8-slot').max = p.periodMs / 1000;
       $('ft8-slot').value = 0;
       active = true;
+      lastSlotTicked = null;
       clockTick();
       showMarks();
       showBands();
     },
     waterfallClick,
+    // The waterfall's 200 rows hold two periods (FT8 a row each 150 ms, FT4 75 ms), so a whole
+    // transmission shows between two period lines.
+    waterfallRowMs: p.periodMs / 100,
     deactivate() {
       active = false;
       enableTx(false);

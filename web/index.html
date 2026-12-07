@@ -42,9 +42,14 @@
         <span class="lamps" data-mode="easypal" role="group" aria-label="Receiver lamps, as in EasyPal">
           <span class="lamp" id="lamp-io" data-state="idle">IO</span><span class="lamp" id="lamp-time" data-state="idle">Time</span><span class="lamp" id="lamp-frame" data-state="idle">Frame</span><span class="lamp" id="lamp-fac" data-state="idle">FAC</span><span class="lamp" id="lamp-msc" data-state="idle">MSC</span>
         </span>
+        <span class="wf-levels">
+          <label title="Waterfall gain (WSJT-X's Gain): to the right, weak signals stand out more; to the left, strong ones don't go white">Gain <input type="range" min="-10" max="20" step="1" data-setting="wfGain"></label>
+          <label title="Waterfall zero (WSJT-X's Zero): to the right the whole waterfall is brighter, to the left darker. Set it so the band noise is a dark blue.">Zero <input type="range" min="-40" max="40" step="1" data-setting="wfZero"></label>
+          <label title="Start the colours at the band noise this computer measures, so the waterfall looks the same however loud the radio's audio is. Gain and Zero still adjust it." class="inline"><input type="checkbox" data-setting="wfAuto"> Auto</label>
+        </span>
         <span id="rx-status" class="status grow"></span>
       </div>
-      <div class="wf-wrap"><canvas id="waterfall" width="1024" height="200" aria-label="Waterfall, 0 to 3 kHz"></canvas><div id="wf-marks" class="wf-marks"></div></div>
+      <div class="wf-wrap"><canvas id="waterfall" width="1024" height="200" aria-label="Waterfall, 0 to 3 kHz"></canvas><div id="wf-rows" class="wf-rows"></div><div id="wf-marks" class="wf-marks"></div></div>
       <div class="scale"><span>0</span><span>500</span><span>1000</span><span>1500</span><span>2000</span><span>2500</span><span>3000 Hz</span></div>
       <div data-mode="easypal">
       <div id="rx-now" class="rx-now" hidden>

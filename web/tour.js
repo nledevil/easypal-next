@@ -18,8 +18,8 @@ const START = [
   { sel: '#listen', title: 'Start listening', text: 'Opens the sound card input, the audio from your radio. The browser asks once for permission. Nothing is decoded until you do this.' },
   { sel: '.lamps', title: 'Receive lamps', text: 'EasyPal\'s lamps: IO (audio is coming in), Time and Frame (a HamDRM signal is found and locked), FAC and MSC (its description and its data decode). Each needs the one before, so the first grey one shows what is missing; amber means seen but failing. Hover over one for details.' },
   { sel: '.wf-wrap', title: 'Waterfall', text: () => (activeMode() === 'easypal'
-    ? 'The radio\'s audio from 0 to 3 kHz, newest at the top. A HamDRM signal is a solid block about 2.3 kHz wide. Hover to see the frequency.'
-    : `The radio's audio from 0 to 3 kHz. Each ${modeName()} signal is a short stripe. Your TX frequency is the red mark and the station you're working the green one. Click a clear spot to transmit there.`) },
+    ? 'The radio\'s audio from 0 to 3 kHz, newest at the top. A HamDRM signal is a solid block about 2.3 kHz wide. Hover to see the frequency. Gain and Zero above it set how bright it is; Auto follows the band noise.'
+    : `The radio's audio from 0 to 3 kHz. Each ${modeName()} signal is a short stripe. Your TX frequency is the red mark and the station you're working the green one. Click a clear spot to transmit there. A line with the UTC time marks each period's start; Gain and Zero above set the brightness.`) },
 ];
 
 const EASYPAL = [

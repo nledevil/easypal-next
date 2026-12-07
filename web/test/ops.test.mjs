@@ -4,7 +4,7 @@ import {
   ChannelMonitor, bandPowerDb, toAdif, toCsv, loggable, bandOf,
   chatFileName, isMessageFile, encodeMessage, decodeMessage, waterfallPcm,
   hybridSender, announcedServer, fixMode,
-  wfHz, wfBox,
+  wfHz, wfBox, wfLevels, wfIndex, spectrumFloorDb,
 } from '../ops.js';
 
 let failures = 0;
@@ -184,6 +184,32 @@ console.log('Waterfall scale');
   const b = wfBox(1500, 50);
   check(b.left === 50 && Math.abs(b.width - 50 / 30) < 1e-9, 'a 50 Hz mark at 1500 Hz');
   check(wfBox(2990, 50).width < 0.34 && wfBox(-10).left === 0, 'marks clipped to the waterfall');
+}
+
+console.log('Waterfall gain and zero');
+{
+  const fixed = wfLevels();
+  check(wfIndex(-110, fixed) === 0 && wfIndex(-40, fixed) === 255 && wfIndex(-75, fixed) === 127, 'Gain 0, Zero 0: -110..-40 dBFS, as before');
+  check(wfIndex(-Infinity, fixed) === 0 && wfIndex(NaN, fixed) === 0 && wfIndex(0, fixed) === 255, 'silence goes dark, overload white');
+  check(wfIndex(-90, wfLevels({ zero: 10 })) === wfIndex(-80, fixed), 'Zero +10 shows a level as 10 dB stronger');
+  const g10 = wfLevels({ gain: 10 });
+  check(wfIndex(-110, g10) === 0 && wfIndex(-75, g10) === 255, 'Gain +10 halves the span: -110..-75');
+  check(wfIndex(-40, wfLevels({ gain: -10 })) === 127, 'Gain -10 doubles it: -40 dBFS is mid-way');
+  const auto = wfLevels({ floorDb: -80 });
+  check(wfIndex(-95, auto) === 0 && wfIndex(-25, auto) === 255, 'auto: the noise floor is 15 dB above the bottom');
+  check(wfIndex(-70, auto) === wfIndex(-100, wfLevels({ floorDb: -110 })), 'auto: the same picture at any receiver level');
+  const ag = wfLevels({ floorDb: -80, gain: 10 });
+  check(Math.abs(wfIndex(-80, ag) - wfIndex(-80, auto)) <= 1, `auto with Gain +10 keeps the floor at the same shade (${wfIndex(-80, ag)})`);
+  check(wfIndex(-80, wfLevels({ floorDb: null })) === wfIndex(-80, fixed), 'no floor measured yet: the fixed range');
+  // A noisy spectrum (-90 dBFS +-5) with 60 % of the band full of signals at -50.
+  const hzPerBin = 48000 / 8192, spec = new Float32Array(4096).fill(-Infinity);
+  let seed = 1;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 600; i++) spec[i] = -90 + (rnd() - 0.5) * 10;
+  for (let i = 60; i < 460; i++) if (i % 5 < 3) spec[i] = -50;
+  const floor = spectrumFloorDb(spec, hzPerBin);
+  check(floor > -96 && floor < -88, `noise floor ${floor.toFixed(1)} dB between strong signals filling 60 % of the band`);
+  check(spectrumFloorDb(new Float32Array(4096).fill(-Infinity), hzPerBin) === null, 'silence: no floor');
 }
 
 console.log('Waterfall text');
