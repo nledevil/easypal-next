@@ -17,18 +17,22 @@ export function flash(id) {
   $(id).classList.add('flash');
 }
 
-// The header pill: the active mode's modem state, unless an older tab holds the database.
-const header = { ready: false, blocked: false };
-export function showHeaderState(changes) {
-  Object.assign(header, changes);
+// The header pill: the active mode's state ("Modem ready"), unless an older tab holds the database.
+// Each mode reports its own with showHeaderState({mode: id, ready, text}); the pill shows the active one's.
+const header = { blocked: false, active: '', modes: {} };
+export function showHeaderState({ blocked, mode, ready, text, active } = {}) {
+  if (blocked !== undefined) header.blocked = blocked;
+  if (active !== undefined) header.active = active;
+  if (mode) header.modes[mode] = { ready: !!ready, text };
   const pill = $('modem-state');
+  const m = header.modes[header.active] || { ready: false };
   if (header.blocked) {
     pill.textContent = 'Close other EasyPal Next tabs';
     pill.className = 'pill bad';
     pill.title = 'Another tab runs an older version of this page. Saved files and the log are not available until it is closed or reloaded.';
   } else {
     pill.removeAttribute('title');
-    pill.textContent = header.ready ? 'Modem ready' : 'Loading modem…';
-    pill.className = 'pill' + (header.ready ? ' ok' : '');
+    pill.textContent = m.text || (m.ready ? 'Modem ready' : 'Loading modem…');
+    pill.className = 'pill' + (m.ready ? ' ok' : '');
   }
 }

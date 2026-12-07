@@ -66,12 +66,12 @@ How it works: the sender uploads the encoded file to an FTP server, and only a s
 | Phase | Modes | Source | Notes |
 |---|---|---|---|
 | 1 | EasyPal / HamDRM | QSSTV (vendored) | In progress |
-| 2 | FT8, FT4 | ft8_lib (MIT, C) or ft8ts (GPL-3, TS port of WSJT-X 2.7) | Benchmark decode sensitivity against WSJT-X on the same recordings before choosing. Needs UTC accurate to well under a second (measure and correct the offset) |
+| 2 | FT8, FT4 | ft8ts (GPL-3, TS port of WSJT-X 3.0.1), vendored | FT8 built (2026-12-06), see below. FT4 next: ft8ts has it, and the shell, slot clock and QSO logic carry over with 7.5 s periods |
 | 3 | CW, RTTY, PSK31/63, Olivia, Contestia, MFSK, THOR | fldigi modems (C++, GPL-3) | Same shim approach as QSSTV |
 | 4 | WSPR | WSJT-X `wsprd` (C, GPL-3) | 2-minute slots, WSPRnet upload |
 | 5 | Rest of fldigi (DominoEX, MT63, Hell, FSQ, IFKP, NAVTEX, WEFAX…), analog SSTV (QSSTV), JT65/JT9 | fldigi, QSSTV, WSJT-X | JT65/JT9 are Fortran and need porting; low use today |
 
-**Shell and modes split (2026-12-06):** the page is now a shell (`web/app.js`, `audio.js`, `transmit.js`, `log.js`, `gallery.js`, `station.js`) with EasyPal as the first mode in `web/modes/easypal/`, behind a small set of hooks (see `web/README.md`). Still to do when the second mode arrives: a mode switcher, each mode's panels shown only while it is active, and splitting `ops.js` (shared operating aids, plus EasyPal's message and hybrid helpers).
+**Shell and modes split (2026-12-06):** the page is now a shell (`web/app.js`, `audio.js`, `transmit.js`, `log.js`, `gallery.js`, `station.js`) with EasyPal as the first mode in `web/modes/easypal/`, behind a small set of hooks (see `web/README.md`). Done with FT8: a mode switcher in the header, and each mode's panels shown only while it is active (`data-mode`). Still to do: splitting `ops.js` (shared operating aids, plus EasyPal's message and hybrid helpers).
 
 **FT8 decoder chosen (2026-12-06): ft8ts.** Both candidates were run on ft8_lib's 60 test recordings that come with WSJT-X decodes (1,289 messages):
 
@@ -83,6 +83,17 @@ How it works: the sender uploads the encoded file to an FTP server, and only a s
 | ft8ts, depth 3 | 1,157 (89.8%) | 250 | 0.60 s |
 
 The decodes missing from WSJT-X's list are all well-formed messages (CQs, reports, grids), many found by both decoders, so they are stations the reference missed rather than false decodes. ft8ts finds about a third more than ft8_lib. It is pure TypeScript (no WebAssembly build), runs in a worker, and is GPL-3 like this project. Its risk: one author, version 0.0.18. Speed on a phone is still to check; depth 3 is the obvious choice wherever it keeps up with the 15 s cycle.
+
+**FT8 mode: built** (2026-12-06, `web/modes/ft8/`). ft8ts is vendored unchanged in `third_party/ft8ts/` (source) and `web/modes/ft8/vendor/ft8ts.js` (its build). Done:
+- live decoding of every 15 s period in a worker (depth 1–3, a7 decoding across periods, hashed calls), with the band activity list: CQs, calls to us, our own transmissions;
+- the QSO sequence as WSJT-X does it (Tx1–Tx6, auto sequence, RR73 repeated if they missed it, a 10-transmission limit), answering a CQ or a call with a click, or calling CQ, in the 1st or 2nd period;
+- transmitting on the clock: keyed so the audio starts 0.5 s into the period, encoded at that moment so a reply carries the last decode;
+- a check of every message before it goes out: ft8ts cuts what FT8 can't carry without complaint (free text over 13 characters, a report after a non-standard call), so the page decodes the message once and warns;
+- the clock: the median DT of the stations heard says how far off this computer's clock is, and one click corrects it;
+- QSOs in the station log, and in the ADIF with grid, reports, time on and off, band, and MY_GRIDSQUARE (new setting: grid square);
+- decoding a recording, period by period.
+
+Tested: `node web/test/ft8.test.mjs` (slots, messages, both QSO sequences, ft8ts at 48 kHz, and the worker's receiver on a simulated clock with late, jittery audio blocks), and in Chromium with simulated audio in real time: three stations decoded at DT −0.1 to +0.1, and a full QSO answering a CQ, through to the log, with the page's audio sent to a silent output. Still to do: an on-air test with a real radio; speed on a phone at depth 3; a waterfall click to set the TX frequency; FT4; PSK Reporter spots.
 
 Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfall, beta June 2026) and e04's ft8js (MIT, ft8_lib compiled to WebAssembly).
 

@@ -163,6 +163,18 @@ console.log('Text messages');
   check(adif.includes('<COMMENT:19>HamDRM text message ') && adif.includes('<CALL:5>K1ABC'), 'a received message is a log record');
 }
 
+console.log('FT8 QSO in ADIF');
+{
+  const on = Date.UTC(2026, 11, 6, 18, 0, 15), off = Date.UTC(2026, 11, 6, 18, 1, 45);
+  const e = { time: off, timeOn: on, dir: 'qso', kind: 'ft8', adifMode: 'FT8', callsign: 'k1abc', grid: 'FN42', rstSent: '-12', rstRcvd: '+03', freqHz: 14074000 };
+  check(loggable(e), 'an FT8 QSO is loggable');
+  const adif = toAdif([e], { myCall: 'N0XYZ', myGrid: 'EN61' });
+  for (const f of ['<CALL:5>K1ABC', '<GRIDSQUARE:4>FN42', '<MODE:3>FT8', '<RST_SENT:3>-12', '<RST_RCVD:3>+03', '<QSO_DATE:8>20261206',
+    '<TIME_ON:6>180015', '<TIME_OFF:6>180145', '<BAND:3>20m', '<STATION_CALLSIGN:5>N0XYZ', '<MY_GRIDSQUARE:4>EN61']) {
+    check(adif.includes(f), f);
+  }
+}
+
 console.log('Waterfall text');
 {
   // Goertzel power of one frequency over a stretch of samples.

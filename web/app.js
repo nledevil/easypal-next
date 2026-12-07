@@ -4,31 +4,62 @@
 // log, received-file gallery, setup) is in the modules imported below. Each mode lives in
 // modes/<id>/ and default-exports an object with these hooks:
 //
-//   id, name                 'easypal', 'EasyPal (HamDRM)'
-//   logLabels                {rx: {kind: 'words'}, tx: {...}} for its station-log entries
+//   id, name, title          'easypal', 'EasyPal', 'HamDRM digital SSTV' (the tab and the header)
+//   logLabels                {rx: {kind: 'words'}, tx: {...}, qso: {...}} for its station-log entries
 //   init()                   once, after settings are bound: set up its panels
 //   attachInput(port)        live sound-card audio: 48 kHz Float32Array blocks (~100 ms) on a MessagePort
 //   signalPresent()          true while its decoder hears its own kind of signal ("wait while busy")
 //   txActive(on)             our transmission starts or stops (ignore what the receiver hears meanwhile)
+//   activate(), deactivate() optional: the mode is switched to, or away from
 //
 // A mode transmits with sendAudio() (transmit.js), logs with log() (log.js), keeps received files
-// with addToGallery() (gallery.js), and declares its settings with addDefaults() (settings.js).
-// Only EasyPal exists so far, so it is always the active mode and its panels are always shown.
-import { bindSettings } from './settings.js';
+// with addToGallery() (gallery.js), declares its settings with addDefaults() (settings.js) and
+// shows its state in the header with showHeaderState({mode: id, ready}) (ui.js).
+//
+// One mode is active at a time: it gets the receiver and the transmitter, and the page shows the
+// parts marked data-mode="<its id>" (a space-separated list) and every part with no data-mode.
+import { bindSettings, settings, save } from './settings.js';
 import { onStoreBlocked } from './store.js';
 import { listDevices, setAudioMode } from './audio.js';
-import { setTransmitMode, showWfSeconds } from './transmit.js';
+import { setTransmitMode, showWfSeconds, onTxChange } from './transmit.js';
 import { addLogLabels, loadLog } from './log.js';
 import { loadGallery } from './gallery.js';
 import { initStation } from './station.js';
 import { $, setStatus, showHeaderState } from './ui.js';
 import easypal from './modes/easypal/index.js';
+import ft8 from './modes/ft8/index.js';
 
-const MODES = [easypal];
-const mode = MODES[0];
+const MODES = [easypal, ft8];
 for (const m of MODES) addLogLabels(m.logLabels);
-setAudioMode(mode);
-setTransmitMode(mode);
+let mode = null;
+
+function activate(m) {
+  if (m === mode) return;
+  mode?.deactivate?.();
+  mode = m;
+  setAudioMode(m);
+  setTransmitMode(m);
+  for (const el of document.querySelectorAll('[data-mode]')) el.hidden = !el.dataset.mode.split(' ').includes(m.id);
+  for (const b of $('mode-tabs').children) b.setAttribute('aria-selected', b.dataset.id === m.id);
+  $('mode-sub').textContent = m.title;
+  document.title = `EasyPal Next · ${m.name}`;
+  showHeaderState({ active: m.id });
+  m.activate?.();
+  if (settings.activeMode !== m.id) save({ activeMode: m.id });
+}
+
+for (const m of MODES) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.role = 'tab';
+  b.dataset.id = m.id;
+  b.textContent = m.name;
+  b.title = m.title;
+  b.onclick = () => activate(m);
+  $('mode-tabs').append(b);
+}
+// Switching while on the air would leave the transmission with the wrong mode.
+onTxChange((on) => { for (const b of $('mode-tabs').children) b.disabled = on; });
 
 // ---------------------------------------------------------------- start
 onStoreBlocked((blocked) => {
@@ -77,7 +108,8 @@ $('install-app').onclick = async () => {
 bindSettings();
 initStation();
 showWfSeconds();
-mode.init();
+for (const m of MODES) m.init();
+activate(MODES.find((m) => m.id === settings.activeMode) || MODES[0]);
 listDevices().catch(() => {});
 loadGallery();
 loadLog();

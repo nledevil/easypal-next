@@ -1,0 +1,350 @@
+// The FT8 mode: WSJT-X-style FT8 with the band activity list, answering a CQ or calling one, and
+// the QSO sequence (qso.js) run on the 15 s clock (slots.js). The receiver and decoder are in
+// ft8-worker.js; the transmitter encodes here, at the moment it sends, so a reply always carries
+// the latest decode. The shell (../../app.js) calls the hooks on the object exported at the end.
+import './defaults.js';
+import { settings, save, onSettingsChange } from '../../settings.js';
+import { currentFrequency } from '../../ptt.js';
+import { SAMPLE_RATE, decodeAudioFile } from '../../audio.js';
+import { sendAudio, transmitting, stopTransmitting, onTxChange } from '../../transmit.js';
+import { log } from '../../log.js';
+import { $, setStatus, showHeaderState } from '../../ui.js';
+import { encodePcm, sameText } from './signal.js';
+import { TX_DELAY_MS, slotOf, slotStart, isEven, txSlot, utcLabel, clockError } from './slots.js';
+import { parse, answer, step, sent, messages, newQso, fmtReport, sameCall, bareCall, grid4, validGrid } from './qso.js';
+
+const MAX_ROWS = 400;
+const LATE_MS = 1500;      // join our period this late at most (DT up to 1.5 s still decodes)
+const REPEAT_LIMIT = 10;   // the same message this many times with no answer: stop (5 minutes)
+
+// ---------------------------------------------------------------- the worker
+const worker = new Worker(new URL('./ft8-worker.js', import.meta.url), { type: 'module' });
+const pending = new Map();
+let nextId = 1;
+function request(msg) {
+  const id = nextId++;
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    worker.postMessage({ ...msg, id });
+  });
+}
+worker.onmessage = (e) => {
+  const m = e.data;
+  if (m.type === 'decodes') return onDecodes(m);
+  const p = pending.get(m.id);
+  if (!p) return;
+  pending.delete(m.id);
+  if (m.type === 'error') p.reject(new Error(m.message)); else p.resolve(m.result);
+};
+worker.onerror = (e) => {
+  showHeaderState({ mode: 'ft8', ready: false, text: 'FT8 decoder failed' });
+  setStatus('ft8-status', `The FT8 decoder did not load: ${e.message || 'unknown error'}`, 'bad');
+};
+
+const myCall = () => settings.callsign;
+const correctedNow = () => Date.now() + settings.ft8ClockOffset * 1000;
+const sendConfig = () => worker.postMessage({ type: 'config', myCall: myCall(), depth: settings.ft8Depth, clockOffset: settings.ft8ClockOffset });
+
+// ---------------------------------------------------------------- band activity
+let lastSlotShown = null;
+let lastDts = [];          // DT of the stations in the last period, for the clock check
+
+function addRow({ slot, d, mine = false, label }) {
+  const tbody = $('ft8-list').tBodies[0];
+  const m = parse(d.msg);
+  const toMe = m.kind === 'std' && sameCall(m.to, myCall());
+  const tr = document.createElement('tr');
+  if (m.kind === 'cq') tr.classList.add('cq');
+  if (toMe) tr.classList.add('to-me');
+  if (mine) tr.classList.add('mine');
+  if (slot !== lastSlotShown) { tr.classList.add('slot-start'); lastSlotShown = slot; }
+  const cells = [label ?? utcLabel(slotStart(slot)), mine ? 'TX' : d.snr, mine ? '' : d.dt.toFixed(1), d.freq, d.msg + (d.ap ? ' ?' : '')];
+  for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.append(td); }
+  if (d.ap) tr.title = 'Found with a priori information (likely next messages): more often wrong than a plain decode.';
+  tr.dataset.show = String(!settings.ft8CqOnly || m.kind === 'cq' || toMe || mine);
+  tr.hidden = tr.dataset.show === 'false';
+  if (!mine) tr.onclick = () => pickLine(d, slot);
+  const wrap = tbody.parentElement.parentElement;
+  const atBottom = wrap.scrollTop + wrap.clientHeight >= wrap.scrollHeight - 30;
+  tbody.append(tr);
+  while (tbody.rows.length > MAX_ROWS) tbody.deleteRow(0);
+  if (atBottom) wrap.scrollTop = wrap.scrollHeight;
+}
+
+function refilter() {
+  for (const tr of $('ft8-list').tBodies[0].rows) {
+    const m = parse(tr.cells[4].textContent.replace(/ \?$/, ''));
+    const show = !settings.ft8CqOnly || m.kind === 'cq' || (m.kind === 'std' && sameCall(m.to, myCall())) || tr.classList.contains('mine');
+    tr.hidden = !show;
+  }
+}
+
+function onDecodes({ slot, list, ms }) {
+  list.sort((a, b) => a.freq - b.freq);
+  for (const d of list) addRow({ slot, d });
+  lastDts = list.filter((d) => !d.ap).map((d) => d.dt);
+  $('ft8-count').textContent = `${list.length} decoded at ${utcLabel(slotStart(slot))} in ${ms} ms`;
+  showClockCheck();
+  for (const d of list) heard(d, slot);
+}
+
+// ---------------------------------------------------------------- the QSO
+let qso = null;            // null: not in a QSO or calling CQ
+let txEnabled = false;
+let txEven = false;        // transmit in the 1st period (:00, :30)
+let repeats = { n: 0, text: '' };
+
+function pickLine(d, slot) {
+  const m = parse(d.msg);
+  const q = answer(m, { me: myCall(), snr: d.snr, now: Date.now() });
+  if (!q) {
+    if (m.kind === 'std' || m.kind === 'cq') setQso(newQso({ dx: bareCall(m.from), next: 1, rptSent: d.snr }));
+    return;
+  }
+  setQso(q);
+  txEven = !isEven(slot);    // answer in the other period
+  $('ft8-tx-first').checked = txEven;
+  if (m.kind === 'cq' || (m.kind === 'std' && sameCall(m.to, myCall()))) enableTx(true);
+}
+
+// A decode: does it move our QSO on?
+function heard(d, slot) {
+  if (!qso || !myCall()) return;
+  const r = step(qso, d.msg, { me: myCall(), snr: d.snr, now: Date.now() });
+  if (!r.changed) return;
+  const was = qso.next;
+  if (settings.ft8AutoSeq) {
+    setQso(r.qso);
+    if (r.qso.done) enableTx(false);
+    else if (!txEnabled && was === 6) { txEven = !isEven(slot); $('ft8-tx-first').checked = txEven; }
+  } else {
+    setQso({ ...r.qso, next: was });   // keep the user's choice of message, update the rest
+  }
+}
+
+function setQso(q) {
+  qso = q;
+  repeats = { n: 0, text: '' };
+  showQso();
+}
+
+function currentMessages() {
+  return messages({ me: myCall() || 'MYCALL', myGrid: settings.grid, dx: qso?.dx, rptSent: qso?.rptSent ?? -10 });
+}
+
+function showQso() {
+  $('ft8-dx').value = qso?.dx || '';
+  $('ft8-dx-grid').value = qso?.dxGrid || '';
+  $('ft8-rpt').value = qso?.rptSent != null ? fmtReport(qso.rptSent) : '';
+  const box = $('ft8-msgs');
+  box.textContent = '';
+  const msgs = currentMessages(), next = qso?.next ?? 6;
+  for (let n = 1; n <= 6; n++) {
+    const label = document.createElement('label');
+    label.classList.toggle('next', n === next);
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'ft8-next';
+    radio.checked = n === next;
+    radio.onchange = () => { qso = { ...(qso || newQso()), next: n }; showQso(); };
+    const text = document.createElement('span');
+    text.textContent = `Tx${n}  ${msgs[n]}`;
+    label.append(radio, text);
+    box.append(label);
+  }
+  showTxState();
+}
+
+function enableTx(on) {
+  txEnabled = on;
+  if (!on) repeats = { n: 0, text: '' };
+  showTxState();
+}
+
+// What the next message will say on the air, checked once per text (see signal.js).
+const onAirCache = new Map();
+function onAirWarning(text) {
+  if (!onAirCache.has(text)) {
+    onAirCache.set(text, null);
+    request({ type: 'check', text }).then((got) => { onAirCache.set(text, got); showTxState(); }, () => {});
+  }
+  const got = onAirCache.get(text);
+  if (got == null || sameText(got, text)) return '';
+  return got ? `FT8 can't carry all of "${text}": it goes out as "${got}".` : `FT8 can't send "${text}".`;
+}
+
+function showTxState() {
+  $('ft8-enable').textContent = txEnabled ? 'Disable TX' : 'Enable TX';
+  $('ft8-enable').classList.toggle('active', txEnabled);
+  const warn = myCall() ? onAirWarning(currentMessages()[qso?.next ?? 6]) : '';
+  let note = '';
+  if (!myCall()) note = 'Set your callsign in Station setup to transmit.';
+  else if (!validGrid(settings.grid)) note = 'Set your grid square in Station setup: FT8 sends it to the stations you answer.';
+  else if (txEnabled) note = `Sending Tx${qso?.next ?? 6} in the ${txEven ? '1st' : '2nd'} period.`;
+  $('ft8-tx-note').textContent = [warn, note].filter(Boolean).join(' ');
+  $('ft8-tx-note').classList.toggle('bad', !!warn);
+}
+
+$('ft8-cq').onclick = () => {
+  setQso(newQso({ next: 6 }));
+  txEven = $('ft8-tx-first').checked;
+  enableTx(true);
+};
+$('ft8-enable').onclick = () => {
+  if (!txEnabled && !qso) setQso(newQso({ next: 6 }));
+  txEven = $('ft8-tx-first').checked;
+  enableTx(!txEnabled);
+};
+$('ft8-halt').onclick = () => { enableTx(false); if (scheduled) scheduled.cancel(); stopTransmitting(); };
+$('ft8-tx-first').onchange = () => { txEven = $('ft8-tx-first').checked; showTxState(); };
+$('ft8-dx').oninput = () => {
+  const v = $('ft8-dx').value.toUpperCase().replace(/[^A-Z0-9/]/g, '');
+  $('ft8-dx').value = v;
+  qso = { ...(qso || newQso({ next: 1 })), dx: v };
+  if (qso.next === 6 && v) qso.next = 1;
+  showQso();
+  $('ft8-dx').focus();
+};
+$('ft8-dx-grid').onchange = () => { qso = { ...(qso || newQso({ next: 1 })), dxGrid: $('ft8-dx-grid').value.toUpperCase() }; };
+$('ft8-rpt').onchange = () => {
+  const n = parseInt($('ft8-rpt').value, 10);
+  if (Number.isFinite(n)) qso = { ...(qso || newQso({ next: 1 })), rptSent: n };
+  showQso();
+};
+$('ft8-clear').onclick = () => { $('ft8-list').tBodies[0].textContent = ''; lastSlotShown = null; };
+
+// ---------------------------------------------------------------- the transmitter
+// Each of our periods: encode the message chosen now and key up so the audio starts 0.5 s in.
+let scheduled = null;      // { slot, cancel() }
+
+function txTick() {
+  if (!txEnabled || !active || scheduled || transmitting() || !myCall()) return;
+  const now = correctedNow();
+  const slot = txSlot(now, txEven, LATE_MS);
+  const fireAt = slotStart(slot) + TX_DELAY_MS - settings.pttLeadMs;
+  const wait = fireAt - now;
+  if (wait > 400) return;
+  let timer = null;
+  scheduled = { slot, cancel() { clearTimeout(timer); scheduled = null; } };
+  timer = setTimeout(() => transmitIn(slot), Math.max(0, wait));
+}
+
+async function transmitIn(slot) {
+  try {
+    if (!txEnabled) return;
+    const n = qso?.next ?? 6;
+    const text = currentMessages()[n];
+    let pcm;
+    try { pcm = encodePcm(text, settings.ft8TxHz); } catch (err) {
+      enableTx(false);
+      setStatus('ft8-status', `Can't send "${text}": ${err.message}`, 'bad');
+      return;
+    }
+    repeats = repeats.text === text ? { n: repeats.n + 1, text } : { n: 1, text };
+    addRow({ slot, d: { msg: text, freq: settings.ft8TxHz }, mine: true });
+    const ok = await sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name: `FT8 "${text}"`, kind: 'ft8', noWait: true, noId: true, noLog: true });
+    if (!ok) return;
+    if (qso) {
+      const r = sent(qso, n);
+      qso = r.qso;
+      if (r.log) logQso(qso);
+      if (qso.done) enableTx(false);
+    }
+    if (txEnabled && repeats.n >= REPEAT_LIMIT) {
+      enableTx(false);
+      setStatus('ft8-status', `Stopped after sending "${text}" ${REPEAT_LIMIT} times with no answer.`);
+    }
+  } finally {
+    scheduled = null;
+    showTxState();
+  }
+}
+
+function logQso(q) {
+  log({
+    dir: 'qso', kind: 'ft8', adifMode: 'FT8', callsign: q.dx, grid: grid4(q.dxGrid),
+    rstSent: fmtReport(q.rptSent ?? 0), rstRcvd: fmtReport(q.rptRcvd ?? 0), timeOn: q.timeOn,
+    name: `${grid4(q.dxGrid) || 'no grid'}, sent ${fmtReport(q.rptSent ?? 0)}, received ${fmtReport(q.rptRcvd ?? 0)}`,
+    freqHz: currentFrequency() || null,
+  });
+  setStatus('ft8-status', `Logged the QSO with ${q.dx}.`, 'ok');
+}
+
+// ---------------------------------------------------------------- the clock
+function showClockCheck() {
+  const err = clockError(lastDts);
+  const fix = $('ft8-fix-clock');
+  if (err == null) { $('ft8-dt').textContent = ''; fix.disabled = true; return; }
+  const off = Math.abs(err) >= 0.5;
+  $('ft8-dt').textContent = `The stations heard last are at DT ${err >= 0 ? '+' : ''}${err.toFixed(1)} s on the median${off ? `: this clock looks ${Math.abs(err).toFixed(1)} s ${err > 0 ? 'fast' : 'slow'}.` : ', so this clock is right.'}`;
+  fix.disabled = !off;
+  fix.onclick = () => {
+    save({ ft8ClockOffset: Math.round((settings.ft8ClockOffset - err) * 10) / 10 });
+    lastDts = [];
+    showClockCheck();
+  };
+}
+
+let active = false;
+function clockTick() {
+  if (!active) return;
+  const now = correctedNow(), s = slotOf(now);
+  const into = (now - slotStart(s)) / 1000;
+  $('ft8-clock').textContent = utcLabel(now);
+  $('ft8-slot').value = into;
+  const mine = txEnabled && isEven(s) === txEven;
+  $('ft8-slot').title = `${into.toFixed(1)} s into the ${isEven(s) ? '1st' : '2nd'} period${mine ? ' (ours)' : ''}`;
+}
+setInterval(clockTick, 200);
+setInterval(txTick, 100);
+
+// ---------------------------------------------------------------- a recording
+$('ft8-file').onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    setStatus('ft8-status', `Decoding ${file.name}…`);
+    const samples = await decodeAudioFile(file);
+    const pieces = await request({ type: 'decodeFile', samples });
+    let n = 0;
+    for (const { offset, list } of pieces) {
+      const label = `${file.name.slice(0, 14)} +${offset}s`;
+      for (const d of list.sort((a, b) => a.freq - b.freq)) addRow({ slot: `file${offset}`, d, label });
+      n += list.length;
+    }
+    setStatus('ft8-status', `${file.name}: ${n} decoded in ${pieces.length} period${pieces.length === 1 ? '' : 's'}.`, n ? 'ok' : '');
+  } catch (err) {
+    setStatus('ft8-status', `${file.name}: ${err.message}`, 'bad');
+  }
+  e.target.value = '';
+};
+
+onSettingsChange((changes) => {
+  if ('callsign' in changes || 'ft8Depth' in changes || 'ft8ClockOffset' in changes) sendConfig();
+  if ('ft8CqOnly' in changes || 'callsign' in changes) refilter();
+  if ('callsign' in changes || 'grid' in changes) showQso();
+});
+onTxChange(() => showTxState());
+
+// ---------------------------------------------------------------- the mode
+export default {
+  id: 'ft8',
+  name: 'FT8',
+  title: 'weak-signal QSOs, WSJT-X compatible',
+  logLabels: { qso: { ft8: 'FT8 QSO with' } },
+  init() {
+    sendConfig();
+    showQso();
+    request({ type: 'ping' }).then(() => showHeaderState({ mode: 'ft8', ready: true, text: 'FT8 ready' }));
+  },
+  activate() { active = true; clockTick(); },
+  deactivate() {
+    active = false;
+    enableTx(false);
+    scheduled?.cancel();
+    worker.postMessage({ type: 'stop' });
+  },
+  attachInput(port) { worker.postMessage({ type: 'rxPort' }, [port]); },
+  signalPresent: () => false,   // FT8 shares the band by the clock, not by waiting
+  txActive(on) { worker.postMessage({ type: 'txActive', on }); },
+};

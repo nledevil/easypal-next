@@ -1,0 +1,10 @@
+// The FT8 mode's settings (see ../../settings.js).
+import { addDefaults } from '../../settings.js';
+
+addDefaults({
+  ft8TxHz: 1500,          // audio frequency of our signal, Hz (WSJT-X's "Tx" marker)
+  ft8Depth: 3,            // decoder effort: 1 fast, 2, 3 deep (WSJT-X's Fast / Normal / Deep)
+  ft8CqOnly: false,       // band activity shows only CQs and calls to us
+  ft8AutoSeq: true,       // move through the QSO by itself, as WSJT-X's "Auto Seq"
+  ft8ClockOffset: 0,      // seconds added to this computer's clock (a correction, if it is off)
+});

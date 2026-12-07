@@ -12,7 +12,8 @@
 </head>
 <body>
   <header>
-    <h1>EasyPal Next <span class="sub">HamDRM digital SSTV</span></h1>
+    <h1>EasyPal Next <span class="sub" id="mode-sub">HamDRM digital SSTV</span></h1>
+    <div id="mode-tabs" class="tabs" role="tablist" aria-label="Mode"></div>
     <div class="row">
       <span id="station-call" class="pill">No callsign set</span>
       <span id="radio-freq" class="pill" hidden></span>
@@ -28,12 +29,13 @@
       <div class="row">
         <h2>Receive</h2>
         <button id="listen">Start listening</button>
-        <span class="meter">SNR <b id="snr">–</b> dB</span>
-        <span class="meter">Sync <b id="sync" class="dot"></b></span>
+        <span class="meter" data-mode="easypal">SNR <b id="snr">–</b> dB</span>
+        <span class="meter" data-mode="easypal">Sync <b id="sync" class="dot"></b></span>
         <span id="rx-status" class="status grow"></span>
       </div>
       <canvas id="waterfall" width="1024" height="200" aria-label="Waterfall, 0 to 3 kHz"></canvas>
       <div class="scale"><span>0</span><span>500</span><span>1000</span><span>1500</span><span>2000</span><span>2500</span><span>3000 Hz</span></div>
+      <div data-mode="easypal">
       <div id="rx-now" class="rx-now" hidden>
         <img id="rx-now-img" alt="Picture received so far" hidden>
         <div class="rx-now-info">
@@ -50,9 +52,54 @@
         <button id="bsr-show" class="secondary">Ask for missing parts (BSR)…</button>
       </div>
       <div id="bsr-list" hidden></div>
+      </div>
     </section>
 
-    <section id="messages-panel" class="panel wide">
+    <section id="ft8-panel" class="panel wide" data-mode="ft8" hidden>
+      <div class="row">
+        <h2>FT8</h2>
+        <span id="ft8-clock" class="meter" title="UTC by this computer's clock, with the correction below">--:--:--</span>
+        <progress id="ft8-slot" max="15" value="0" title="Where we are in the 15 s cycle"></progress>
+        <span id="ft8-status" class="status grow"></span>
+        <label class="inline">Depth <select data-setting="ft8Depth" data-number title="How hard the decoder tries: 3 finds the most, and is slower"><option value="1">1 fast</option><option value="2">2</option><option value="3">3 deep</option></select></label>
+        <label class="inline">Decode a recording <input id="ft8-file" type="file" accept="audio/*,.wav"></label>
+      </div>
+      <div class="ft8-cols">
+        <div class="ft8-activity">
+          <div class="row"><h3>Band activity</h3><span id="ft8-count" class="hint grow"></span>
+            <label class="inline"><input type="checkbox" data-setting="ft8CqOnly"> CQs and calls to me only</label>
+            <button id="ft8-clear" class="secondary">Clear</button></div>
+          <div class="ft8-list-wrap"><table id="ft8-list" class="ft8-list">
+            <thead><tr><th>UTC</th><th>dB</th><th>DT</th><th>Hz</th><th>Message</th></tr></thead>
+            <tbody></tbody>
+          </table></div>
+          <p class="hint">Click a CQ, or a call to you, to answer it. Click any line to put its station in the QSO box.</p>
+        </div>
+        <div class="ft8-qso">
+          <h3>QSO</h3>
+          <div class="grid">
+            <label>DX call <input id="ft8-dx" maxlength="11" autocapitalize="characters" spellcheck="false" autocomplete="off"></label>
+            <label>DX grid <input id="ft8-dx-grid" maxlength="6" autocapitalize="characters" spellcheck="false" autocomplete="off"></label>
+            <label>Report sent <input id="ft8-rpt" maxlength="3" class="small" spellcheck="false"></label>
+            <label>TX audio <span class="inline-input"><input type="number" min="200" max="3000" step="1" data-setting="ft8TxHz" data-number class="small"> Hz</span></label>
+          </div>
+          <div id="ft8-msgs" class="ft8-msgs"></div>
+          <label class="inline"><input type="checkbox" id="ft8-tx-first"> Transmit in the 1st period (:00 and :30); off: the 2nd (:15 and :45)</label>
+          <label class="inline"><input type="checkbox" data-setting="ft8AutoSeq"> Move through the QSO by itself (WSJT-X's auto sequence)</label>
+          <div class="row">
+            <button id="ft8-cq" class="needs-tx">Call CQ</button>
+            <button id="ft8-enable" title="Transmit the selected message in each of my periods">Enable TX</button>
+            <button id="ft8-halt" class="secondary">Halt TX</button>
+            <span id="ft8-tx-note" class="hint grow"></span>
+          </div>
+        </div>
+      </div>
+      <p class="hint">FT8 needs the computer's clock right to within about a second. <span id="ft8-dt"></span>
+        <label class="inline">Clock correction <input type="number" step="0.1" min="-10" max="10" data-setting="ft8ClockOffset" data-number class="small"> s</label>
+        <button id="ft8-fix-clock" class="secondary" disabled>Correct from the stations heard</button></p>
+    </section>
+
+    <section id="messages-panel" class="panel wide" data-mode="easypal">
       <div class="row">
         <h2>Messages</h2>
         <span class="hint grow">Text messages, as EasyPal's Send Text: they go out in the mode set under Transmit, and EasyPal and QSSTV stations show them as text.</span>
@@ -64,7 +111,7 @@
       </div>
     </section>
 
-    <details id="forms-panel" class="panel wide">
+    <details id="forms-panel" class="panel wide" data-mode="easypal">
       <summary><h2>Forms</h2><span class="hint">EasyPal's Send Form: Default, ICS 213 and MARS. EasyPal stations open them in the same form.</span></summary>
       <div class="row">
         <label class="inline">Form <select id="form-kind"></select></label>
@@ -81,6 +128,7 @@
 
     <section class="panel">
       <h2>Transmit</h2>
+      <div data-mode="easypal">
       <label>Picture or file <input id="tx-file" type="file"></label>
       <div id="tx-preview" class="preview" hidden><img alt="Picture as it will be sent"></div>
       <div class="grid">
@@ -151,9 +199,10 @@
         </select>
       </label>
       <p id="tx-summary" class="summary"></p>
+      </div>
       <div class="row">
-        <button id="transmit" disabled>Transmit</button>
-        <a id="download" class="button secondary disabled" download>Download WAV</a>
+        <button id="transmit" disabled data-mode="easypal">Transmit</button>
+        <a id="download" class="button secondary disabled" download data-mode="easypal">Download WAV</a>
         <span class="grow"></span>
         <span class="buttons">
           <button id="tune" class="secondary needs-tx" title="A steady 1500 Hz tone at the average power of a picture, to set the TX level">Tune</button>
@@ -165,6 +214,7 @@
         <p id="tx-status" class="status grow"></p>
         <button id="tx-now" class="secondary" hidden>Send now</button>
       </div>
+      <div data-mode="easypal">
       <label class="inline"><input type="checkbox" data-setting="waitQrm"> Wait while the channel is busy (checked while listening)</label>
       <label class="inline"><input type="checkbox" data-setting="cwId"> Send my callsign in Morse after each transmission, at
         <input type="number" min="10" max="40" step="1" data-setting="cwWpm" class="small"> WPM</label>
@@ -177,12 +227,14 @@
           <option value="user">my TX mode, if its QAM is no higher</option>
         </select></label>
       <div id="fix-requests"></div>
+      </div>
     </section>
 
     <section class="panel">
       <h2>Station setup</h2>
       <div class="grid">
         <label>Callsign <input id="callsign" data-setting="callsign" maxlength="9" autocapitalize="characters" placeholder="Required to transmit"></label>
+        <label>Grid square <input id="grid" data-setting="grid" maxlength="6" spellcheck="false" placeholder="e.g. FN42" title="Maidenhead locator: FT8 sends the first 4 characters"></label>
         <label>TX level <span class="inline-input"><input id="tx-level" type="range" min="-30" max="0" step="1" data-setting="txLevelDb"> <b id="tx-level-db"></b></span></label>
         <label>Audio in (from radio) <select id="input-device" data-setting="inputDevice"><option value="">Default</option></select></label>
         <label>Audio out (to radio) <select id="output-device" data-setting="outputDevice"><option value="">Default</option></select></label>
@@ -223,6 +275,7 @@
         <span id="ptt-status" class="status"></span>
       </div>
 
+      <div data-mode="easypal">
       <h3>Hybrid mode (FTP)</h3>
       <p class="hint">In hybrid mode a picture goes to an FTP server and the radio sends only a short announcement, which every EasyPal, QSSTV and EasyPal Next station can use to fetch it. The login goes out over the air as EasyPal sends it: scrambled, not encrypted. Use an account made for this.</p>
       <p class="hint">Browsers can't use FTP, so a small relay does it. Served by <code>serve.mjs</code>, the page uses that one. On easypal.org, run the relay on this computer: <a href="easypal-relay.mjs" download>download easypal-relay.mjs</a>, then run <code>node easypal-relay.mjs</code> (needs <a href="https://nodejs.org/">Node.js</a> 18 or newer) and leave it running. Chrome may ask to let the page reach devices on your local network; allow it.
@@ -241,9 +294,10 @@
         <button id="hybrid-test" class="secondary">Test server</button>
         <span id="hybrid-status" class="status"></span>
       </div>
+      </div>
     </section>
 
-    <section class="panel wide">
+    <section class="panel wide" data-mode="easypal">
       <div class="row">
         <h2>Received</h2>
         <span id="gallery-count" class="hint grow"></span>
@@ -254,7 +308,7 @@
 
     <details id="log-panel" class="panel wide">
       <summary><h2>Station log</h2> <span id="log-count" class="hint"></span></summary>
-      <p class="hint">Every transmission and reception, kept in this browser. The ADIF export has the stations heard or that received your pictures, filed as SSTV (ADIF has no HamDRM mode), for import into a logbook.</p>
+      <p class="hint">Every transmission and reception, kept in this browser. The ADIF export has the stations heard or that received your pictures, filed as SSTV (ADIF has no HamDRM mode), and FT8 QSOs with their reports and grids, for import into a logbook.</p>
       <div class="row">
         <a id="log-adif" class="button secondary" download>Export ADIF</a>
         <a id="log-csv" class="button secondary" download>Export CSV</a>
@@ -267,7 +321,7 @@
       </table></div>
     </details>
 
-    <details class="panel wide">
+    <details class="panel wide" data-mode="easypal">
       <summary><h2>Self-test</h2></summary>
       <p class="hint">Draws a test picture, encodes it, decodes the audio, and checks the result matches. Runs entirely in this browser; nothing is transmitted.</p>
       <div class="row">

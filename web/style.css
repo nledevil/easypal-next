@@ -156,3 +156,29 @@ table.credits th, table.credits td { text-align: left; vertical-align: top; padd
 table.credits th { color: var(--muted); font-weight: normal; }
 table.credits td:first-child { width: 34%; }
 table.credits td:last-child { white-space: nowrap; color: var(--muted); }
+
+/* ---------------------------------------------------------------- mode tabs */
+.tabs { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; }
+.tabs button { background: transparent; color: var(--muted); border: 0; padding: 5px 14px; border-radius: 6px; }
+.tabs button[aria-selected="true"] { background: var(--accent); color: #fff; }
+.tabs button:disabled { opacity: .5; }
+
+/* ---------------------------------------------------------------- FT8 */
+.ft8-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 16px; }
+@media (max-width: 900px) { .ft8-cols { grid-template-columns: 1fr; } }
+#ft8-slot { width: 90px; }
+.ft8-list-wrap { max-height: 380px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+table.ft8-list { width: 100%; border-collapse: collapse; font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; }
+table.ft8-list th { position: sticky; top: 0; background: var(--panel); text-align: left; font-weight: 600; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+table.ft8-list td { padding: 1px 6px; white-space: nowrap; cursor: pointer; }
+table.ft8-list td:nth-child(2), table.ft8-list td:nth-child(3), table.ft8-list td:nth-child(4) { text-align: right; }
+table.ft8-list tr.slot-start td { border-top: 1px solid var(--line); }
+table.ft8-list tr.cq td:last-child { color: var(--ok); }
+table.ft8-list tr.to-me td { background: color-mix(in srgb, var(--bad) 18%, transparent); }
+table.ft8-list tr.mine td { color: var(--muted); font-style: italic; }
+table.ft8-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.ft8-msgs { display: grid; gap: 3px; margin: 8px 0; }
+.ft8-msgs label { display: flex; flex-direction: row; justify-content: flex-start; gap: 6px; align-items: center; margin: 0; font: 13px ui-monospace, Menlo, Consolas, monospace; cursor: pointer; }
+.ft8-msgs label.next { font-weight: 700; }
+.ft8-msgs input[type=radio] { width: auto; margin: 0; flex-shrink: 0; }
+.inline-input { display: inline-flex; align-items: center; gap: 4px; }

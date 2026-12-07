@@ -1,6 +1,6 @@
 // The EasyPal mode: HamDRM pictures and files, compatible with EasyPal and QSSTV. Receive (live,
 // from a recording, Replay RX), transmit with picture preparation, hybrid, BSR/FIX, messages and
-// forms. The shell (../../app.js) calls the hooks on the object exported at the end; see modes.js.
+// forms. The shell (../../app.js) calls the hooks on the object exported at the end; see app.js.
 import './defaults.js';   // first: its settings must be in place before the rest reads them
 import { settings, onSettingsChange } from '../../settings.js';
 import { currentFrequency, onFrequency } from '../../ptt.js';
@@ -321,7 +321,7 @@ $('selftest').onclick = async () => {
 
 Object.assign(handlers, {
   ready() {
-    showHeaderState({ ready: true });
+    showHeaderState({ mode: 'easypal', ready: true });
     $('selftest').disabled = false;
     updateTxButtons();
     initHybrid();
@@ -372,7 +372,8 @@ addGalleryLink({
 // ---------------------------------------------------------------- the mode
 export default {
   id: 'easypal',
-  name: 'EasyPal (HamDRM)',
+  name: 'EasyPal',
+  title: 'HamDRM digital SSTV',
   logLabels: {
     rx: { picture: 'Picture', file: 'File', hybrid: 'Hybrid picture', bsr: 'BSR (asks for a FIX) for', receipt: 'Received our', message: 'Message', form: 'Form' },
     tx: { picture: 'Sent picture', file: 'Sent file', hybrid: 'Sent hybrid announcement for', bsr: 'Sent BSR for', fix: 'Sent FIX for', message: 'Sent message', form: 'Sent form' },

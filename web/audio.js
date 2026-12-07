@@ -1,7 +1,7 @@
 // The shell's sound: the audio context, sound-card input with its waterfall, output device
 // choice, the channel monitor for "wait while busy", and audio helpers the modes share.
 // The active mode gets the live input (attachInput) and says when its own signal is on the
-// channel (signalPresent); see modes.js.
+// channel (signalPresent); see app.js.
 import { settings, refreshBound, onSettingsChange } from './settings.js';
 import { ChannelMonitor, bandPowerDb } from './ops.js';
 import { $, setStatus } from './ui.js';
@@ -9,7 +9,16 @@ import { $, setStatus } from './ui.js';
 export const SAMPLE_RATE = 48000;
 
 let mode = null;   // the active mode
-export function setAudioMode(m) { mode = m; }
+// A new active mode gets the live audio from now on (the old one's port is closed).
+export function setAudioMode(m) {
+  mode = m;
+  if (mic) {
+    mic.chan.port1.close();
+    mic.chan = new MessageChannel();
+    mic.node.port.postMessage('port', [mic.chan.port1]);
+    mode.attachInput(mic.chan.port2);
+  }
+}
 
 // ---------------------------------------------------------------- audio
 let ctx = null;

@@ -4,6 +4,8 @@ const KEY = 'easypal-next.settings';
 
 export const defaults = {
   callsign: '',
+  grid: '',               // Maidenhead locator, 4 or 6 characters (FT8 sends 4)
+  activeMode: 'easypal',  // the mode shown and given the receiver: easypal | ft8
   inputDevice: '',
   outputDevice: '',
   txLevelDb: -6,

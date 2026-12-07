@@ -1,6 +1,16 @@
 # Web app
 
-Browser front end for the HamDRM modem. The modem (`../modem`, compiled to WebAssembly) runs in a Web Worker.
+Browser front end for EasyPal Next. It has two modes, picked with the tabs in the header: **EasyPal** (HamDRM pictures and files; the modem, `../modem` compiled to WebAssembly, runs in a Web Worker) and **FT8** (WSJT-X compatible, below). The shell's parts (receive, waterfall, Tune/ID, station setup, the log) are shared.
+
+**FT8** (`modes/ft8/`):
+
+- **Band activity:** every 15 s period is decoded about 13.9 s in, while the next one starts, so a reply goes out in the very next period. CQs are green, calls to you red, your own transmissions grey; "CQs and calls to me only" hides the rest. Depth 1–3 as WSJT-X's Fast, Normal and Deep (depth 3 also looks for the stations of 30 s earlier with the messages they are likely to send next; such decodes are marked "?").
+- **QSOs:** click a CQ, or a call to you, to answer it: the QSO box fills in (call, grid, the report from how you hear them) and TX turns on in the other period. Or press Call CQ. With "Move through the QSO by itself" (WSJT-X's Auto Seq) each decode from that station picks the next message: Tx1 grid, Tx2 report, Tx3 R-report, Tx4 RR73, Tx5 73, Tx6 CQ. Sending RR73 or 73 logs the QSO and turns TX off; if they repeat their report, RR73 goes again (logged once). A message sent 10 times with no answer stops. Halt TX stops at once.
+- **On the clock:** the radio is keyed so the audio starts 0.5 s into the period (PTT lead counted), without waiting for a clear channel. Joining up to 1.5 s late is allowed.
+- **What goes out:** FT8 carries 77 bits. A message with a non-standard call (more than three letters after the digit, like N0CALL, or a prefix like VE3/K1ABC) loses its report, and free text is cut to 13 characters. ft8ts does this without complaint, so the page decodes each message once and warns: "it goes out as …".
+- **The clock:** FT8 needs it within about a second. The median DT of the stations heard shows how far off it is; "Correct from the stations heard" sets the clock correction (also editable).
+- **Log:** QSOs go to the station log and the ADIF as MODE FT8 with grid, reports sent and received, time on and off, and band. Set your grid square under Station setup.
+- **Decode a recording:** a WAV is decoded 15 s at a time from its start (WSJT-X saves one file per period).
 
 - **Receive:** live from the sound card with a waterfall, or from a recording. While a file arrives, a strip shows its progress. A JPEG 2000 picture fills in as segments arrive, decoded from the part received so far (the worker re-renders after each further 1.5 KB). If segments are lost, the partial picture stays on screen.
 - **Replay RX** (EasyPal's button of that name): while listening, the page keeps the audio of the last reception (from 5 s before HamDRM sync to 5 s after it ends, up to 8 minutes) and can decode it again, for example after turning on hybrid or when a file came in damaged. "Save last RX as WAV" saves that audio, for a bug report or to decode elsewhere. Replayed files are marked "replayed" in the log and messages.
@@ -73,7 +83,7 @@ DEPLOY_SSH="ssh -i ~/.ssh/id_rsa_sandbox_prod" scripts/deploy-web.sh
 
 ## Files
 
-The page is a **shell** with the digital **modes** plugged in. The shell handles what every mode needs: sound card, waterfall, PTT and CAT, sending audio (with wait-while-busy, CW ID and waterfall text), the station log, received files and station setup. Each mode lives in `modes/<id>/` and default-exports an object of hooks the shell calls (`app.js` lists them): `init()`, `attachInput(port)` for live audio, `signalPresent()` for wait-while-busy, `txActive(on)`, and `logLabels`. A mode sends with `sendAudio()`, logs with `log()`, keeps files with `addToGallery()` and declares its settings with `addDefaults()`. Only EasyPal exists so far, so it is always active and its panels always show. A mode switcher, and showing each mode's panels only while it is active, come with the second mode.
+The page is a **shell** with the digital **modes** plugged in. The shell handles what every mode needs: sound card, waterfall, PTT and CAT, sending audio (with wait-while-busy, CW ID and waterfall text), the station log, received files and station setup. Each mode lives in `modes/<id>/` and default-exports an object of hooks the shell calls (`app.js` lists them): `init()`, `attachInput(port)` for live audio, `signalPresent()` for wait-while-busy, `txActive(on)`, and `logLabels`. A mode sends with `sendAudio()`, logs with `log()`, keeps files with `addToGallery()` and declares its settings with `addDefaults()`. One mode is active at a time (the header tabs; saved as `activeMode`): it gets the live audio and the transmitter, and the page shows the elements marked `data-mode="<id>"` (a space-separated list) and every element without one. Optional hooks `activate()` and `deactivate()` run on a switch; switching is off while transmitting. Each mode reports its state for the header pill with `showHeaderState({mode, ready, text})`.
 
 The shell:
 
@@ -91,6 +101,14 @@ The EasyPal mode (`modes/easypal/`):
 - `defaults.js`: its settings. `modem.js`: the worker, its requests and the receiver's state. `hybrid.js`: hybrid mode and the FTP relay. `bsr.js`: BSR and FIX. `messages.js`: text messages. `forms-panel.js`: the Forms panel.
 - `hamdrm-worker.js` (in `modes/easypal/`): loads `hamdrm.mjs` and runs the receiver, the modem encoder and the JPEG 2000 codec off the main thread. It ignores incoming audio while we transmit, so our own signal isn't decoded back through the radio's monitor.
 - `rx-recorder.js` (in `modes/easypal/`): Replay RX's recorder, which the worker feeds with live audio only (not recordings, self-tests or replays). A "reception" with under 3 s of sync is dropped and the previous one kept, because noise, or sync left over from a self-test, can give a moment of false sync. `node web/test/rx-recorder.test.mjs` checks where receptions start and end, the pre-roll and tail, sync blips, the 8-minute cap and clipping; `node modem/wasm/test/replay.mjs modem/build-wasm/hamdrm.mjs` records a transmission between two stretches of noise through the real modem and decodes the recording again.
+The FT8 mode (`modes/ft8/`):
+
+- `index.js`: band activity, the QSO box, the transmit schedule, the clock check, decoding a recording, and the mode object.
+- `ft8-worker.js`: the receiver. Live audio blocks are timed as they arrive: each gives an upper bound on when the first sample was heard, and the lowest recent one is kept (creeping up slowly to follow the sound card's clock, restarting after a gap). Each period is cut from a 40 s ring buffer by the corrected clock and decoded, except periods we transmitted in.
+- `slots.js`: periods, which one to transmit in, and the clock error from DTs. `qso.js`: parsing messages, Tx1–Tx6, and the QSO sequence. `signal.js`: audio from text, and what a message really says on the air. `defaults.js`: its settings.
+- `vendor/ft8ts.js`: ft8ts, unchanged (see `../third_party/ft8ts/VENDORED.md`).
+- `node web/test/ft8.test.mjs`: slots, messages, both QSO sequences (answering a CQ, calling CQ, a missed RR73), messages FT8 can't carry, ft8ts decoding three stations at 48 kHz, and the worker on a simulated clock fed audio blocks 20–80 ms late.
+
 - `capture-worklet.js`: AudioWorklet that sends sound-card audio to the worker in 100 ms chunks, resampling to 48 kHz if needed.
 - `settings.js`: station settings in localStorage. Inputs with `data-setting="key"` are bound to them.
 - `ptt.js`: the radio connection. PTT methods are none, VOX, a CAT command, and the RTS or DTR line of a serial port, all through Web Serial (a USB interface or the radio's own USB port). Lines are dropped as soon as a port opens, because many systems raise them on open, which would key some radios. PTT is also released when the page closes. With CAT on, it reads the frequency every 2 s.

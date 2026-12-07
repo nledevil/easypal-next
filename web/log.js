@@ -21,9 +21,9 @@ const LOG_WHAT = {
   rx: {},
   tx: { tune: 'Tune', id: 'CW ID', wftext: 'Waterfall text' },
 };
-export function addLogLabels({ rx = {}, tx = {} }) {
-  Object.assign(LOG_WHAT.rx, rx);
-  Object.assign(LOG_WHAT.tx, tx);
+// labels: { dir: { kind: 'words' } }, dir being rx, tx or another (FT8's 'qso').
+export function addLogLabels(labels) {
+  for (const [dir, kinds] of Object.entries(labels)) LOG_WHAT[dir] = { ...LOG_WHAT[dir], ...kinds };
 }
 
 function renderLog() {
@@ -57,7 +57,7 @@ function renderLog() {
     a.download = file;
     a.classList.toggle('disabled', !n);
   };
-  link('log-adif', toAdif(logEntries, { myCall: settings.callsign }), 'text/plain', `easypal-next-${day}.adi`);
+  link('log-adif', toAdif(logEntries, { myCall: settings.callsign, myGrid: settings.grid }), 'text/plain', `easypal-next-${day}.adi`);
   link('log-csv', toCsv(logEntries), 'text/csv', `easypal-next-${day}.csv`);
   logListeners.forEach((fn) => fn(logEntries));
 }

@@ -51,8 +51,10 @@ async function waitForClearChannel(run) {
 }
 
 // Plays one transmission into the radio with PTT.
-//   item: { pcm, seconds, name, kind, mode?, noId? }   kind and mode go to the station log.
+//   item: { pcm, seconds, name, kind, mode?, noId?, noWait?, noLog? }   kind and mode go to the station log.
 // Waits for a clear channel first ("wait while busy"), and adds the CW ID if that is on.
+// noId: no CW ID or waterfall text; noWait: start now even if the channel is busy (FT8 starts on
+// the clock, in a band that is always busy); noLog: the mode logs it itself (FT8 logs QSOs).
 // Returns true if it went out in full.
 export async function sendAudio(item) {
   if (txRun) return false;
@@ -76,7 +78,7 @@ export async function sendAudio(item) {
     item = { ...item, pcm, seconds: pcm.length / SAMPLE_RATE };
   }
   try {
-    if (!(await waitForClearChannel(run))) throw Object.assign(new Error('Stopped.'), { quiet: true });
+    if (!item.noWait && !(await waitForClearChannel(run))) throw Object.assign(new Error('Stopped.'), { quiet: true });
     setTxState(true);
     await setPtt(true);
     setStatus('tx-status', 'PTT on…');
@@ -104,7 +106,7 @@ export async function sendAudio(item) {
       completed = !run.stopped;
     }
     setStatus('tx-status', completed ? `Sent ${item.name} (${fmtTime(item.seconds)}).` : 'Stopped.', completed ? 'ok' : '');
-    if (completed) {
+    if (completed && !item.noLog) {
       log({ dir: 'tx', kind: item.kind || 'file', name: item.logName ?? item.name, mode: item.mode || '', text: item.text,
         seconds: Math.round(item.seconds * 10) / 10, freqHz: currentFrequency() || null });
     }
