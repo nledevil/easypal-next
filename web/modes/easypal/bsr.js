@@ -2,7 +2,7 @@
 import { settings } from '../../settings.js';
 import { currentFrequency } from '../../ptt.js';
 import { findSent } from '../../store.js';
-import { fixMode } from '../../ops.js';
+import { fixMode } from './fix-mode.js';
 import { SAMPLE_RATE } from '../../audio.js';
 import { sendAudio, transmitting } from '../../transmit.js';
 import { log } from '../../log.js';

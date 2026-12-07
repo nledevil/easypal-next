@@ -6,7 +6,7 @@
 //   recent:   the pictures and files we sent lately, as picked (before scaling), for the Transmit
 //             panel's Recent row (EasyPal's list of sent pictures). { id, name, data: Blob,
 //             thumb: Blob | null, time }; the newest KEEP_RECENT, one per name and size.
-//   log:      the station log, one entry per transmission or reception (see ops.js for fields),
+//   log:      the station log, one entry per transmission or reception (see log-format.js for fields),
 //             the newest KEEP_LOG kept.
 const DB = 'easypal-next';
 const KEEP_SENT = 20;

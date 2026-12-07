@@ -1,0 +1,70 @@
+// The station log's records and export (ADIF, CSV), and the band of a frequency. No browser APIs,
+// so the tests run in Node; log.js keeps the log and puts it on the page.
+
+// Entries: { time (ms), dir: 'rx' | 'tx', kind, callsign, name, snr, freqHz, mode, seconds, note,
+//            source: 'recording' for a file decoded from a recording rather than off the air }
+//   kind: picture | file | hybrid | bsr | fix | receipt | tune | id | message (text: the message)
+// ADIF has no HamDRM mode; QSSTV and most loggers file digital SSTV under SSTV.
+
+const adifField = (tag, value) => {
+  if (value == null || value === '') return '';
+  const s = String(value);
+  return `<${tag}:${new TextEncoder().encode(s).length}>${s} `;
+};
+
+export function bandOf(hz) {
+  const mhz = hz / 1e6;
+  const bands = [[1.8, 2, '160m'], [3.5, 4, '80m'], [5.06, 5.45, '60m'], [7, 7.3, '40m'], [10.1, 10.15, '30m'],
+    [14, 14.35, '20m'], [18.068, 18.168, '17m'], [21, 21.45, '15m'], [24.89, 24.99, '12m'], [28, 29.7, '10m'],
+    [50, 54, '6m'], [144, 148, '2m'], [420, 450, '70cm']];
+  return bands.find(([lo, hi]) => mhz >= lo && mhz <= hi)?.[2] || '';
+}
+
+// Only entries that name another station make a log record: pictures and files received from it,
+// BSRs it sent, and hybrid receipts (it fetched our picture). Not files decoded from a recording.
+// A completed QSO (FT8, FT4: dir 'qso') is a log record too.
+export function loggable(e, myCall = '') {
+  return !!e.callsign && e.callsign.toUpperCase() !== myCall.toUpperCase() && e.source !== 'recording' &&
+    (e.dir === 'qso' || ['picture', 'file', 'hybrid', 'bsr', 'receipt', 'message', 'form'].includes(e.kind));
+}
+
+export function toAdif(entries, { myCall = '', myGrid = '', program = 'EasyPal Next', version = '0.1' } = {}) {
+  const head = `Station log exported by ${program}\n` + adifField('ADIF_VER', '3.1.4') + adifField('PROGRAMID', program) +
+    adifField('PROGRAMVERSION', version) + '<EOH>\n';
+  const recs = entries.filter((e) => loggable(e, myCall)).map((e) => {
+    const d = new Date(e.time).toISOString();
+    if (e.dir === 'qso') return adifQso(e, d, myCall, myGrid);
+    const what = { picture: 'received picture', file: 'received file', hybrid: 'received hybrid picture', bsr: 'BSR for', receipt: 'received our picture', message: 'text message' }[e.kind];
+    return adifField('CALL', e.callsign.toUpperCase()) +
+      adifField('QSO_DATE', d.slice(0, 10).replace(/-/g, '')) + adifField('TIME_ON', d.slice(11, 19).replace(/:/g, '')) +
+      adifField('MODE', 'SSTV') +
+      (e.freqHz ? adifField('FREQ', (e.freqHz / 1e6).toFixed(6)) + adifField('BAND', bandOf(e.freqHz)) : '') +
+      (e.snr != null && Number.isFinite(e.snr) ? adifField('RST_RCVD', `${Math.round(e.snr)}`) : '') +
+      adifField('STATION_CALLSIGN', myCall.toUpperCase()) +
+      adifField('COMMENT', (e.kind === 'message' ? `HamDRM ${what}` : `HamDRM ${what} ${e.name || ''}`.trim()) + (e.mode ? `, ${e.mode}` : '')) + '<EOR>\n';
+  });
+  return head + recs.join('');
+}
+
+// A QSO with reports both ways, as WSJT-X logs it: MODE FT8 (FT4: MODE MFSK, SUBMODE FT4),
+// RST_SENT/RCVD in dB, the grids.
+function adifQso(e, d, myCall, myGrid) {
+  const time = (t) => new Date(t).toISOString().slice(11, 19).replace(/:/g, '');
+  return adifField('CALL', e.callsign.toUpperCase()) +
+    (e.grid ? adifField('GRIDSQUARE', e.grid) : '') +
+    adifField('MODE', e.adifMode || e.kind.toUpperCase()) + (e.adifSubmode ? adifField('SUBMODE', e.adifSubmode) : '') +
+    (e.rstSent ? adifField('RST_SENT', e.rstSent) : '') + (e.rstRcvd ? adifField('RST_RCVD', e.rstRcvd) : '') +
+    adifField('QSO_DATE', d.slice(0, 10).replace(/-/g, '')) + adifField('TIME_ON', time(e.timeOn || e.time)) + adifField('TIME_OFF', time(e.time)) +
+    (e.freqHz ? adifField('FREQ', (e.freqHz / 1e6).toFixed(6)) + adifField('BAND', bandOf(e.freqHz)) : '') +
+    adifField('STATION_CALLSIGN', myCall.toUpperCase()) + (myGrid ? adifField('MY_GRIDSQUARE', myGrid) : '') + '<EOR>\n';
+}
+
+const csvCell = (v) => {
+  const s = v == null ? '' : String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+export function toCsv(entries) {
+  const cols = ['time', 'dir', 'kind', 'callsign', 'name', 'snr', 'freqHz', 'mode', 'seconds', 'note', 'text'];
+  return cols.join(',') + '\n' + entries.map((e) => cols.map((c) => csvCell(c === 'time' ? new Date(e.time).toISOString() : e[c])).join(',')).join('\n') + '\n';
+}

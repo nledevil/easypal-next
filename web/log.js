@@ -3,7 +3,7 @@
 import { settings, onSettingsChange } from './settings.js';
 import { formatFrequency } from './cat.js';
 import { addLog, allLog, clearLog } from './store.js';
-import { toAdif, toCsv } from './ops.js';
+import { toAdif, toCsv } from './log-format.js';
 import { $, fmtTime } from './ui.js';
 
 export let logEntries = [];

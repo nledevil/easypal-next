@@ -6,7 +6,7 @@ import {
   catEnabled, catProtocols, onFrequency, readFrequencyNow, canTune, initFrequency,
 } from './ptt.js';
 import { formatFrequency } from './cat.js';
-import { bandOf } from './ops.js';
+import { bandOf } from './log-format.js';
 import { setTxState } from './transmit.js';
 import { $, setStatus, sleep, openSetup } from './ui.js';
 
