@@ -23,6 +23,11 @@ export const defaults = {
   wfText: '',             // text drawn in the waterfall (blank: the callsign)
   wfId: false,            // send it before each transmission
   tuneSeconds: 10,
+  // Waterfall brightness, as WSJT-X's Wide Graph (ops.js wfLevels): gain and zero in dB, and
+  // "auto" to start the colours at the measured noise floor instead of a fixed -110 dBFS.
+  wfGain: 0,
+  wfZero: 0,
+  wfAuto: false,
 };
 
 export const settings = { ...defaults, ...safeLoad() };

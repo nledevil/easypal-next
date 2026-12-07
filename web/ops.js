@@ -264,6 +264,39 @@ export function wfBox(hz, bw = 0) {
   return { left, width: Math.max(0, pct(hz + bw) - left) };
 }
 
+// ---------------------------------------------------------------- waterfall brightness
+// Each waterfall pixel's colour comes from its level in dBFS, as WSJT-X's Wide Graph "Gain" and
+// "Zero": Zero (dB) moves the whole picture brighter or darker, Gain (dB) widens or narrows the
+// range of levels between dark and white, so weak signals stand out (more gain) or strong ones
+// don't saturate (less). Gain 0 spans 70 dB; each 10 dB of gain halves the span.
+// With floorDb (the noise floor from spectrumFloorDb) the bottom follows the band noise instead of
+// the fixed -110 dBFS, so the picture looks alike however loud the radio's audio is.
+export const WF_FLOOR_DB = -110;   // fixed bottom of the colour range (Zero 0, no auto)
+export const WF_SPAN_DB = 70;      // its width at Gain 0: -110..-40 dBFS
+export const WF_NOISE_ABOVE = 15;  // auto: the noise floor sits this far (at Gain 0) above the bottom, a dark blue
+export function wfLevels({ gain = 0, zero = 0, floorDb = null } = {}) {
+  const span = WF_SPAN_DB / 2 ** (gain / 10);
+  const bottom = Number.isFinite(floorDb) ? floorDb - WF_NOISE_ABOVE * (span / WF_SPAN_DB) : WF_FLOOR_DB;
+  return { lo: bottom - zero, scale: 255 / span };
+}
+// A level (dBFS) -> colour index 0..255 (0 the darkest), with wfLevels' { lo, scale }.
+export function wfIndex(db, { lo, scale }) {
+  const i = (db - lo) * scale;
+  return i >= 255 ? 255 : i > 0 ? i | 0 : 0;   // -Infinity (silence) and NaN go dark
+}
+// The noise level of one dBFS spectrum (AnalyserNode output), per bin: a low percentile of the bins
+// between loHz and hiHz. Signals only raise the bins they sit on, so with an FT8 band more than
+// half full this is still the noise between them (the channel monitor's in-band power is not: a
+// steady carrier raises it). null for silence.
+export function spectrumFloorDb(spectrumDb, hzPerBin, loHz = 300, hiHz = 2700, pct = 0.2) {
+  const a = Math.max(0, Math.floor(loHz / hzPerBin)), b = Math.min(spectrumDb.length - 1, Math.ceil(hiHz / hzPerBin));
+  const v = [];
+  for (let i = a; i <= b; i++) if (Number.isFinite(spectrumDb[i])) v.push(spectrumDb[i]);
+  if (v.length < (b - a + 1) / 2) return null;
+  v.sort((x, y) => x - y);
+  return v[Math.floor(v.length * pct)];
+}
+
 // ---------------------------------------------------------------- text in the waterfall
 // EasyPal's "Waterfall Text" (fldigi calls it Video ID): audio whose spectrum draws a picture on
 // every waterfall that tunes it. A bitmap's columns are frequencies across loHz..hiHz, its rows

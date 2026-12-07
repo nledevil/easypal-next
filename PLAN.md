@@ -104,7 +104,7 @@ Tested: `node web/test/ft8.test.mjs` (slots, messages, both QSO sequences, ft8ts
 4. A one-line TX mode summary (as EasyPal's "B · 2.4 · HI · 16") with the drop-downs folded under it, and three saved setups (EasyPal's Profile 1–3).
 5. EasyPal's status lights (IO, Time, Frame, FAC, MSC) instead of the one Sync dot, if the modem exposes those states.
 6. FT8/FT4: mark stations already worked, from the station log.
-7. Waterfall: period lines with UTC in FT8/FT4, and gain and zero controls in every mode (fixed at −110…−40 dBFS today).
+7. **Done 2026-12-07: waterfall levels and period lines.** Gain and Zero sliders (WSJT-X's Wide Graph) and an Auto checkbox that starts the colours at the band noise, saved, in the Receive row in every mode; FT8/FT4 slow the waterfall to two periods (a mode's `waterfallRowMs`) and mark each period's start with a line and its UTC time through `markWaterfallRow(label)` in audio.js. Tested in Chromium with a simulated input (noise, tones, an FT8-timed signal): the sliders change the picture, Auto holds it steady through a 20 dB change in input level, lines and labels scroll with the picture, and nothing overflows at 1024×768 or 375 px.
 8. Smaller WSJT-X features: editable Tx5 free text with the 13-character check, an option to confirm before logging, the whole QSO with the current station in the QSO box.
 
 **Done 2026-12-07: help for users.** A user guide (`web/guide.html`), a guided tour of each mode from the Help menu, and tooltips on 73 controls that had none.

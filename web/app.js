@@ -12,6 +12,11 @@
 //   txActive(on)             our transmission starts or stops (ignore what the receiver hears meanwhile)
 //   activate(), deactivate() optional: the mode is switched to, or away from
 //   waterfallClick(hz)       optional: a click on the waterfall (FT8: TX there); marks with setWaterfallMarks() (audio.js)
+//   waterfallRowMs           optional: draw a waterfall row each this many ms (FT8: 150, so 2 periods fit) instead of every frame
+//
+// A mode can mark its own timing on the waterfall with markWaterfallRow(label) (audio.js): a line at
+// the next row, labelled at the left, which scrolls with the picture (FT8 and FT4: each period's
+// start, from their clock tick, labelled with its UTC time).
 //   txStatusId               optional: the element for the transmitter's status, for a mode that hides the Transmit panel
 //
 // A mode transmits with sendAudio() (transmit.js), logs with log() (log.js), keeps received files

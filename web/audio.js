@@ -3,7 +3,7 @@
 // The active mode gets the live input (attachInput) and says when its own signal is on the
 // channel (signalPresent); see app.js.
 import { settings, refreshBound, onSettingsChange } from './settings.js';
-import { ChannelMonitor, bandPowerDb, wfHz, wfBox } from './ops.js';
+import { ChannelMonitor, bandPowerDb, wfHz, wfBox, wfLevels, wfIndex, spectrumFloorDb, WF_MAX_HZ } from './ops.js';
 import { $, setStatus, setTxStatus } from './ui.js';
 
 export const SAMPLE_RATE = 48000;
@@ -14,6 +14,7 @@ let mode = null;   // the active mode
 export function setAudioMode(m) {
   mode = m;
   setWaterfallMarks([]);
+  clearRowMarks();
   $('waterfall').parentElement.classList.toggle('clickable', !!m.waterfallClick);
   if (mic) {
     mic.chan.port1.close();
@@ -71,33 +72,102 @@ const wfCtx = wf.getContext('2d');
 let analyser = null;
 let wfRunning = false;
 
-function colour(v) {  // 0..1 -> dark blue .. yellow .. white
+// 256 colours, dark blue .. blue .. cyan .. yellow .. white, indexed by wfIndex (ops.js).
+const PALETTE = (() => {
   const stops = [[0, 0, 32], [0, 0, 160], [0, 160, 200], [240, 220, 0], [255, 255, 255]];
-  const x = Math.min(0.999, Math.max(0, v)) * (stops.length - 1);
-  const i = Math.floor(x), t = x - i, a = stops[i], b = stops[i + 1];
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-}
+  const p = new Uint8ClampedArray(256 * 4);
+  for (let i = 0; i < 256; i++) {
+    const x = Math.min(0.999, i / 255) * (stops.length - 1);
+    const k = Math.floor(x), t = x - k, a = stops[k], b = stops[k + 1];
+    p.set([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, 255], i * 4);
+  }
+  return p;
+})();
+
+// Gain and zero (WSJT-X's Wide Graph sliders), and with "Auto" the noise floor: read once per
+// row, so a change shows on the next row. The floor is measured with the channel monitor, every
+// 100 ms while listening and not transmitting, and smoothed over about 2 s so it doesn't flicker.
+let noiseFloor = null;
+const levels = () => wfLevels({ gain: settings.wfGain, zero: settings.wfZero, floorDb: settings.wfAuto ? noiseFloor : null });
+
+// Period lines (markWaterfallRow): the next row is drawn as a thin line, and its label, an element
+// over the waterfall, moves down with it a row at a time. Labels are elements, not canvas text,
+// because the canvas is stretched to the page (a phone squeezes 1024 columns into 350 px).
+let pendingMark = null;
+const rowMarks = [];   // { el, rows: rows drawn since its line }
 
 function startWaterfall() {
   if (wfRunning) return;
   wfRunning = true;
   const row = wfCtx.createImageData(wf.width, 1);
-  let spec = null;
-  const draw = () => {
+  const line = wfCtx.createImageData(wf.width, 1);
+  for (let x = 0; x < wf.width; x++) line.data.set([230, 230, 230, 255], x * 4);
+  let spec = null, bins = null, nextAt = 0, lineRows = 0;
+  const draw = (t) => {
     if (!analyser) { wfRunning = false; return; }
-    if (!spec || spec.length !== analyser.frequencyBinCount) spec = new Float32Array(analyser.frequencyBinCount);
-    analyser.getFloatFrequencyData(spec);
-    const hzPerBin = audioContext().sampleRate / analyser.fftSize;
-    for (let x = 0; x < wf.width; x++) {
-      const bin = Math.min(spec.length - 1, Math.round((x / wf.width) * 3000 / hzPerBin));
-      const [r, g, b] = colour((spec[bin] + 110) / 70);  // roughly -110..-40 dBFS
-      row.data.set([r, g, b, 255], x * 4);
+    requestAnimationFrame(draw);
+    // A mode may slow the waterfall (FT8: a row each 150 ms, so two periods fit); by default a row
+    // is drawn every frame. Rows are timed from the clock, so a slow frame doesn't stretch them.
+    const rowMs = mode?.waterfallRowMs || 0;
+    if (rowMs) {
+      if (t < nextAt) return;
+      nextAt = t - nextAt > rowMs * 4 ? t + rowMs : nextAt + rowMs;
+    }
+    if (!spec || spec.length !== analyser.frequencyBinCount) {
+      spec = new Float32Array(analyser.frequencyBinCount);
+      const hzPerBin = audioContext().sampleRate / analyser.fftSize;
+      bins = Int32Array.from({ length: wf.width }, (_, x) => Math.min(spec.length - 1, Math.round((x / wf.width) * WF_MAX_HZ / hzPerBin)));
     }
     wfCtx.drawImage(wf, 0, 0, wf.width, wf.height - 1, 0, 1, wf.width, wf.height - 1);
+    if (rowMarks.length) moveRowMarks();
+    if (pendingMark != null) {
+      const el = document.createElement('span');
+      el.className = 'wf-row-label';
+      el.textContent = pendingMark;
+      el.style.transform = 'translateY(-100%)';   // above the top edge: it scrolls into view
+      $('wf-rows').append(el);
+      rowMarks.push({ el, rows: 0 });
+      pendingMark = null;
+      lineRows = 2;   // two rows: the canvas is shown shorter than its 200 rows, and one could vanish
+    }
+    if (lineRows) {
+      lineRows--;
+      wfCtx.putImageData(line, 0, 0);
+      return;
+    }
+    analyser.getFloatFrequencyData(spec);
+    const lv = levels(), d = row.data;
+    for (let x = 0; x < bins.length; x++) {
+      const c = wfIndex(spec[bins[x]], lv) * 4;
+      d[x * 4] = PALETTE[c]; d[x * 4 + 1] = PALETTE[c + 1]; d[x * 4 + 2] = PALETTE[c + 2]; d[x * 4 + 3] = 255;
+    }
     wfCtx.putImageData(row, 0, 0);
-    requestAnimationFrame(draw);
   };
   requestAnimationFrame(draw);
+}
+
+// The labels sit just above their line, in the period they name (newer rows are above), as
+// WSJT-X writes the time a few rows into the period.
+function moveRowMarks() {
+  const px = wf.clientHeight / wf.height;
+  for (let i = rowMarks.length - 1; i >= 0; i--) {
+    const m = rowMarks[i];
+    m.rows++;   // its line moved down a row
+    if ((m.rows - 1) * px > wf.clientHeight + 20 || m.rows > 2 * wf.height) { m.el.remove(); rowMarks.splice(i, 1); continue; }   // label gone off the bottom too
+    m.el.style.transform = `translateY(calc(${((m.rows - 1) * px).toFixed(1)}px - 100%))`;   // above both line rows
+  }
+}
+
+// A line across the waterfall at the next row, labelled at the left: FT8 and FT4 mark each
+// period's start with its UTC time, so a signal can be matched to its period. Nothing happens
+// while the waterfall isn't running.
+export function markWaterfallRow(label) {
+  if (wfRunning) pendingMark = String(label);
+}
+function clearRowMarks() {
+  pendingMark = null;
+  for (const m of rowMarks) m.el.remove();
+  rowMarks.length = 0;
 }
 
 // Marks over the waterfall: [{hz, bw, kind, label}], kind a class (tx, dx). The active mode sets
@@ -144,6 +214,8 @@ setInterval(() => {
   analyser.getFloatFrequencyData(spec);
   const now = performance.now();
   channel.update(now, bandPowerDb(spec, audioContext().sampleRate / analyser.fftSize), !!mode?.signalPresent());
+  const floor = spectrumFloorDb(spec, audioContext().sampleRate / analyser.fftSize);
+  if (floor != null) noiseFloor = noiseFloor == null ? floor : noiseFloor + 0.05 * (floor - noiseFloor);
 }, 100);
 
 // ---------------------------------------------------------------- devices
