@@ -208,6 +208,10 @@ struct Receiver::Impl {
     drmHilbertFilter iqFilter{RXSTRIPE};
     downsampleFilter decimator{DOWNSAMPLESIZE, true};   // same 48 -> 12 kHz filter QSSTV's sound input uses
     std::vector<short> block;                          // 48 kHz samples waiting for a full block
+    // An MSC packet has been decoded (checksum good or not) since time sync was found. QSSTV's
+    // msc_valid reads INVALID both before the first packet and after a failed one; this tells
+    // state() which, so the MSC lamp doesn't show a failure while it is only waiting.
+    bool mscTried = false;
     float resampled[2 * DRMBUFSIZE];
     // Last progress reported, so onProgress fires only when something changed.
     unsigned int lastTransport = ~0u;
@@ -290,6 +294,10 @@ void Receiver::push(const float* samples, size_t count)
         if (input_samples_buffer_request == 0) demodulatorPtr->demodulate(d->resampled, 0);
         d->iqFilter.process(d->decimator.filteredDataPtr(), d->resampled, RXSTRIPE);
         demodulatorPtr->demodulate(d->resampled, RXSTRIPE);
+        // channel_decoding() sets this to 1 when it hands an MSC packet to the source decoder,
+        // and clears it at the start of its next run.
+        if (!demodulatorPtr->isTimeSync()) d->mscTried = false;
+        else if (channel_decoded_data_buffer_data_valid == 1) d->mscTried = true;
         if (debugTrace) {
             static int n = 0;
             if (++n % 12 == 0)  // about once a second
@@ -368,5 +376,17 @@ void Receiver::setHybridEnabled(bool on) { enableHybridRx = on; }
 
 double Receiver::snr() const { return avgSNRAvailable ? avgSNR : 0.0; }
 bool Receiver::frameSync() const { return FACAvailable; }
+
+// Read-only: QSSTV's demodulator flags and its fac_valid / msc_valid globals, which its status
+// panel (drmstatusframe.cpp) polls the same way.
+Receiver::State Receiver::state() const
+{
+    State s;
+    s.timeSync = demodulatorPtr->isTimeSync();
+    s.frameSync = demodulatorPtr->isFrameSync();
+    s.fac = fac_valid;
+    s.msc = d->mscTried ? static_cast<int>(msc_valid) : -1;   // INVALID 0, VALID 1, ALREADYRECEIVED 2
+    return s;
+}
 
 }  // namespace hamdrm

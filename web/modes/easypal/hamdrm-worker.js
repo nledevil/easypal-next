@@ -1,6 +1,6 @@
 // Runs the HamDRM modem (WebAssembly) off the main thread.
 //
-// in:  {type:'rx', samples: Float32Array}         48 kHz audio for the receiver
+// in:  {type:'rx', samples: Float32Array, pad?}   48 kHz audio for the receiver; pad: flushing silence
 //      {type:'rxPort'} + MessagePort transfer      same, but straight from the capture worklet
 //      {type:'resetRx'}
 //      {type:'txActive', on}                           pause the receiver while we transmit
@@ -24,20 +24,24 @@
 //      {type:'hybridRequest', host, port, user, password, directory, remoteName, snr}
 //            a hybrid announcement: fetch the file, then answer with hybridData
 //      {type:'status', text}
-//      {type:'stats', snr, sync, recording, recorded}   recording: a reception is being kept now;
-//                                                         recorded: seconds of the last one kept
+//      {type:'stats', snr, sync, recording, recorded, rx, level}   recording: a reception is being kept now;
+//                                                         recorded: seconds of the last one kept;
+//                                                         rx: the receiver's lock stages, Receiver.state();
+//                                                         level: {rms, peak, clipped} of the audio since the last stats
 //      {type:'result', id, value} | {type:'error', id, message}
 
 import createHamdrm from '../../wasm/hamdrm.mjs';
 import { RxRecorder, int16ToFloat } from './rx-recorder.js';
+import { InputLevel } from './rx-lights.js';
 
 const m = await createHamdrm();
 let rx = null;
-let lastStats = 0;
+let statsSamples = 0;   // audio pushed since the last stats message
 let txActive = false;
 let hybridEnabled = false;
 // Only live sound-card audio is recorded: not recordings, self-tests or replays.
 const recorder = new RxRecorder({ sampleRate: m.sampleRate });
+const level = new InputLevel();   // for the IO lamp: whatever the receiver is fed, from any source
 
 // EasyPal sends pictures as JPEG 2000, which browsers cannot show: decode them to PNG here.
 async function jp2Preview(name, data) {
@@ -97,15 +101,22 @@ function newReceiver() {
   );
 }
 
-function pushRx(samples, live = false) {
+// pad: silence the page adds after a recording or self-test to flush the receiver, not input,
+// so the IO lamp doesn't judge it.
+function pushRx(samples, live = false, pad = false) {
   if (txActive) return;   // our own signal coming back through the radio's monitor
   if (!rx) newReceiver();
   rx.push(samples);
+  if (!pad) level.push(samples);
   if (live) recorder.push(samples, rx.frameSync());
-  const now = performance.now();
-  if (now - lastStats > 250) {
-    lastStats = now;
-    postMessage({ type: 'stats', snr: rx.snr(), sync: rx.frameSync(), recording: recorder.active, recorded: recorder.lastSeconds });
+  // Every 250 ms of audio, not of clock time: live audio comes in real time anyway, and a
+  // recording or self-test, decoded many times faster, then still steps the lamps through each
+  // stage instead of reporting once for the whole file.
+  statsSamples += samples.length;
+  if (statsSamples >= m.sampleRate / 4) {
+    statsSamples = 0;
+    postMessage({ type: 'stats', snr: rx.snr(), sync: rx.frameSync(), recording: recorder.active, recorded: recorder.lastSeconds,
+      rx: rx.state(), level: level.read() });
   }
 }
 
@@ -136,7 +147,7 @@ onmessage = (e) => {
   const msg = e.data;
   switch (msg.type) {
     case 'rx':
-      pushRx(msg.samples);
+      pushRx(msg.samples, false, msg.pad);
       break;
     case 'rxPort':
       e.ports[0].onmessage = (p) => pushRx(p.data, true);

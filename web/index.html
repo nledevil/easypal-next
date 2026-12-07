@@ -39,7 +39,9 @@
         <h2>Receive</h2>
         <button title="Open the sound card input (the audio from your radio) and decode what it hears. The browser asks once for permission." id="listen">Start listening</button>
         <span class="meter" data-mode="easypal">SNR <b id="snr">–</b> dB</span>
-        <span class="meter" data-mode="easypal">Sync <b id="sync" class="dot"></b></span>
+        <span class="lamps" data-mode="easypal" role="group" aria-label="Receiver lamps, as in EasyPal">
+          <span class="lamp" id="lamp-io" data-state="idle">IO</span><span class="lamp" id="lamp-time" data-state="idle">Time</span><span class="lamp" id="lamp-frame" data-state="idle">Frame</span><span class="lamp" id="lamp-fac" data-state="idle">FAC</span><span class="lamp" id="lamp-msc" data-state="idle">MSC</span>
+        </span>
         <span id="rx-status" class="status grow"></span>
       </div>
       <div class="wf-wrap"><canvas id="waterfall" width="1024" height="200" aria-label="Waterfall, 0 to 3 kHz"></canvas><div id="wf-marks" class="wf-marks"></div></div>

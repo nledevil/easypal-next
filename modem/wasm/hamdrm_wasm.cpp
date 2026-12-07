@@ -6,6 +6,8 @@
 //   rx.setCallbacks((file) => {...}, (status) => {...});   // file: { name, callsign, data: Uint8Array }
 //   rx.setProgressCallback((p) => {...});   // p: { name, callsign, received, total, partial: Uint8Array }
 //   rx.push(float32Samples48k);
+//   rx.snr(); rx.frameSync();   // average SNR (dB), and whether a HamDRM signal is locked
+//   rx.state();   // { timeSync, frameSync, fac: -1 untried / 0 CRC bad / 1 good, msc: -1 untried / 0 CRC bad / 1 good / 2 repeat }
 //   const { pcm, transportId } = m.encodeTx(bytes, name, { ...opts, reedSolomon: 0-4, segments: [..] });
 //       segments: only these body segments (a FIX after a BSR); reedSolomon: EasyPal's RS1-RS4
 //   m.stampedFileName("photo.jp2")  // "yyMMddHHmmss-photo.jp2", as EasyPal names what it sends
@@ -310,6 +312,17 @@ public:
 
     double snr() const { return rx_->snr(); }
     bool frameSync() const { return rx_->frameSync(); }
+    // {timeSync, frameSync, fac, msc}: the lock stages behind the page's IO/Time/Frame/FAC/MSC lamps.
+    val state() const
+    {
+        const hamdrm::Receiver::State s = rx_->state();
+        val o = val::object();
+        o.set("timeSync", s.timeSync);
+        o.set("frameSync", s.frameSync);
+        o.set("fac", s.fac);
+        o.set("msc", s.msc);
+        return o;
+    }
 
 private:
     static constexpr const char* kRxDir = "/rx";
@@ -366,5 +379,6 @@ EMSCRIPTEN_BINDINGS(hamdrm)
         .function("makeBsr", &Receiver::makeBsr)
         .function("push", &Receiver::push)
         .function("snr", &Receiver::snr)
-        .function("frameSync", &Receiver::frameSync);
+        .function("frameSync", &Receiver::frameSync)
+        .function("state", &Receiver::state);
 }

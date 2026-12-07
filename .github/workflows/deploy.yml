@@ -91,10 +91,11 @@ jobs:
           cmake --build modem/build-wasm --target hamdrm-web -j "$(nproc)"
           ls -l modem/build-wasm/hamdrm.mjs modem/build-wasm/hamdrm.wasm
 
-      - name: Modem tests (text round trip, Replay RX)
+      - name: Modem tests (text round trip, Replay RX, receive lamps)
         run: |
           node modem/wasm/test/text.mjs modem/build-wasm/hamdrm.mjs
           node modem/wasm/test/replay.mjs modem/build-wasm/hamdrm.mjs
+          node web/test/rx-lights.test.mjs modem/build-wasm/hamdrm.mjs
 
       - uses: actions/upload-artifact@v4
         with:

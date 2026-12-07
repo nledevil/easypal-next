@@ -147,6 +147,14 @@ public:
     void push(const float* samples, size_t count);   // samples in -1..1
     double snr() const;
     bool frameSync() const;
+    // The receiver's lock stages, as QSSTV's DRM status panel (and EasyPal's lamps) show them.
+    struct State {
+        bool timeSync = false;    // a HamDRM symbol timing and mode found
+        bool frameSync = false;   // frame start found
+        int fac = -1;             // last FAC block: -1 not tried yet, 0 CRC failed, 1 good
+        int msc = -1;             // last MSC packet: -1 none since time sync, 0 CRC failed, 1 good, 2 good but a repeat
+    };
+    State state() const;
 
     std::function<void(const ReceivedFile&)> onFile;
     std::function<void(const QString&)> onStatus;
