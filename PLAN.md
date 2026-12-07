@@ -107,6 +107,8 @@ Tested: `node web/test/ft8.test.mjs` (slots, messages, both QSO sequences, ft8ts
 7. Waterfall: period lines with UTC in FT8/FT4, and gain and zero controls in every mode (fixed at −110…−40 dBFS today).
 8. Smaller WSJT-X features: editable Tx5 free text with the 13-character check, an option to confirm before logging, the whole QSO with the current station in the QSO box.
 
+**Done 2026-12-07: help for users.** A user guide (`web/guide.html`), a guided tour of each mode from the Help menu, and tooltips on 73 controls that had none.
+
 Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfall, beta June 2026) and e04's ft8js (MIT, ft8_lib compiled to WebAssembly).
 
 ## Milestones

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EasyPal Next user guide</title>
+  <meta name="theme-color" content="#0e1117">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>EasyPal Next user guide</h1>
+    <div class="row"><a class="button secondary" href="./">Back to EasyPal Next</a></div>
+  </header>
+
+  <main class="about guide">
+    <nav class="panel wide toc" aria-label="Contents">
+      <h2>Contents</h2>
+      <ol>
+        <li><a href="#start">Getting started</a></li>
+        <li><a href="#screen">The screen</a></li>
+        <li><a href="#easypal">EasyPal mode: pictures, files, messages and forms</a></li>
+        <li><a href="#ft8">FT8 and FT4</a></li>
+        <li><a href="#log">The station log</a></li>
+        <li><a href="#offline">Offline use and installing</a></li>
+        <li><a href="#trouble">Troubleshooting</a></li>
+      </ol>
+      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a> or <a href="./?tour=ft4">FT4</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
+    </nav>
+
+    <section class="panel wide" id="start">
+      <h2>1. Getting started</h2>
+      <h3>What you need</h3>
+      <ul>
+        <li>An SSB radio and a way to get audio in and out of the computer: the radio's own USB audio (most radios from the last ten years), or a sound interface such as a SignaLink.</li>
+        <li>A browser. Everything works in Chrome and Edge. Keying the radio and reading its frequency over a serial port (CAT, RTS/DTR) needs Web Serial, which only Chrome and Edge on a computer have. On other browsers, use VOX or key the radio by hand.</li>
+        <li>For FT8 and FT4, a computer clock that is right to within about a second. Most computers set their clock from the internet; see <a href="#ft8-clock">the clock</a>.</li>
+      </ul>
+      <h3>Station setup</h3>
+      <p>Open <b>⚙ Setup</b> in the header (or click your callsign) and fill in:</p>
+      <ol>
+        <li><b>Callsign.</b> Needed to transmit; it goes out with every transmission.</li>
+        <li><b>Grid square</b> (for example FN42), needed for FT8 and FT4.</li>
+        <li><b>Audio in and audio out:</b> the sound card your radio is on, often called "USB Audio CODEC". Device names appear once the browser has been allowed to use the microphone: press <b>Start listening</b> once and allow it.</li>
+        <li><b>Radio control (CAT)</b>, if your radio has it: pick the radio type, then <b>Choose port…</b> and pick the radio's serial port. The page can then read and set the frequency. Check the baud rate matches the radio's CAT setting, and for Icom the CI-V address. <b>Read frequency</b> tests it.</li>
+        <li><b>PTT</b>, how the transmitter is keyed: by <b>CAT command</b> (most radios with CAT), the <b>RTS or DTR</b> line of a serial port (many interfaces), <b>VOX</b>, or <b>None</b> to key by hand. <b>Test PTT</b> keys the radio for one second with no audio.</li>
+      </ol>
+      <h3>Setting the TX level</h3>
+      <p>Set the radio to USB (or USB-D / DATA, if it has a data mode) and its power to what you want to run. Press <b>Tune</b>: it sends a steady tone. Turn the <b>TX level</b> in Station setup (or the radio's data input level) until the radio reaches its power with little or no ALC. Too much level splatters across the band and spoils digital signals.</p>
+    </section>
+
+    <section class="panel wide" id="screen">
+      <h2>2. The screen</h2>
+      <ul>
+        <li><b>Mode tabs</b> (EasyPal, FT8, FT4): one mode has the radio at a time. You can't switch while transmitting.</li>
+        <li><b>The header pills:</b> your callsign (red until it is set), the dial frequency and band when CAT reports it (dashed if you picked it by hand, without CAT), RX or TX (red while on the air), and whether the mode is ready.</li>
+        <li><b>Receive:</b> <b>Start listening</b> opens the sound card. Until then nothing is decoded.</li>
+        <li><b>Waterfall:</b> the radio's audio from 0 to 3 kHz, newest at the top. Hover over it to see the frequency.</li>
+        <li><b>Help:</b> the tour of the mode shown, this guide, and About.</li>
+      </ul>
+    </section>
+
+    <section class="panel wide" id="easypal">
+      <h2>3. EasyPal mode</h2>
+      <p>HamDRM digital SSTV, compatible on the air with EasyPal and QSSTV: pictures and files arrive exactly as sent, with error correction. Most activity is around 14.233 MHz and 7.173 MHz USB.</p>
+      <h3>Receiving</h3>
+      <p>Tune to the frequency, press <b>Start listening</b>, and wait. When a station transmits, the <b>Sync</b> light comes on, the SNR shows, and a strip shows the file arriving. A picture fills in as its segments come in. Received pictures and files go to <b>Received</b>, kept in this browser.</p>
+      <ul>
+        <li><b>Missing parts:</b> if some segments were lost, the file shows as incomplete. <b>Ask for missing parts (BSR)…</b> sends the sender a request for just those segments; when they answer with a FIX, the file is completed.</li>
+        <li><b>Replay RX</b> decodes the last reception again from its recorded audio, for example after turning on hybrid. <b>Save last RX as WAV</b> keeps that audio.</li>
+        <li><b>Decode a recording</b> decodes a WAV file instead of the live radio.</li>
+      </ul>
+      <h3>Sending a picture or file</h3>
+      <ol>
+        <li>Under <b>Transmit</b>, choose a picture or file. A picture is scaled and compressed to the target size; the preview shows what will be sent and the line under it the time on the air.</li>
+        <li>Check the frequency is clear, then press <b>Transmit</b>. The page keys the radio, sends, and logs it. <b>Download WAV</b> saves the audio instead, to play into a radio yourself.</li>
+      </ol>
+      <h3>Choosing how it is sent</h3>
+      <table class="credits">
+        <thead><tr><th>Setting</th><th>What it does</th><th>Usual</th></tr></thead>
+        <tbody>
+          <tr><td>Mode</td><td>A is fastest, for a clean channel; B suits most HF paths; E survives the worst multipath and is slowest.</td><td>B</td></tr>
+          <tr><td>QAM</td><td>64 is fastest and needs a strong signal; 4 is the most robust.</td><td>16</td></tr>
+          <tr><td>Bandwidth</td><td>2.5 kHz is a little faster; 2.3 kHz fits narrower radio filters.</td><td>2.5 kHz</td></tr>
+          <tr><td>Interleave</td><td>Long spreads the data over more time and rides through fades better; Short starts decoding sooner.</td><td>Short</td></tr>
+          <tr><td>Error correction</td><td>RS1 to RS4 add airtime but let the receiver rebuild lost segments (RS4 up to half of them).</td><td>Off, or RS1–RS2 on a poor path</td></tr>
+          <tr><td>Format and size</td><td>JPEG 2000 is EasyPal's format and the smallest for the same quality. A bigger target size looks better and takes longer.</td><td>JPEG 2000</td></tr>
+        </tbody>
+      </table>
+      <p><b>Add text to the picture</b> draws your callsign, the UTC date and time, or the frequency onto it before it is sent. <b>Around each transmission</b> has the options to wait while the channel is busy, send your callsign in Morse afterwards, draw your callsign in the other stations' waterfalls first, and how to answer a BSR.</p>
+      <h3>Messages and forms</h3>
+      <p><b>Messages</b> sends short text, shown as text by EasyPal and QSSTV stations. <b>Forms</b> sends EasyPal's forms (Default, ICS 213 and its variants, MARS), which EasyPal stations open in the same form; a received form opens read-only, and <b>Back to my form</b> returns to yours. Both go out in the mode set under Transmit.</p>
+      <h3>Hybrid mode</h3>
+      <p>With <b>Hybrid</b> ticked, the picture is uploaded to an FTP server and only a short (about 20 s) announcement goes over the air; receiving stations fetch the picture from the server. Set the server under Station setup → Hybrid mode. Browsers can't use FTP, so on easypal.org you run a small relay on your own computer: download <code>easypal-relay.mjs</code> from Station setup and run it with Node.js. The login is sent over the air scrambled, not encrypted, as EasyPal does: use an account made for this.</p>
+    </section>
+
+    <section class="panel wide" id="ft8">
+      <h2>4. FT8 and FT4</h2>
+      <p>Weak-signal QSO modes, compatible with WSJT-X and other FT8/FT4 programs. FT8 runs in 15 second periods; FT4 in 7.5 second periods, for faster contacts. Each QSO is a set exchange of callsigns, grids, signal reports and a sign-off, and is logged when it ends.</p>
+      <h3>Getting on the band</h3>
+      <ol>
+        <li>Pick the <b>Band</b>. With CAT the radio is tuned to the usual dial frequency (FT8 on 20 m is 14.074 MHz). Without CAT, tune the radio there yourself; your pick goes into the header and the log.</li>
+        <li>Set the radio to USB (or USB-D / DATA) with a wide filter (about 3 kHz), and turn off noise reduction and processing.</li>
+        <li>Press <b>Start listening</b>. Decodes appear in <b>Band activity</b> at the end of each period.</li>
+      </ol>
+      <h3>Reading band activity</h3>
+      <p>Each line is a station heard: UTC, signal strength (dB), time offset (DT, in seconds), audio frequency (Hz) and the message. CQs are green, messages to you red, your own transmissions grey. "CQs and calls to me only" hides the rest. Lines marked "?" were found by guessing the likely next message and are more often wrong.</p>
+      <h3>Answering a CQ</h3>
+      <ol>
+        <li>Click a green CQ. The QSO box fills in with their call, grid and your report, and TX turns on in the right period.</li>
+        <li>With <b>Auto sequence</b> on, each reply moves the QSO on by itself: your report, their report back, RR73, 73. When it ends the QSO is logged and TX turns off.</li>
+        <li>No answer? After 10 tries the page stops. <b>Halt TX</b> stops at once.</li>
+      </ol>
+      <h3>Calling CQ</h3>
+      <p>Click the waterfall on a clear spot to put your signal there (the red mark), then press <b>Call CQ</b>. Your CQ goes out in each of your periods until someone answers; answers to you show in red and the QSO carries on as above. <b>Transmit in the 1st period</b> chooses which of the two periods is yours.</p>
+      <h3>The messages</h3>
+      <table class="credits">
+        <thead><tr><th>Message</th><th>Example</th><th>Sent when</th></tr></thead>
+        <tbody>
+          <tr><td>Tx1</td><td>K1ABC W9XYZ EN52</td><td>answering a CQ: your call and grid</td></tr>
+          <tr><td>Tx2</td><td>K1ABC W9XYZ -12</td><td>a report</td></tr>
+          <tr><td>Tx3</td><td>K1ABC W9XYZ R-08</td><td>"received yours", with a report</td></tr>
+          <tr><td>Tx4</td><td>K1ABC W9XYZ RR73</td><td>"received, best regards": the QSO is complete</td></tr>
+          <tr><td>Tx5</td><td>K1ABC W9XYZ 73</td><td>the sign-off</td></tr>
+          <tr><td>Tx6</td><td>CQ W9XYZ EN52</td><td>calling CQ</td></tr>
+        </tbody>
+      </table>
+      <p>Click a message to send it next instead. If a message won't fit (a long or unusual callsign, more than 13 characters of free text), the page says what will really go out.</p>
+      <h3 id="ft8-clock">The clock</h3>
+      <p>FT8 needs your clock within about a second of UTC, FT4 within about half a second. The DT column shows how far each station's timing is from yours: if most stations show DT well away from 0, your clock is off. Turn on automatic time setting in your computer's settings, or, once a few stations are decoded, press <b>Correct from the stations heard</b>.</p>
+      <h3>Tips</h3>
+      <ul>
+        <li><b>Tune</b> is in the QSO box; set the TX level as in <a href="#start">Getting started</a>. FT8 needs only a few watts to work the world.</li>
+        <li>Keep the EasyPal Next tab in front while operating: browsers slow down hidden tabs, which can make replies late.</li>
+        <li><b>Depth</b> sets how hard the decoder tries: 3 finds the most and is slower.</li>
+      </ul>
+    </section>
+
+    <section class="panel wide" id="log">
+      <h2>5. The station log</h2>
+      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4, and HamDRM as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
+      <p>The log, received files and settings live in this browser on this computer. Clearing the browser's site data removes them, so export the log now and then.</p>
+    </section>
+
+    <section class="panel wide" id="offline">
+      <h2>6. Offline use and installing</h2>
+      <p>After the first visit the page keeps a copy of itself, so it opens without an internet connection: useful in the field or during an emergency net. Everything works offline except hybrid mode. In Chrome and Edge, <b>Install app</b> in the header puts it on your computer like any other program; in Safari use Share → Add to Dock (or Add to Home Screen).</p>
+    </section>
+
+    <section class="panel wide" id="trouble">
+      <h2>7. Troubleshooting</h2>
+      <dl class="faq">
+        <dt>The sound card list only says "Default"</dt>
+        <dd>The browser shows device names only after you allow the microphone: press Start listening and allow it. If the radio's audio device is missing, check it is plugged in; the list updates by itself.</dd>
+        <dt>"No answer from the radio"</dt>
+        <dd>Check the radio type, the port, the baud rate (it must match the radio's CAT setting) and, for Icom, the CI-V address. Only one program can use the port at a time: close other radio programs.</dd>
+        <dt>The radio doesn't key</dt>
+        <dd>Use Test PTT in Station setup. CAT and RTS/DTR need Chrome or Edge on a computer. With VOX, the radio's VOX must be on and its level high enough.</dd>
+        <dt>Nothing decodes in FT8 or FT4</dt>
+        <dd>Check that you are listening, the radio is on the dial frequency in USB, the waterfall shows signals but isn't all bright (lower the radio's audio out), and the clock is right.</dd>
+        <dt>Decodes come late or replies miss their period</dt>
+        <dd>Keep the tab visible: browsers slow down hidden tabs. A slow computer can use Depth 1 or 2.</dd>
+        <dt>A picture arrives with parts missing</dt>
+        <dd>Use Ask for missing parts (BSR). If it happens often, ask the sender for a more robust mode (E, or a lower QAM) or error correction.</dd>
+        <dt>"Close other EasyPal Next tabs"</dt>
+        <dd>Another tab has an older version open. Close or reload it to see your saved files and log.</dd>
+      </dl>
+      <p>Still stuck? Report it on <a href="https://github.com/nledevil/easypal-next/issues">GitHub</a>; a WAV of the reception (Save last RX as WAV) helps.</p>
+    </section>
+  </main>
+
+  <footer>EasyPal Next by Ryan Schultz, W9UEY · GPL-3.0 · <a href="about.html">About and credits</a> · <a href="./">Back to the app</a></footer>
+</body>
+</html>

@@ -11,6 +11,8 @@
 body { margin: 0; background: var(--bg); color: var(--text); }
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid var(--line); }
 #setup-open { padding: 3px 12px; font-size: 13px; }
+/* The subtitle gives way first (… ), so the header stays one line: the tabs and pills matter more. */
+header h1 { flex: 1 1 0; min-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 h1 { font-size: 18px; margin: 0; }
 h1 .sub { font-weight: 400; color: var(--muted); margin-left: 8px; }
 h2 { font-size: 15px; margin: 0 8px 0 0; }
@@ -139,6 +141,23 @@ details.more > summary { cursor: pointer; font-size: 13px; color: var(--muted); 
 details.more[open] { display: flex; flex-direction: column; gap: 8px; }
 details.more[open] > summary { margin-bottom: 2px; }
 
+/* ---------------------------------------------------------------- help menu and the guided tour */
+.help-menu { position: relative; }
+.help-menu > summary { list-style: none; padding: 3px 12px; font-size: 13px; }
+.help-menu > summary::-webkit-details-marker { display: none; }
+.help-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column; gap: 6px; padding: 8px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3); white-space: nowrap; }
+.help-pop .button, .help-pop button { text-align: left; }
+.tour { position: fixed; z-index: 1001; width: min(380px, calc(100vw - 24px)); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); }
+.tour h3 { margin: 0; }
+.tour p { margin: 0; font-size: 14px; line-height: 1.45; }
+.tour .tour-close { padding: 6px 10px; }
+/* The part being shown stands out of a dimmed page. */
+.tour-target { position: relative; z-index: 1000; outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5); }
+body.touring-center::after { content: ''; position: fixed; inset: 0; z-index: 999; background: rgba(0, 0, 0, 0.5); }
+
 /* ---------------------------------------------------------------- narrow screens and touch
    Grid and flex items default to their content's width, so a long <select> option or the
    1024-px waterfall canvas would push the page wider than a phone: let them shrink instead. */
@@ -152,6 +171,8 @@ label.inline > select, label.inline > input[type=file] { min-width: 0; flex-shri
 }
 @media (max-width: 560px) {
   header { flex-wrap: wrap; gap: 6px; padding: 10px 12px; }
+  header h1 { flex-basis: 100%; white-space: normal; }
+  .help-pop { right: auto; left: 0; }   /* Help wraps to the left edge here */
   h1 .sub { display: block; margin: 2px 0 0; font-size: 13px; }
   main { padding: 10px 8px; gap: 10px; }
   .panel { padding: 12px; }
@@ -175,7 +196,20 @@ label.inline > select, label.inline > input[type=file] { min-width: 0; flex-shri
   .gallery figcaption a { display: inline-block; padding: 6px 4px; }
 }
 
-/* About page */
+/* About page, and the user guide (same layout) */
+main.guide h3 { margin: 10px 0 0; }
+main.guide ul, main.guide ol { margin: 0; padding-left: 22px; line-height: 1.5; font-size: 15px; }
+main.guide li { margin: 3px 0; }
+main.guide p { line-height: 1.5; font-size: 15px; }
+main.guide a { color: var(--accent); }
+main.guide .toc ol { columns: 2; }
+main.guide table.credits td:last-child { white-space: normal; }
+main.guide table.credits td:first-child { width: 22%; }
+.faq dt { font-weight: 600; margin-top: 10px; }
+.faq dd { margin: 4px 0 0; color: var(--muted); line-height: 1.5; }
+html { scroll-behavior: smooth; }
+main.guide section { scroll-margin-top: 12px; }
+@media (max-width: 560px) { main.guide .toc ol { columns: 1; } }
 main.about { grid-template-columns: 1fr; max-width: 900px; }
 main.about p { margin: 0; }
 table.credits { border-collapse: collapse; width: 100%; font-size: 14px; }

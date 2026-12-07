@@ -6,6 +6,7 @@ Written by Ryan Schultz, W9UEY.
 
 **Try it:** https://easypal.org/app/ (Chrome or Edge for radio control over Web Serial; it works offline once loaded and can be installed as an app).
 
+- [`web/guide.html`](web/guide.html): the user guide (also in the app's Help menu, with a guided tour of each mode).
 - [`web/`](web/README.md): the browser app: UI, audio, PTT/CAT, gallery, log, forms, and the dev server with the hybrid FTP relay.
 - [`modem/`](modem/README.md): QSSTV's HamDRM modem as a library, built natively for tests and to WebAssembly for the page.
 - [`third_party/qsstv/`](third_party/qsstv/VENDORED.md): the vendored QSSTV source and its local changes.

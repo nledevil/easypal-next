@@ -27,6 +27,7 @@ import { setTransmitMode, showWfSeconds, onTxChange } from './transmit.js';
 import { addLogLabels, loadLog } from './log.js';
 import { loadGallery } from './gallery.js';
 import { initStation } from './station.js';
+import { initTour, endTour } from './tour.js';
 import { $, setStatus, showHeaderState } from './ui.js';
 import easypal from './modes/easypal/index.js';
 import { ft8, ft4 } from './modes/ft8/index.js';
@@ -38,12 +39,14 @@ let mode = null;
 function activate(m) {
   if (m === mode) return;
   mode?.deactivate?.();
+  endTour();   // its steps were for the other mode
   mode = m;
   setAudioMode(m);
   setTransmitMode(m);
   for (const el of document.querySelectorAll('[data-mode]')) el.hidden = !el.dataset.mode.split(' ').includes(m.id);
   for (const b of $('mode-tabs').children) b.setAttribute('aria-selected', b.dataset.id === m.id);
   $('mode-sub').textContent = m.title;
+  $('mode-sub').parentElement.title = `EasyPal Next: ${m.title}`;   // the whole of it, when the header shortens it
   document.body.dataset.activeMode = m.id;   // for the stylesheet (not data-mode: that hides an element)
   document.title = `EasyPal Next · ${m.name}`;
   showHeaderState({ active: m.id });
@@ -113,6 +116,7 @@ initStation();
 showWfSeconds();
 for (const m of MODES) m.init();
 activate(MODES.find((m) => m.id === settings.activeMode) || MODES[0]);
+initTour();
 listDevices().catch(() => {});
 loadGallery();
 loadLog();

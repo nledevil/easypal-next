@@ -19,6 +19,8 @@ import { onBsrReceived, showIncomplete } from './bsr.js';
 import { showMessageSend } from './messages.js';
 import { viewForm, formSummary, showFormSend } from './forms-panel.js';
 
+const TRANSMIT_TITLE = $('transmit').title;   // the page's tooltip, put back once a callsign is set
+
 function feedReceiver(samples) {
   for (let i = 0; i < samples.length; i += 4800) {
     worker.postMessage({ type: 'rx', samples: samples.slice(i, i + 4800) });
@@ -251,7 +253,7 @@ function updateTxButtons() {
   showMessageSend();
   showFormSend();
   if (prepared && !tx && !settings.callsign) $('transmit').title = 'Set your callsign in Station setup first';
-  else $('transmit').removeAttribute('title');
+  else $('transmit').title = TRANSMIT_TITLE;
 }
 onTxChange(updateTxButtons);
 

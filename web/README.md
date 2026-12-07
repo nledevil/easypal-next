@@ -2,6 +2,8 @@
 
 Browser front end for EasyPal Next. It has three modes, picked with the tabs in the header: **EasyPal** (HamDRM pictures and files; the modem, `../modem` compiled to WebAssembly, runs in a Web Worker), **FT8** and **FT4** (WSJT-X compatible, below). The shell's parts (receive, waterfall, Tune/ID, station setup, the log) are shared. What is used on the air fits on one screen: Receive across the top, then the mode's own panels (EasyPal: Transmit beside Received; FT8/FT4: band activity beside the QSO box). Station setup, set once, is a dialog opened with "⚙ Setup" in the header or by clicking the callsign.
 
+**Help for users:** the **? Help** menu in the header has a guided tour of the mode shown (`tour.js`: a popover that highlights each part of the screen in turn; offered once to a new visitor with no callsign, and opened by a `?tour` or `?tour=ft8` link), the **user guide** (`guide.html`: setup, each mode, the log, offline use, troubleshooting), and About. Every control that isn't self-explanatory has a tooltip.
+
 **FT8** (`modes/ft8/`):
 
 - **Band activity:** every 15 s period is decoded about 13.9 s in, while the next one starts, so a reply goes out in the very next period. CQs are green, calls to you red, your own transmissions grey; "CQs and calls to me only" hides the rest. Depth 1–3 as WSJT-X's Fast, Normal and Deep (depth 3 also looks for the stations of 30 s earlier with the messages they are likely to send next; such decodes are marked "?").
