@@ -136,48 +136,60 @@
         <p id="tx-status" class="status grow"></p>
         <button title="Stop waiting for a clear channel and transmit now" id="tx-now" class="secondary" hidden>Send now</button>
       </div>
-      <div class="grid">
-        <label title="JPEG 2000 is EasyPal&#x27;s format and the smallest for the same quality; JPEG for stations that can&#x27;t show JPEG 2000">Format
-          <select id="pic-format" data-setting="picFormat">
-            <option value="jp2">JPEG 2000 (EasyPal)</option>
-            <option value="jpeg">JPEG</option>
-            <option value="raw">Send file unchanged</option>
+      <details id="tx-settings" class="tx-settings">
+        <summary><span id="tx-mode-line"></span></summary>
+        <div class="grid">
+          <label title="JPEG 2000 is EasyPal&#x27;s format and the smallest for the same quality; JPEG for stations that can&#x27;t show JPEG 2000">Format
+            <select id="pic-format" data-setting="picFormat">
+              <option value="jp2">JPEG 2000 (EasyPal)</option>
+              <option value="jpeg">JPEG</option>
+              <option value="raw">Send file unchanged</option>
+            </select>
+          </label>
+          <label title="The picture is scaled down so its longer side is at most this">Largest side
+            <select id="pic-max" data-setting="picMaxSide" data-number>
+              <option value="320">320 px</option><option value="480">480 px</option>
+              <option value="640">640 px</option><option value="800">800 px</option>
+              <option value="1024">1024 px</option><option value="0">Keep size</option>
+            </select>
+          </label>
+          <label title="The picture is compressed to about this size: bigger looks better and takes longer to send">Target size <span class="inline-input"><input id="pic-kb" type="number" min="2" max="500" step="1" data-setting="picTargetKb"> KB</span></label>
+          <label title="The robustness mode: A is fastest, for a clean channel; B suits most HF paths; E survives the worst multipath and is slowest">Mode
+            <select id="mode" data-setting="mode" data-number>
+              <option value="0">A — good conditions</option>
+              <option value="1">B — default</option>
+              <option value="2">E — bad multipath</option>
+            </select>
+          </label>
+          <label title="Constellation size: 64 is fastest and needs a strong signal, 4 the most robust">QAM
+            <select id="qam" data-setting="qam" data-number><option value="0">4</option><option value="1">16</option><option value="2">64</option></select>
+          </label>
+          <label title="2.5 kHz is a little faster; use 2.3 kHz where the radio&#x27;s filter is narrower">Bandwidth
+            <select id="bandwidth" data-setting="bandwidth" data-number><option value="0">2.3 kHz</option><option value="1">2.5 kHz</option></select>
+          </label>
+          <label title="Long spreads each segment over more time and rides through fades better; short starts decoding sooner">Interleave
+            <select id="interleave" data-setting="interleave" data-number><option value="0">Long</option><option value="1">Short</option></select>
+          </label>
+          <label title="Extra data that lets the receiver rebuild lost segments: each step adds airtime and survives more loss">Error correction
+            <select id="reed-solomon" data-setting="reedSolomon" data-number>
+              <option value="0">Off</option>
+              <option value="1">RS1 (+14% airtime)</option>
+              <option value="2">RS2 (+33%)</option>
+              <option value="3">RS3 (+59%)</option>
+              <option value="4">RS4 (+99%)</option>
+            </select>
+          </label>
+        </div>
+        <div id="tx-setups" class="row setups">
+          <span class="hint" title="Up to three sets of the settings above, to switch between in one click (EasyPal&#x27;s Profile 1–3)">Setups</span>
+          <button type="button" class="secondary small" data-load="0">Setup 1</button>
+          <button type="button" class="secondary small" data-load="1">Setup 2</button>
+          <button type="button" class="secondary small" data-load="2">Setup 3</button>
+          <select id="setup-save" title="Save the settings above, and whether text is added to the picture, as setup 1, 2 or 3; you can give it a short name">
+            <option value="">Save as…</option><option value="0">Setup 1</option><option value="1">Setup 2</option><option value="2">Setup 3</option>
           </select>
-        </label>
-        <label title="The picture is scaled down so its longer side is at most this">Largest side
-          <select id="pic-max" data-setting="picMaxSide" data-number>
-            <option value="320">320 px</option><option value="480">480 px</option>
-            <option value="640">640 px</option><option value="800">800 px</option>
-            <option value="1024">1024 px</option><option value="0">Keep size</option>
-          </select>
-        </label>
-        <label title="The picture is compressed to about this size: bigger looks better and takes longer to send">Target size <span class="inline-input"><input id="pic-kb" type="number" min="2" max="500" step="1" data-setting="picTargetKb"> KB</span></label>
-        <label title="The robustness mode: A is fastest, for a clean channel; B suits most HF paths; E survives the worst multipath and is slowest">Mode
-          <select id="mode" data-setting="mode" data-number>
-            <option value="0">A — good conditions</option>
-            <option value="1">B — default</option>
-            <option value="2">E — bad multipath</option>
-          </select>
-        </label>
-        <label title="Constellation size: 64 is fastest and needs a strong signal, 4 the most robust">QAM
-          <select id="qam" data-setting="qam" data-number><option value="0">4</option><option value="1">16</option><option value="2">64</option></select>
-        </label>
-        <label title="2.5 kHz is a little faster; use 2.3 kHz where the radio&#x27;s filter is narrower">Bandwidth
-          <select id="bandwidth" data-setting="bandwidth" data-number><option value="0">2.3 kHz</option><option value="1">2.5 kHz</option></select>
-        </label>
-        <label title="Long spreads each segment over more time and rides through fades better; short starts decoding sooner">Interleave
-          <select id="interleave" data-setting="interleave" data-number><option value="0">Long</option><option value="1">Short</option></select>
-        </label>
-        <label title="Extra data that lets the receiver rebuild lost segments: each step adds airtime and survives more loss">Error correction
-          <select id="reed-solomon" data-setting="reedSolomon" data-number>
-            <option value="0">Off</option>
-            <option value="1">RS1 (+14% airtime)</option>
-            <option value="2">RS2 (+33%)</option>
-            <option value="3">RS3 (+59%)</option>
-            <option value="4">RS4 (+99%)</option>
-          </select>
-        </label>
-      </div>
+        </div>
+      </details>
       <label title="Draw your callsign, date or other text onto the picture before it is sent" class="inline"><input type="checkbox" id="overlay-on" data-setting="overlayOn"> Add text to the picture</label>
       <div id="overlay-options" class="grid" hidden>
         <label title="Up to 4 lines; {call}, {date}, {time} (UTC) and {freq} are filled in" class="span2">Text <span class="hint">{call} {date} {time} {freq}, times in UTC; up to 4 lines</span>

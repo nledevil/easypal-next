@@ -150,6 +150,14 @@ dialog.setup::backdrop { background: rgba(0, 0, 0, 0.45); }
 .recent-item:hover .recent-del, .recent-del:focus { opacity: 1; }
 @media (pointer: coarse) { .recent-del { opacity: 1; } }
 details.more > summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+/* The Transmit panel's settings line: the drop-downs fold under it (modes/easypal/setups-panel.js). */
+details.tx-settings > summary { cursor: pointer; font-size: 13px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+details.tx-settings > summary:hover { border-color: var(--accent); }
+details.tx-settings[open] { display: flex; flex-direction: column; gap: 8px; }
+.setups { gap: 6px; }
+.setups button { padding: 3px 10px; font-size: 13px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setups button[aria-pressed=true] { background: var(--accent); color: #fff; }
+.setups select { width: auto; font-size: 13px; padding: 3px 6px; }
 details.more[open] { display: flex; flex-direction: column; gap: 8px; }
 details.more[open] > summary { margin-bottom: 2px; }
 

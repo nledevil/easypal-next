@@ -26,4 +26,6 @@ addDefaults({
   picFormat: 'jp2',       // jp2 | jpeg | raw
   picMaxSide: 640,
   picTargetKb: 15,
+  txSettingsOpen: false,  // the drop-downs under the Transmit panel's settings line are shown
+  txSetups: [null, null, null],   // saved setups 1-3 (EasyPal's Profile 1-3): {name, values}, see setups.js
 });

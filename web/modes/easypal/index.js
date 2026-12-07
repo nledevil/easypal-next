@@ -19,6 +19,7 @@ import { onBsrReceived, showIncomplete } from './bsr.js';
 import { showMessageSend } from './messages.js';
 import { viewForm, formSummary, showFormSend } from './forms-panel.js';
 import { fileFromReceived, useForTx, rememberSent, loadRecent } from './resend.js';
+import { initSetups } from './setups-panel.js';
 
 const TRANSMIT_TITLE = $('transmit').title;   // the page's tooltip, put back once a callsign is set
 
@@ -396,6 +397,7 @@ export default {
   },
   init() {
     $('overlay-options').hidden = !settings.overlayOn;
+    initSetups();
     updateTxButtons();
   },
   attachInput(port) { worker.postMessage({ type: 'rxPort' }, [port]); },

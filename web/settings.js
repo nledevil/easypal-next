@@ -70,7 +70,10 @@ export function bindSettings(root = document) {
   }
 }
 
-// Re-apply a setting to its inputs, e.g. after a device list is rebuilt.
+// Re-apply a setting to its inputs, e.g. after a device list is rebuilt or a saved setup is loaded.
 export function refreshBound(key, root = document) {
-  for (const el of root.querySelectorAll(`[data-setting="${key}"]`)) el.value = settings[key];
+  for (const el of root.querySelectorAll(`[data-setting="${key}"]`)) {
+    if (el.type === 'checkbox') el.checked = !!settings[key];
+    else el.value = settings[key];
+  }
 }
