@@ -5,7 +5,7 @@
 //   rts / dtr - a serial port line (USB interface or the radio's own USB serial port)
 //   cat  - a CAT command (see cat.js), on the port chosen for radio control
 // Serial goes through Web Serial: Chrome or Edge on a desktop OS, on https or localhost.
-import { settings } from './settings.js';
+import { settings, save } from './settings.js';
 import { CatLink, PROTOCOLS } from './cat.js';
 
 let port = null;
@@ -64,7 +64,7 @@ async function openPort(p) {
   // Many systems raise RTS and DTR when a port opens, which would key some radios. Drop them now.
   await p.setSignals({ requestToSend: false, dataTerminalReady: false });
   port = p;
-  port.addEventListener?.('disconnect', () => { stopPolling(); link = null; port = null; keyed = false; setFrequency(0); });
+  port.addEventListener?.('disconnect', () => { stopPolling(); link = null; port = null; keyed = false; setFrequency(settings.dialHz || 0); });
   if (catEnabled()) {
     link = new CatLink(port, settings.catRig, { civAddress: settings.civAddress });
     link.onFrequency = setFrequency;
@@ -79,7 +79,7 @@ async function closePort() {
   try { await port.setSignals({ requestToSend: false, dataTerminalReady: false }); } catch {}
   try { await port.close(); } catch {}
   port = null;
-  setFrequency(0);
+  setFrequency(settings.dialHz || 0);
 }
 
 export async function setPtt(on) {
@@ -103,6 +103,8 @@ export const isKeyed = () => keyed;
 
 // ---------------------------------------------------------------- frequency
 export function onFrequency(fn) { freqListeners.add(fn); fn(lastFreq); }
+// Called once settings are loaded: the hand-set dial, until CAT reports one.
+export function initFrequency() { if (!link && settings.dialHz) setFrequency(settings.dialHz); }
 export const currentFrequency = () => lastFreq;
 function setFrequency(hz) {
   if (hz === lastFreq) return;
@@ -121,13 +123,29 @@ function startPolling() {
       setFrequency(await link.readFrequency());
       misses = 0;
     } catch {
-      if (++misses >= 3) setFrequency(0);
+      if (++misses >= 3) setFrequency(0);   // the radio stopped answering: show no dial rather than an old one
     }
     if (link && gen === pollGen) pollTimer = setTimeout(poll, 2000);
   };
   poll();
 }
 function stopPolling() { clearTimeout(pollTimer); pollTimer = null; pollGen++; }
+
+// Puts the radio on hz (a band picked in the page). With CAT, the radio is tuned and the dial read
+// back. Without it the page can't tune anything: hz is taken as the dial the operator set by hand,
+// shown and logged until CAT reports one. Returns the dial frequency now.
+export async function tuneTo(hz) {
+  if (link) {
+    const got = await link.setFrequency(hz);
+    setFrequency(got);
+    return got;
+  }
+  save({ dialHz: hz });
+  setFrequency(hz);
+  return hz;
+}
+// Whether tuneTo() reaches the radio, or only records the dial.
+export const canTune = () => !!link;
 
 // Reads the frequency once, for the station-setup test.
 export async function readFrequencyNow() {

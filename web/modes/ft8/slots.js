@@ -21,6 +21,12 @@ export const PROTOCOLS = {
   },
 };
 
+// The dial frequencies (USB) of each band, as WSJT-X's defaults: the signals are 200-3000 Hz above.
+export const DIALS = {
+  ft8: [1840000, 3573000, 5357000, 7074000, 10136000, 14074000, 18100000, 21074000, 24915000, 28074000, 50313000, 144174000],
+  ft4: [3575000, 7047500, 10140000, 14080000, 18104000, 21140000, 24919000, 28180000, 50318000, 144170000],
+};
+
 export const SLOT_MS = PROTOCOLS.ft8.periodMs;
 export const TX_DELAY_MS = PROTOCOLS.ft8.txDelayMs;
 export const TX_MS = PROTOCOLS.ft8.txMs;

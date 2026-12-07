@@ -1,9 +1,10 @@
 // FT8 and FT4: the slot clock, the QSO sequence, ft8ts at 48 kHz, and the worker's live receiver on a
 // simulated clock:  node web/test/ft8.test.mjs
 import { encodeFT8, decodeFT8, decodeFT4, HashCallBook } from '../modes/ft8/vendor/ft8ts.js';
-import { PROTOCOLS, txHzFor, slotOf, slotStart, isEven, txSlot, utcLabel, clockError } from '../modes/ft8/slots.js';
+import { PROTOCOLS, DIALS, txHzFor, slotOf, slotStart, isEven, txSlot, utcLabel, clockError } from '../modes/ft8/slots.js';
 import { parse, answer, step, sent, messages, newQso, fmtReport, grid4 } from '../modes/ft8/qso.js';
 import { encode, encodePcm, onAir, sameText } from '../modes/ft8/signal.js';
+import { bandOf } from '../ops.js';
 
 let failures = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };
@@ -52,6 +53,11 @@ console.log('Slots');
   check(txSlot(T + 600, true, 700, P4) === slotOf(T, P4) && txSlot(T + 800, true, 700, P4) === slotOf(T, P4) + 2, 'FT4: joins 0.6 s late, not 0.8 s');
   check(txSlot(T + 100, false, 700, P4) === slotOf(T, P4) + 1, 'FT4: the next 2nd period, 7.5 s on');
   check(txHzFor(1234.6, 50) === 1235 && txHzFor(80, 50) === 200 && txHzFor(2990, 50) === 2950 && txHzFor(2990, 83.3) === 2917, 'TX frequency from a waterfall click: kept inside 200 Hz to 3 kHz');
+  for (const p of ['ft8', 'ft4']) {
+    const bands = DIALS[p].map(bandOf);
+    check(bands.every(Boolean) && new Set(bands).size === bands.length, `${p.toUpperCase()} dials: one per band, each inside its band (${bands.join(' ')})`);
+  }
+  check(DIALS.ft8.includes(14074000) && DIALS.ft4.includes(14080000) && !DIALS.ft4.some((f) => DIALS.ft8.includes(f)), 'FT8 and FT4 dials differ (20 m: 14.074 and 14.080)');
 }
 
 console.log('Messages');

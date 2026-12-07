@@ -7,13 +7,15 @@
 // the two mode objects exported at the end.
 import './defaults.js';
 import { settings, save, onSettingsChange, refreshBound } from '../../settings.js';
-import { currentFrequency } from '../../ptt.js';
+import { currentFrequency, onFrequency, tuneTo, canTune, catEnabled } from '../../ptt.js';
+import { formatFrequency } from '../../cat.js';
+import { bandOf } from '../../ops.js';
 import { SAMPLE_RATE, decodeAudioFile, isListening, setWaterfallMarks } from '../../audio.js';
 import { sendAudio, sendTune, transmitting, stopTransmitting, onTxChange } from '../../transmit.js';
 import { log } from '../../log.js';
 import { $, setStatus, showHeaderState, openSetup } from '../../ui.js';
 import { encodePcm, sameText } from './signal.js';
-import { PROTOCOLS, txHzFor, slotOf as slotOfP, slotStart as slotStartP, isEven, txSlot, utcLabel, clockError } from './slots.js';
+import { PROTOCOLS, DIALS, txHzFor, slotOf as slotOfP, slotStart as slotStartP, isEven, txSlot, utcLabel, clockError } from './slots.js';
 import { parse, answer, step, sent, messages, newQso, fmtReport, sameCall, bareCall, grid4, validGrid } from './qso.js';
 
 const MAX_ROWS = 400;
@@ -253,6 +255,45 @@ $('ft8-rpt').onchange = () => {
 $('ft8-listen').onclick = () => { if (!isListening()) $('listen').click(); };   // the shell's button: same permission prompt and errors
 $('ft8-clear').onclick = () => { $('ft8-list').tBodies[0].textContent = ''; lastSlotShown = null; };
 
+// ---------------------------------------------------------------- band
+// The band list: the protocol's dial frequencies (WSJT-X's). With CAT it tunes the radio; without,
+// it records the dial the radio was set to by hand, for the header and the log. A dial off the list
+// shows as itself. Moving to another band clears the band activity, which was heard on the old one.
+const mhz = (hz) => formatFrequency(hz).replace(' MHz', '');
+function showBands() {
+  const sel = $('ft8-band'), hz = currentFrequency(), list = DIALS[proto.id];
+  const known = list.includes(hz);
+  sel.textContent = '';
+  const first = new Option(hz ? `${mhz(hz)} (not an ${proto.name} dial)` : 'Pick…', '');
+  first.hidden = known;
+  sel.append(first, ...list.map((f) => new Option(`${bandOf(f)} ${mhz(f)}`, String(f))));
+  sel.value = known ? String(hz) : '';
+  sel.title = catEnabled()
+    ? `${proto.name} dial frequencies: picking one tunes the radio (CAT)`
+    : `${proto.name} dial frequencies. No radio control (CAT) is set up, so this only records the dial for the header and the log: tune the radio to it by hand.`;
+}
+$('ft8-band').onchange = async () => {
+  const hz = Number($('ft8-band').value);
+  if (!hz) return;
+  try {
+    const got = await tuneTo(hz);
+    if (!canTune()) setStatus('ft8-status', `Dial set to ${formatFrequency(hz)}: tune the radio there by hand (no CAT).`);
+    else if (got !== hz) setStatus('ft8-status', `The radio went to ${formatFrequency(got)}, not ${formatFrequency(hz)}.`, 'bad');
+    else setStatus('ft8-status', `Radio on ${formatFrequency(got)}.`, 'ok');
+  } catch (err) {
+    setStatus('ft8-status', `Could not tune the radio: ${err.message}`, 'bad');
+    showBands();
+  }
+};
+onSettingsChange((c) => { if ('catRig' in c) showBands(); });
+let lastBand = '';
+onFrequency((hz) => {
+  const band = bandOf(hz);
+  if (band && lastBand && band !== lastBand) $('ft8-clear').click();
+  if (band) lastBand = band;
+  showBands();
+});
+
 // ---------------------------------------------------------------- the transmitter
 // Each of our periods: encode the message chosen now and key up so the audio starts 0.5 s in.
 // A transmission is made for the protocol of its period: a mode switch cancels it (deactivate).
@@ -385,6 +426,7 @@ function useProtocol(p) {
   lastDts = [];
   showClockCheck();
   setQso(null);
+  showBands();
 }
 
 let started = false;
@@ -412,6 +454,7 @@ function makeMode(id, title) {
       active = true;
       clockTick();
       showMarks();
+      showBands();
     },
     waterfallClick,
     deactivate() {

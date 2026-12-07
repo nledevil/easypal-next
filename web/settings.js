@@ -13,6 +13,7 @@ export const defaults = {
   pttBaud: 9600,          // serial port speed, for PTT and CAT
   catRig: 'none',         // none | civ | kenwood | kenwood1 | yaesu | yaesu5 (see cat.js)
   civAddress: 0x94,       // Icom CI-V address: IC-7300 94, IC-705 A4, IC-9700 A2, IC-7610 98
+  dialHz: 0,              // the dial frequency picked by hand, with no CAT (for the log)
   pttLeadMs: 200,         // key, wait, then start audio
   pttTailMs: 200,         // audio ends, wait, then unkey
   // Operating aids, as on EasyPal's main window (the shell sends them for every mode).

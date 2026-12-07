@@ -3,9 +3,10 @@
 import { settings, save, refreshBound, onSettingsChange } from './settings.js';
 import {
   serialSupported, choosePort, restorePort, reconfigure, setPtt, needsPort, portInfo,
-  catEnabled, catProtocols, onFrequency, readFrequencyNow,
+  catEnabled, catProtocols, onFrequency, readFrequencyNow, canTune, initFrequency,
 } from './ptt.js';
 import { formatFrequency } from './cat.js';
+import { bandOf } from './ops.js';
 import { setTxState } from './transmit.js';
 import { $, setStatus, sleep, openSetup } from './ui.js';
 
@@ -41,9 +42,13 @@ $('civ-address').onchange = () => {
   $('civ-address').value = civHex();
 };
 
+// The dial in the header, with its band; from CAT, or picked by hand (FT8's band list) without it.
 onFrequency((hz) => {
-  $('radio-freq').hidden = !hz;
-  $('radio-freq').textContent = formatFrequency(hz);
+  const pill = $('radio-freq'), band = bandOf(hz);
+  pill.hidden = !hz;
+  pill.textContent = (band ? band + ' · ' : '') + formatFrequency(hz);
+  pill.title = canTune() || catEnabled() ? 'Dial frequency, from the radio (CAT)' : 'Dial frequency, as picked in the page: the radio is not read (no CAT), so set it to this by hand';
+  pill.classList.toggle('by-hand', !!hz && !catEnabled());
 });
 
 $('ptt-port').onclick = async () => {
@@ -107,5 +112,6 @@ export function initStation() {
   showCallsign();
   showTxLevel();
   showPttControls();
+  initFrequency();
   if (needsPort()) restorePort().then((name) => { if (name) setStatus('ptt-status', `Port reopened (${name}), PTT off.`, 'ok'); showPttControls(); });
 }

@@ -15,8 +15,8 @@ export const CONTROLLER = 0xe0;   // the CI-V address computers use
 const bcdByte = (b) => (b >> 4) * 10 + (b & 15);
 const text = (s) => new TextEncoder().encode(s);
 
-// Each protocol: commands for PTT and a frequency read, which reply each one gets, and a parser
-// that takes one message off the front of the received bytes.
+// Each protocol: commands for PTT, a frequency read and a frequency set (the VFO A dial, in Hz),
+// which reply each one gets, and a parser that takes one message off the front of the received bytes.
 //   parse(buf, expect) -> null (need more bytes) | { consumed, msg }
 //   msg: { kind: 'ack' | 'nak' | 'freq' | 'echo' | 'other', hz? }
 export const PROTOCOLS = {
@@ -26,6 +26,8 @@ export const PROTOCOLS = {
     ptt: (on, o) => civFrame(o.civAddress, [0x1c, 0x00, on ? 1 : 0]),
     pttReply: 'ack',
     freq: (o) => civFrame(o.civAddress, [0x03]),
+    setFreq: (hz, o) => civFrame(o.civAddress, [0x05, ...civBcd(hz)]),
+    setFreqReply: 'ack',
     parse: parseCiv,
   },
   kenwood: {
@@ -34,6 +36,8 @@ export const PROTOCOLS = {
     ptt: (on) => text(on ? 'TX;' : 'RX;'),
     pttReply: null,   // no answer to TX/RX
     freq: () => text('FA;'),
+    setFreq: (hz, o) => text(`FA${digits(hz, o.faDigits || 11)};`),   // no answer; as many digits as the radio's own FA replies
+    setFreqReply: null,
     parse: parseText,
   },
   kenwood1: {
@@ -42,6 +46,8 @@ export const PROTOCOLS = {
     ptt: (on) => text(on ? 'TX1;' : 'RX;'),
     pttReply: null,
     freq: () => text('FA;'),
+    setFreq: (hz, o) => text(`FA${digits(hz, o.faDigits || 11)};`),
+    setFreqReply: null,
     parse: parseText,
   },
   yaesu: {
@@ -50,6 +56,8 @@ export const PROTOCOLS = {
     ptt: (on) => text(on ? 'TX1;' : 'TX0;'),
     pttReply: null,
     freq: () => text('FA;'),
+    setFreq: (hz, o) => text(`FA${digits(hz, o.faDigits || 9)};`),   // 9 digits, the FTDX5000 and FT-950 8
+    setFreqReply: null,
     parse: parseText,
   },
   yaesu5: {
@@ -58,9 +66,26 @@ export const PROTOCOLS = {
     ptt: (on) => new Uint8Array([0, 0, 0, 0, on ? 0x08 : 0x88]),
     pttReply: 'ack',   // one status byte
     freq: () => new Uint8Array([0, 0, 0, 0, 0x03]),
+    // 4 BCD bytes, most significant first, in 10 Hz, then command 01. The radios answer with one
+    // byte or nothing, by model and firmware: send it and let that byte go by (settleMs).
+    setFreq: (hz) => new Uint8Array([...bcdBytes(Math.round(hz / 10), 4).reverse(), 0x01]),
+    setFreqReply: null,
+    settleMs: 150,
     parse: parseYaesu5,
   },
 };
+
+const digits = (n, width) => String(Math.round(n)).padStart(width, '0');
+
+// n as `count` BCD bytes, least significant first.
+function bcdBytes(n, count) {
+  const d = digits(n, count * 2);
+  const out = [];
+  for (let i = count * 2 - 2; i >= 0; i -= 2) out.push((Number(d[i]) << 4) | Number(d[i + 1]));
+  return out;
+}
+// Icom frequency data: 5 BCD bytes in Hz, least significant first.
+export const civBcd = (hz) => bcdBytes(hz, 5);
 
 export function civFrame(to, body) {
   return new Uint8Array([0xfe, 0xfe, to & 0xff, CONTROLLER, ...body, 0xfd]);
@@ -105,7 +130,7 @@ function parseText(buf) {
   const consumed = end + 1;
   if (s === '?' || s === 'E' || s === 'O') return { consumed, msg: { kind: 'nak' } };
   const m = /^FA(\d{8,11})$/.exec(s);
-  if (m) return { consumed, msg: { kind: 'freq', hz: Number(m[1]) } };
+  if (m) return { consumed, msg: { kind: 'freq', hz: Number(m[1]), digits: m[1].length } };
   return { consumed, msg: { kind: 'other' } };
 }
 
@@ -172,6 +197,7 @@ export class CatLink {
       if (!r) break;
       this.buf = this.buf.slice(r.consumed);
       const { msg } = r;
+      if (msg.digits) this.faDigits = msg.digits;   // a frequency set uses the same width
       if (this.waiter && (msg.kind === this.waiter.expect || msg.kind === 'nak')) {
         const w = this.waiter;
         this.waiter = null;
@@ -215,6 +241,17 @@ export class CatLink {
 
   async setPtt(on) {
     await this.command(this.proto.ptt(on, this.opts), this.proto.pttReply);
+  }
+
+  // Tunes the radio, then reads the dial back: the radio may round it or refuse a band it lacks.
+  async setFrequency(hz) {
+    if (this.proto.parse === parseText) {
+      if (!this.faDigits) await this.readFrequency();   // learn the radio's FA width
+      if (String(Math.round(hz)).length > this.faDigits) throw new Error(`The radio can't be set to ${formatFrequency(hz)}.`);
+    }
+    await this.command(this.proto.setFreq(hz, { ...this.opts, faDigits: this.faDigits }), this.proto.setFreqReply);
+    if (this.proto.settleMs) await new Promise((r) => setTimeout(r, this.proto.settleMs));
+    return this.readFrequency();
   }
 
   async readFrequency() {

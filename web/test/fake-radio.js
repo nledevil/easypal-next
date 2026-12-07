@@ -1,12 +1,14 @@
 // A pretend radio behind a pretend serial port, for testing cat.js without hardware.
 // It has the readable/writable streams of a Web Serial port and answers like the real radios:
-//   civ:      echoes every frame (shared bus), acks PTT with FB, answers 03 with the frequency,
-//             and can announce a dial change unasked (transceive, command 00).
-//   kenwood*, yaesu: text; TX/RX get no answer, FA; gets FA<digits>;
-//   yaesu5:   5-byte commands; PTT gets one status byte, 03 gets 4 BCD bytes + mode.
+//   civ:      echoes every frame (shared bus), acks PTT and a frequency set (05) with FB, answers
+//             03 with the frequency, and can announce a dial change unasked (transceive, command 00).
+//   kenwood*, yaesu: text; TX/RX and FA<digits>; get no answer, FA; gets FA<digits>;
+//   yaesu5:   5-byte commands; PTT and a frequency set (01) get one status byte, 03 gets 4 BCD bytes + mode.
+// maxHz: the radio's top frequency; a set above it is refused (CI-V FA) or ignored.
 // Works in Node 18+ and in the browser.
 export class FakeRadio {
-  constructor(protocol, { hz = 14230000, civAddress = 0x94, faDigits = protocol === 'yaesu' ? 9 : 11, noise = false } = {}) {
+  constructor(protocol, { hz = 14230000, civAddress = 0x94, faDigits = protocol === 'yaesu' ? 9 : 11, noise = false, maxHz = 54e6 } = {}) {
+    this.maxHz = maxHz;
     this.protocol = protocol;
     this.hz = hz;
     this.civAddress = civAddress;
@@ -79,6 +81,11 @@ export class FakeRadio {
       } else if (cmd === 0x03) {
         this.log.push('read freq');
         reply([0x03, ...civBcd(this.hz)]);
+      } else if (cmd === 0x05 && rest.length === 6) {
+        const hz = civHz(rest.slice(0, 5));
+        this.log.push(`set ${hz}`);
+        if (hz > this.maxHz) reply([0xfa]);
+        else { this.hz = hz; reply([0xfb]); }
       } else {
         reply([0xfa]);
       }
@@ -98,7 +105,9 @@ export class FakeRadio {
       const cmd = new TextDecoder().decode(this.pending.slice(0, end));
       this.pending = this.pending.slice(end + 1);
       this.log.push(cmd);
+      const set = /^FA(\d+)$/.exec(cmd);
       if (cmd === 'FA') this.sendText('FA' + String(this.hz).padStart(this.faDigits, '0') + ';');
+      else if (set && set[1].length === this.faDigits) { if (Number(set[1]) <= this.maxHz) this.hz = Number(set[1]); }
       else if (/^TX[01]?$/.test(cmd) && !(this.protocol === 'yaesu' && cmd === 'TX0')) this.ptt = true;
       else if (cmd === 'RX' || (this.protocol === 'yaesu' && cmd === 'TX0')) this.ptt = false;
       else this.sendText('?;');
@@ -114,6 +123,11 @@ export class FakeRadio {
         this.log.push(on ? 'PTT on' : 'PTT off');
         this.send(new Uint8Array([this.ptt === on ? 0xf0 : 0x00]));
         this.ptt = on;
+      } else if (c[4] === 0x01) {
+        const tens = [...c.slice(0, 4)].reduce((a, b) => a * 100 + (b >> 4) * 10 + (b & 15), 0);
+        this.log.push(`set ${tens * 10}`);
+        if (tens * 10 <= this.maxHz) this.hz = tens * 10;
+        this.send(new Uint8Array([0x00]));
       } else if (c[4] === 0x03) {
         this.log.push('read freq');
         const d = String(Math.round(this.hz / 10)).padStart(8, '0');
@@ -122,6 +136,12 @@ export class FakeRadio {
       }
     }
   }
+}
+
+function civHz(bytes) {
+  let hz = 0;
+  for (let i = bytes.length - 1; i >= 0; i--) hz = hz * 100 + (bytes[i] >> 4) * 10 + (bytes[i] & 15);
+  return hz;
 }
 
 function civBcd(hz) {

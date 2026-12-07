@@ -1,5 +1,5 @@
 // CAT protocol tests against pretend radios:  node web/test/cat.test.mjs
-import { CatLink, PROTOCOLS, civFrequency, formatFrequency } from '../cat.js';
+import { CatLink, PROTOCOLS, civFrequency, civBcd, formatFrequency } from '../cat.js';
 import { FakeRadio } from './fake-radio.js';
 
 let failures = 0;
@@ -7,11 +7,12 @@ const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); 
 const rejects = async (p) => { try { await p; return false; } catch { return true; } };
 
 check(civFrequency(new Uint8Array([0x00, 0x00, 0x23, 0x14, 0x00])) === 14230000, 'CI-V BCD 14.230 MHz');
+check(civFrequency(new Uint8Array(civBcd(144174000))) === 144174000, 'CI-V BCD both ways (144.174 MHz)');
 check(formatFrequency(14230000) === '14.230 MHz' && formatFrequency(7171500) === '7.1715 MHz', 'frequency display');
 
 const cases = [
   ['civ', { hz: 14230000 }],
-  ['civ', { hz: 144500000, civAddress: 0xa2, noise: true }],
+  ['civ', { hz: 144500000, civAddress: 0xa2, noise: true, maxHz: 450e6 }],
   ['kenwood', { hz: 14233000 }],
   ['kenwood1', { hz: 7173000 }],
   ['yaesu', { hz: 3735000 }],
@@ -33,6 +34,17 @@ for (const [proto, opt] of cases) {
   // several commands at once go out one at a time
   const [a, , b] = await Promise.all([link.readFrequency(), link.setPtt(true), link.readFrequency(), link.setPtt(false)]);
   check(a === opt.hz && b === opt.hz && radio.ptt === false, 'queued commands in order');
+  // tune to FT8 on 20 m and back; the radio reads back what it is on
+  check(await link.setFrequency(14074000) === 14074000 && radio.hz === 14074000, 'sets 14.074 MHz and reads it back');
+  check(await link.setFrequency(opt.hz) === opt.hz, `sets ${formatFrequency(opt.hz)} again`);
+  if (opt.maxHz) {
+    check(await link.setFrequency(144174000) === 144174000, 'sets 2 m FT8 (144.174 MHz) on a radio that has it');
+    await link.setFrequency(opt.hz);
+  } else {
+    // a band the radio lacks: Icom refuses, the others ignore it and stay put
+    const refused = await link.setFrequency(144174000).then((hz) => hz, () => 'refused');
+    check(refused === 'refused' || refused === opt.hz, `a band it lacks: ${refused === 'refused' ? 'refused' : 'stays on ' + formatFrequency(refused)}`);
+  }
   if (proto === 'civ') {
     let heard = 0;
     link.onFrequency = (hz) => { heard = hz; };
