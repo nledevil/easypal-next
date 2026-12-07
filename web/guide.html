@@ -66,7 +66,16 @@
       <h2>3. EasyPal mode</h2>
       <p>HamDRM digital SSTV, compatible on the air with EasyPal and QSSTV: pictures and files arrive exactly as sent, with error correction. Most activity is around 14.233 MHz and 7.173 MHz USB.</p>
       <h3>Receiving</h3>
-      <p>Tune to the frequency, press <b>Start listening</b>, and wait. When a station transmits, the <b>Sync</b> light comes on, the SNR shows, and a strip shows the file arriving. A picture fills in as its segments come in. Received pictures and files go to <b>Received</b>, kept in this browser.</p>
+      <p>Tune to the frequency, press <b>Start listening</b>, and wait. When a station transmits, the SNR shows, the lamps beside it come on, and a strip shows the file arriving. A picture fills in as its segments come in. Received pictures and files go to <b>Received</b>, kept in this browser.</p>
+      <p>The five lamps are EasyPal's, and each needs the one before it, so the first one that stays grey tells you what is missing:</p>
+      <ul>
+        <li><b>IO</b>: audio is reaching the receiver. Amber means silence or almost none (check the sound card and the radio's audio output); red means clipping (turn the level down).</li>
+        <li><b>Time</b>: a HamDRM signal has been found and its timing (and mode) worked out.</li>
+        <li><b>Frame</b>: the receiver knows where each frame starts.</li>
+        <li><b>FAC</b>: the channel that describes the signal decodes. Amber: it is there but failing, a weak or distorted signal.</li>
+        <li><b>MSC</b>: the picture or file data decodes. Amber: data is arriving but failing, so parts are being lost (a BSR can ask for them later).</li>
+      </ul>
+      <p>Hover over a lamp to see what it means and what it reads now. <b>Run self-test</b> under Self-test sends a picture through the receiver without any sound, and the lamps step through to green.</p>
       <ul>
         <li><b>Missing parts:</b> if some segments were lost, the file shows as incomplete. <b>Ask for missing parts (BSR)…</b> sends the sender a request for just those segments; when they answer with a FIX, the file is completed.</li>
         <li><b>Replay RX</b> decodes the last reception again from its recorded audio, for example after turning on hybrid. <b>Save last RX as WAV</b> keeps that audio.</li>

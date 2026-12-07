@@ -16,6 +16,7 @@ const START = [
   { sel: '#setup-open', title: 'Station setup: do this first', text: 'Your callsign (needed to transmit), grid square (FT8/FT4 send it), the sound card the radio is on, the TX level, and radio control: CAT to read and set the frequency, and how the transmitter is keyed (PTT). It is saved in this browser.' },
   { sel: '#station-call', title: 'Station state', text: 'Your callsign (click it to open Station setup), then the dial frequency when the radio reports it, RX or TX (red while transmitting), and whether the mode is ready.' },
   { sel: '#listen', title: 'Start listening', text: 'Opens the sound card input, the audio from your radio. The browser asks once for permission. Nothing is decoded until you do this.' },
+  { sel: '.lamps', title: 'Receive lamps', text: 'EasyPal\'s lamps: IO (audio is coming in), Time and Frame (a HamDRM signal is found and locked), FAC and MSC (its description and its data decode). Each needs the one before, so the first grey one shows what is missing; amber means seen but failing. Hover over one for details.' },
   { sel: '.wf-wrap', title: 'Waterfall', text: () => (activeMode() === 'easypal'
     ? 'The radio\'s audio from 0 to 3 kHz, newest at the top. A HamDRM signal is a solid block about 2.3 kHz wide. Hover to see the frequency.'
     : `The radio's audio from 0 to 3 kHz. Each ${modeName()} signal is a short stripe. Your TX frequency is the red mark and the station you're working the green one. Click a clear spot to transmit there.`) },

@@ -19,6 +19,7 @@ import { onBsrReceived, showIncomplete } from './bsr.js';
 import { showMessageSend } from './messages.js';
 import { viewForm, formSummary, showFormSend } from './forms-panel.js';
 import { fileFromReceived, useForTx, rememberSent, loadRecent } from './resend.js';
+import { lampStates, showLamps } from './rx-lights.js';
 
 const TRANSMIT_TITLE = $('transmit').title;   // the page's tooltip, put back once a callsign is set
 
@@ -26,7 +27,7 @@ function feedReceiver(samples) {
   for (let i = 0; i < samples.length; i += 4800) {
     worker.postMessage({ type: 'rx', samples: samples.slice(i, i + 4800) });
   }
-  worker.postMessage({ type: 'rx', samples: new Float32Array(SAMPLE_RATE * 3) });  // flush
+  worker.postMessage({ type: 'rx', samples: new Float32Array(SAMPLE_RATE * 3), pad: true });  // flush
 }
 
 $('wav-file').onchange = async (e) => {
@@ -351,10 +352,15 @@ Object.assign(handlers, {
   status(msg) { setStatus('rx-status', msg.text); },
   stats(msg) {
     $('snr').textContent = msg.snr > 0 ? msg.snr.toFixed(1) : '–';
-    $('sync').classList.toggle('on', msg.sync);
+    showLamps(lampStates(state.stats));
     showReplay(msg);
   },
 });
+// The worker reports only while audio reaches it: once that stops (listening stopped, a
+// recording or self-test finished), the lamps go back to grey rather than freeze lit.
+setInterval(() => {
+  if (performance.now() - state.stats.time > 1000) showLamps(lampStates(null));
+}, 500);
 
 // ---------------------------------------------------------------- settings and frequency
 const SIGNAL_SETTINGS = ['picFormat', 'picMaxSide', 'picTargetKb', 'mode', 'qam', 'bandwidth', 'interleave', 'reedSolomon', 'callsign',

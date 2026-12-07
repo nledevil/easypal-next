@@ -13,7 +13,7 @@ const FILES = [
   // the EasyPal mode
   'modes/easypal/index.js', 'modes/easypal/defaults.js', 'modes/easypal/modem.js', 'modes/easypal/hybrid.js',
   'modes/easypal/bsr.js', 'modes/easypal/resend.js', 'modes/easypal/messages.js', 'modes/easypal/forms-panel.js',
-  'modes/easypal/hamdrm-worker.js', 'modes/easypal/rx-recorder.js', 'wasm/hamdrm.mjs', 'wasm/hamdrm.wasm',
+  'modes/easypal/hamdrm-worker.js', 'modes/easypal/rx-recorder.js', 'modes/easypal/rx-lights.js', 'wasm/hamdrm.mjs', 'wasm/hamdrm.wasm',
   'modes/ft8/index.js', 'modes/ft8/defaults.js', 'modes/ft8/slots.js', 'modes/ft8/qso.js', 'modes/ft8/signal.js',
   'modes/ft8/ft8-worker.js', 'modes/ft8/vendor/ft8ts.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',

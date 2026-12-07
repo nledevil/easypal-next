@@ -9,7 +9,7 @@ let nextId = 1;
 
 export const state = {
   ready: false,                                // the modem has loaded
-  stats: { snr: 0, sync: false, time: 0 },     // latest from the receiver
+  stats: { snr: 0, sync: false, rx: null, level: null, time: 0 },     // latest from the receiver
   source: 'air',   // what the receiver hears: 'air' (sound card), 'recording' (a file being decoded), 'replay' (Replay RX) or 'selftest'
 };
 
@@ -28,7 +28,7 @@ worker.onmessage = (e) => {
       fileWaiters.splice(0).forEach((r) => r(msg));
       return;
     case 'stats':
-      state.stats = { snr: msg.snr, sync: msg.sync, time: performance.now() };
+      state.stats = { snr: msg.snr, sync: msg.sync, rx: msg.rx, level: msg.level, time: performance.now() };
       break;
     case 'result':
       pending.get(msg.id)?.resolve(msg.value);

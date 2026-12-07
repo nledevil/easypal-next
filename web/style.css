@@ -1,11 +1,11 @@
 :root {
   color-scheme: light dark;
   --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #6a7385; --line: #dde1e8;
-  --accent: #1f6feb; --ok: #1a7f37; --bad: #cf222e;
+  --accent: #1f6feb; --ok: #1a7f37; --bad: #cf222e; --warn: #bf8700;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #0e1117; --panel: #161b22; --text: #e6edf3; --muted: #8b949e; --line: #30363d; --accent: #4493f8; --ok: #3fb950; --bad: #f85149; }
+  :root { --bg: #0e1117; --panel: #161b22; --text: #e6edf3; --muted: #8b949e; --line: #30363d; --accent: #4493f8; --ok: #3fb950; --bad: #f85149; --warn: #d29922; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); }
@@ -41,8 +41,15 @@ canvas#waterfall { width: 100%; height: 220px; background: #000; border-radius: 
 .scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: -6px; }
 .meter { font-size: 13px; color: var(--muted); }
 .meter b { color: var(--text); font-variant-numeric: tabular-nums; }
-.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--line); vertical-align: middle; }
-.dot.on { background: var(--ok); }
+/* EasyPal's receive lamps (modes/easypal/rx-lights.js): a dot and a label each, grey until that
+   stage of the receiver's lock holds. */
+.lamps { display: inline-flex; gap: 8px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.lamp { display: inline-flex; align-items: center; gap: 3px; cursor: help; }
+.lamp::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
+.lamp[data-state=good] { color: var(--text); }
+.lamp[data-state=good]::before { background: var(--ok); }
+.lamp[data-state=warn]::before { background: var(--warn); }
+.lamp[data-state=bad]::before { background: var(--bad); }
 .pill { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
 .pill.ok { color: var(--ok); border-color: var(--ok); }
 .pill.bad { color: var(--bad); border-color: var(--bad); }
