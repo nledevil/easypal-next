@@ -147,3 +147,12 @@ label.inline > select, label.inline > input[type=file] { min-width: 0; flex-shri
   label.inline input[type=checkbox] { width: 20px; height: 20px; }
   .gallery figcaption a { display: inline-block; padding: 6px 4px; }
 }
+
+/* About page */
+main.about { grid-template-columns: 1fr; max-width: 900px; }
+main.about p { margin: 0; }
+table.credits { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.credits th, table.credits td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+table.credits th { color: var(--muted); font-weight: normal; }
+table.credits td:first-child { width: 34%; }
+table.credits td:last-child { white-space: nowrap; color: var(--muted); }

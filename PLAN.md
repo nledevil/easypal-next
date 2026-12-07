@@ -73,6 +73,17 @@ How it works: the sender uploads the encoded file to an FTP server, and only a s
 
 **Shell and modes split (2026-12-06):** the page is now a shell (`web/app.js`, `audio.js`, `transmit.js`, `log.js`, `gallery.js`, `station.js`) with EasyPal as the first mode in `web/modes/easypal/`, behind a small set of hooks (see `web/README.md`). Still to do when the second mode arrives: a mode switcher, each mode's panels shown only while it is active, and splitting `ops.js` (shared operating aids, plus EasyPal's message and hybrid helpers).
 
+**FT8 decoder chosen (2026-12-06): ft8ts.** Both candidates were run on ft8_lib's 60 test recordings that come with WSJT-X decodes (1,289 messages):
+
+| Decoder | WSJT-X decodes found | Not in WSJT-X's list | Time per 15 s slot (Node, Mac) |
+|---|---|---|---|
+| ft8_lib (C) | 869 (67.4%) | 90 | 0.01 s |
+| ft8ts, depth 1 | 1,077 (83.6%) | 126 | 0.32 s |
+| ft8ts, depth 2 | 1,140 (88.4%) | 198 | 0.39 s |
+| ft8ts, depth 3 | 1,157 (89.8%) | 250 | 0.60 s |
+
+The decodes missing from WSJT-X's list are all well-formed messages (CQs, reports, grids), many found by both decoders, so they are stations the reference missed rather than false decodes. ft8ts finds about a third more than ft8_lib. It is pure TypeScript (no WebAssembly build), runs in a worker, and is GPL-3 like this project. Its risk: one author, version 0.0.18. Speed on a phone is still to check; depth 3 is the obvious choice wherever it keeps up with the 15 s cycle.
+
 Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfall, beta June 2026) and e04's ft8js (MIT, ft8_lib compiled to WebAssembly).
 
 ## Milestones

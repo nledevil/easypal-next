@@ -2,6 +2,8 @@
 
 EasyPal Next rebuilds [EasyPal](https://easypal.org/), the HamDRM digital SSTV program for amateur radio. It runs in a web browser and stays compatible on the air with stations still running EasyPal. It sends and receives pictures, files, text messages and forms, with Reed-Solomon protection, BSR/FIX repair, hybrid (FTP) mode, CAT and serial PTT.
 
+Written by Ryan Schultz, W9UEY.
+
 **Try it:** https://easypal.org/app/ (Chrome or Edge for radio control over Web Serial; it works offline once loaded and can be installed as an app).
 
 - [`web/`](web/README.md): the browser app: UI, audio, PTT/CAT, gallery, log, forms, and the dev server with the hybrid FTP relay.
@@ -13,4 +15,12 @@ Every push to `main` is tested, built and published to easypal.org/app/ by [`.gi
 
 ## Licence and credits
 
-GPL-3.0 (see [LICENSE](LICENSE)). EasyPal was written by Erik Sundstrup VK4AES. HamDRM is the work of Francesco Lanza HB9TLK, based on the Dream DRM receiver (Technische Universität Darmstadt) and RXAMADRM (PA0MBO). The modem code comes from QSSTV by Johan Maes ON4QZ. Libraries: FFTW (GPL-2+), Qt (LGPL-3) and OpenJPEG (BSD-2-Clause).
+GPL-3.0 (see [LICENSE](LICENSE)). EasyPal Next is written by Ryan Schultz, W9UEY, in memory of EasyPal's author, Erik Sundstrup VK4AES. The app's [About page](https://easypal.org/app/about.html) carries the same credits.
+
+- **EasyPal:** Erik Sundstrup VK4AES, whose program, file formats, BSR/FIX, hybrid mode and forms this rebuilds.
+- **HamDRM:** Francesco (Cesco) Lanza HB9TLK.
+- **Modem:** QSSTV by Johan Maes ON4QZ (GPL-3), compiled to WebAssembly.
+- **DRM transmitter:** Dream, by Volker Fischer, Andrew Murphy, Andrea Russo and the Dream team, Technische Universität Darmstadt (GPL-2+).
+- **DRM receiver:** RXAMADRM, rewritten in C by M. Bos PA0MBO, on routines from Diorama by Torsten Schorr and A. Dittrich, University of Kaiserslautern (GPL-2+).
+- **Reed-Solomon codec:** Phil Karn KA9Q, after Robert Morelos-Zaragoza and Hari Thirumoorthy (GPL).
+- **Libraries:** FFTW by Matteo Frigo and Steven G. Johnson (GPL-2+), OpenJPEG (BSD-2-Clause), Qt Core (LGPL-3), and Emscripten's runtime (MIT).

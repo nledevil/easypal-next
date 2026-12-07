@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About EasyPal Next</title>
+  <meta name="theme-color" content="#0e1117">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>About EasyPal Next</h1>
+    <div class="row"><a class="button secondary" href="./">Back to EasyPal Next</a></div>
+  </header>
+
+  <main class="about">
+    <section class="panel wide">
+      <h2>EasyPal Next</h2>
+      <p><b>Written by Ryan Schultz, W9UEY.</b></p>
+      <p>EasyPal Next rebuilds EasyPal, the HamDRM digital SSTV program, so that it runs in a web browser on almost any computer, tablet or phone, and stays compatible on the air with stations still running EasyPal and QSSTV.
+        It sends and receives pictures, files, text messages and forms, with Reed-Solomon coding, BSR/FIX repair and hybrid mode.</p>
+      <p>Version <span id="app-version" data-commit="">development</span>.
+        Source code: <a href="https://github.com/nledevil/easypal-next">github.com/nledevil/easypal-next</a>, under the GNU General Public License version 3.
+        You may copy, change and share it under that licence. It comes with no warranty.</p>
+    </section>
+
+    <section class="panel wide">
+      <h2>In memory of Erik Sundstrup, VK4AES</h2>
+      <p>Erik wrote EasyPal and gave it to the amateur radio community, which used it to send pictures around the world for years. After he became a silent key, his program and its servers were left without anyone to keep them going.
+        EasyPal Next exists to keep his work on the air.</p>
+    </section>
+
+    <section class="panel wide">
+      <h2>Credits</h2>
+      <p>EasyPal Next stands on the work of these people and projects. Their code runs inside it, or their designs are followed so that it can talk to their programs.</p>
+      <table class="credits">
+        <thead><tr><th>Who</th><th>What</th><th>Licence</th></tr></thead>
+        <tbody>
+          <tr><td>Erik Sundstrup, VK4AES</td><td>EasyPal: the program this rebuilds, its file formats, BSR/FIX, hybrid mode and forms</td><td></td></tr>
+          <tr><td>Francesco (Cesco) Lanza, HB9TLK</td><td>HamDRM: Digital Radio Mondiale cut down for a 2.5 kHz amateur channel</td><td></td></tr>
+          <tr><td>Johan Maes, ON4QZ</td><td>QSSTV, whose HamDRM modem, EasyPal-compatible BSR, Reed-Solomon and hybrid code is compiled to WebAssembly here</td><td>GPL-3</td></tr>
+          <tr><td>Volker Fischer, Andrew Murphy, Andrea Russo and the Dream team, Technische Universität Darmstadt</td><td>Dream, the DRM software receiver the HamDRM transmitter comes from</td><td>GPL-2+</td></tr>
+          <tr><td>M. Bos, PA0MBO</td><td>RXAMADRM, the HamDRM receiver, rewritten in C</td><td>GPL-2+</td></tr>
+          <tr><td>Torsten Schorr and A. Dittrich, University of Kaiserslautern</td><td>Diorama, the DRM receiver routines PA0MBO built on</td><td>GPL-2+</td></tr>
+          <tr><td>Phil Karn, KA9Q, after Robert Morelos-Zaragoza and Hari Thirumoorthy</td><td>The Reed-Solomon codec behind RS1–RS4</td><td>GPL</td></tr>
+          <tr><td>Matteo Frigo and Steven G. Johnson, MIT</td><td>FFTW, the Fourier transforms in the modem</td><td>GPL-2+</td></tr>
+          <tr><td>The OpenJPEG project (Université catholique de Louvain and contributors)</td><td>OpenJPEG, which encodes and decodes JPEG 2000 pictures, EasyPal's format</td><td>BSD-2-Clause</td></tr>
+          <tr><td>The Qt Company and Qt contributors</td><td>Qt Core, which QSSTV's modem code is written against</td><td>LGPL-3</td></tr>
+          <tr><td>The Emscripten project</td><td>Emscripten, which compiles the modem to WebAssembly and supplies its runtime</td><td>MIT</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">EasyPal is Erik Sundstrup's name for his program. EasyPal Next is a separate, independent program, not his.</p>
+    </section>
+  </main>
+
+  <footer>EasyPal Next by Ryan Schultz, W9UEY · GPL-3.0 · <a href="./">Back to the app</a></footer>
+  <script>
+    // deploy-web.sh stamps the commit into data-commit; the version links to that exact source.
+    const v = document.getElementById('app-version'), commit = v.dataset.commit;
+    if (commit) {
+      v.textContent = '';
+      v.append(Object.assign(document.createElement('a'), { href: `https://github.com/nledevil/easypal-next/tree/${commit}`, textContent: commit.slice(0, 7) }));
+    }
+  </script>
+</body>
+</html>

@@ -6,7 +6,7 @@
 const CACHE = 'easypal-next';
 // Everything the page needs, saved on install. test/pwa.test.mjs checks this against the page.
 const FILES = [
-  './', 'index.html', 'style.css', 'manifest.webmanifest',
+  './', 'index.html', 'about.html', 'style.css', 'manifest.webmanifest',
   // the shell
   'app.js', 'ui.js', 'audio.js', 'transmit.js', 'log.js', 'gallery.js', 'station.js', 'capture-worklet.js',
   'cat.js', 'forms.js', 'ops.js', 'picture.js', 'ptt.js', 'settings.js', 'store.js',

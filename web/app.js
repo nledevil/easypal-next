@@ -46,7 +46,6 @@ onStoreBlocked((blocked) => {
     a.textContent = commit.slice(0, 7);
     v.append(a);
   }
-  $('about-link').onclick = () => { $('about-panel').open = true; };
 }
 
 // ---------------------------------------------------------------- offline and install
