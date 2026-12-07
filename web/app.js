@@ -12,6 +12,7 @@
 //   txActive(on)             our transmission starts or stops (ignore what the receiver hears meanwhile)
 //   activate(), deactivate() optional: the mode is switched to, or away from
 //   waterfallClick(hz)       optional: a click on the waterfall (FT8: TX there); marks with setWaterfallMarks() (audio.js)
+//   txStatusId               optional: the element for the transmitter's status, for a mode that hides the Transmit panel
 //
 // A mode transmits with sendAudio() (transmit.js), logs with log() (log.js), keeps received files
 // with addToGallery() (gallery.js), declares its settings with addDefaults() (settings.js) and
@@ -43,6 +44,7 @@ function activate(m) {
   for (const el of document.querySelectorAll('[data-mode]')) el.hidden = !el.dataset.mode.split(' ').includes(m.id);
   for (const b of $('mode-tabs').children) b.setAttribute('aria-selected', b.dataset.id === m.id);
   $('mode-sub').textContent = m.title;
+  document.body.dataset.activeMode = m.id;   // for the stylesheet (not data-mode: that hides an element)
   document.title = `EasyPal Next · ${m.name}`;
   showHeaderState({ active: m.id });
   m.activate?.();

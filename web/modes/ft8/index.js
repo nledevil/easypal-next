@@ -9,9 +9,9 @@ import './defaults.js';
 import { settings, save, onSettingsChange, refreshBound } from '../../settings.js';
 import { currentFrequency } from '../../ptt.js';
 import { SAMPLE_RATE, decodeAudioFile, isListening, setWaterfallMarks } from '../../audio.js';
-import { sendAudio, transmitting, stopTransmitting, onTxChange } from '../../transmit.js';
+import { sendAudio, sendTune, transmitting, stopTransmitting, onTxChange } from '../../transmit.js';
 import { log } from '../../log.js';
-import { $, setStatus, showHeaderState } from '../../ui.js';
+import { $, setStatus, showHeaderState, openSetup } from '../../ui.js';
 import { encodePcm, sameText } from './signal.js';
 import { PROTOCOLS, txHzFor, slotOf as slotOfP, slotStart as slotStartP, isEven, txSlot, utcLabel, clockError } from './slots.js';
 import { parse, answer, step, sent, messages, newQso, fmtReport, sameCall, bareCall, grid4, validGrid } from './qso.js';
@@ -206,12 +206,21 @@ function showTxState() {
   $('ft8-enable').textContent = txEnabled ? 'Disable TX' : 'Enable TX';
   $('ft8-enable').classList.toggle('active', txEnabled);
   const warn = myCall() ? onAirWarning(currentMessages()[qso?.next ?? 6]) : '';
-  let note = '';
-  if (!myCall()) note = 'Set your callsign in Station setup to transmit.';
-  else if (!validGrid(settings.grid)) note = `Set your grid square in Station setup: ${proto.name} sends it to the stations you answer.`;
+  let note = '', field = '';
+  if (!myCall()) [note, field] = ['Set your callsign to transmit.', 'callsign'];
+  else if (!validGrid(settings.grid)) [note, field] = [`Set your grid square: ${proto.name} sends it to the stations you answer.`, 'grid'];
   else if (txEnabled) note = `Sending Tx${qso?.next ?? 6} in the ${txEven ? '1st' : '2nd'} period.`;
-  $('ft8-tx-note').textContent = [warn, note].filter(Boolean).join(' ');
-  $('ft8-tx-note').classList.toggle('bad', !!warn);
+  const el = $('ft8-tx-note');
+  el.textContent = [warn, note].filter(Boolean).join(' ');
+  el.classList.toggle('bad', !!warn);
+  if (field) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'secondary';
+    b.textContent = 'Station setup';
+    b.onclick = () => openSetup(field);
+    el.append(' ', b);
+  }
 }
 
 $('ft8-cq').onclick = () => {
@@ -224,6 +233,7 @@ $('ft8-enable').onclick = () => {
   txEven = $('ft8-tx-first').checked;
   enableTx(!txEnabled);
 };
+$('ft8-tune').onclick = () => sendTune();
 $('ft8-halt').onclick = () => { enableTx(false); if (scheduled) scheduled.cancel(); stopTransmitting(); };
 $('ft8-tx-first').onchange = () => { txEven = $('ft8-tx-first').checked; showTxState(); };
 $('ft8-dx').oninput = () => {
@@ -385,6 +395,7 @@ function makeMode(id, title) {
     name: p.name,
     title,
     logLabels: { qso: { [id]: `${p.name} QSO with` } },
+    txStatusId: 'ft8-tx-status',   // no Transmit panel: the transmitter's status shows in the QSO box
     init() {
       request({ type: 'ping' }).then(() => showHeaderState({ mode: id, ready: true, text: `${p.name} ready` }));
       if (started) return;

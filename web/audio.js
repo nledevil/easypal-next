@@ -4,7 +4,7 @@
 // channel (signalPresent); see app.js.
 import { settings, refreshBound, onSettingsChange } from './settings.js';
 import { ChannelMonitor, bandPowerDb, wfHz, wfBox } from './ops.js';
-import { $, setStatus } from './ui.js';
+import { $, setStatus, setTxStatus } from './ui.js';
 
 export const SAMPLE_RATE = 48000;
 
@@ -38,7 +38,7 @@ async function applyOutputDevice() {
   try {
     await ctx.setSinkId(settings.outputDevice || '');
   } catch (err) {
-    setStatus('tx-status', `Audio out: ${err.message}`, 'bad');
+    setTxStatus(`Audio out: ${err.message}`, 'bad');
   }
 }
 

@@ -36,3 +36,16 @@ export function showHeaderState({ blocked, mode, ready, text, active } = {}) {
     pill.className = 'pill' + (m.ready ? ' ok' : '');
   }
 }
+
+// The transmitter's status line: the Transmit panel's in EasyPal, the mode's own panel where the
+// mode has no Transmit panel (FT8 and FT4: mode.txStatusId).
+let txStatusId = 'tx-status';
+export function setTxStatusTarget(id) { txStatusId = id || 'tx-status'; }
+export const setTxStatus = (text, kind = '') => setStatus(txStatusId, text, kind);
+
+// Station setup is a dialog, opened from the header; focusId: the field to go to (the callsign).
+export function openSetup(focusId) {
+  const d = $('setup');
+  if (!d.open) d.showModal();
+  if (focusId) $(focusId).focus();
+}

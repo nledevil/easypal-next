@@ -7,7 +7,7 @@ import {
 } from './ptt.js';
 import { formatFrequency } from './cat.js';
 import { setTxState } from './transmit.js';
-import { $, setStatus, sleep } from './ui.js';
+import { $, setStatus, sleep, openSetup } from './ui.js';
 
 function showCallsign() {
   $('station-call').textContent = settings.callsign || 'No callsign set';
@@ -102,6 +102,8 @@ onSettingsChange((changes) => {
 });
 
 export function initStation() {
+  $('setup-open').onclick = () => openSetup();
+  $('station-call').onclick = () => openSetup(settings.callsign ? null : 'callsign');
   showCallsign();
   showTxLevel();
   showPttControls();

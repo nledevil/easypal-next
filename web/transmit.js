@@ -6,10 +6,10 @@ import { setPtt, currentFrequency } from './ptt.js';
 import { tonePcm, morsePcm, joinPcm, waterfallPcm } from './ops.js';
 import { SAMPLE_RATE, audioContext, pcmToFloat, ensureAnalyser, channel, setOnAir, isListening } from './audio.js';
 import { log } from './log.js';
-import { $, setStatus, fmtTime, sleep } from './ui.js';
+import { $, setTxStatus, setTxStatusTarget, openSetup, fmtTime, sleep } from './ui.js';
 
 let mode = null;   // the active mode
-export function setTransmitMode(m) { mode = m; }
+export function setTransmitMode(m) { mode = m; setTxStatusTarget(m.txStatusId); }
 
 let txRun = null;           // { source, stop() } while transmitting
 export const transmitting = () => !!txRun;
@@ -41,7 +41,7 @@ async function waitForClearChannel(run) {
     while (channel.busy(performance.now()) && !sendNow) {
       if (run.stopped) return false;
       $('tx-now').hidden = false;
-      setStatus('tx-status', `Waiting for a clear channel: hearing ${channel.reason}…`);
+      setTxStatus(`Waiting for a clear channel: hearing ${channel.reason}…`);
       await sleep(250);
     }
   } finally {
@@ -59,8 +59,8 @@ async function waitForClearChannel(run) {
 export async function sendAudio(item) {
   if (txRun) return false;
   if (!settings.callsign) {
-    setStatus('tx-status', 'Set your callsign in Station setup before transmitting.', 'bad');
-    $('callsign').focus();
+    setTxStatus('Set your callsign in Station setup before transmitting.', 'bad');
+    openSetup('callsign');
     return false;
   }
   const ac = audioContext();
@@ -81,7 +81,7 @@ export async function sendAudio(item) {
     if (!item.noWait && !(await waitForClearChannel(run))) throw Object.assign(new Error('Stopped.'), { quiet: true });
     setTxState(true);
     await setPtt(true);
-    setStatus('tx-status', 'PTT on…');
+    setTxStatus('PTT on…');
     await sleep(settings.pttLeadMs);
     if (!run.stopped) {
       const buf = ac.createBuffer(1, item.pcm.length, SAMPLE_RATE);
@@ -98,22 +98,22 @@ export async function sendAudio(item) {
       const t0 = ac.currentTime;
       const tick = setInterval(() => {
         const left = Math.max(0, item.seconds - (ac.currentTime - t0));
-        setStatus('tx-status', `Transmitting ${item.name}: ${fmtTime(left)} left`);
+        setTxStatus(`Transmitting ${item.name}: ${fmtTime(left)} left`);
       }, 500);
       await ended;
       clearInterval(tick);
       await sleep(settings.pttTailMs);
       completed = !run.stopped;
     }
-    setStatus('tx-status', completed ? `Sent ${item.name} (${fmtTime(item.seconds)}).` : 'Stopped.', completed ? 'ok' : '');
+    setTxStatus(completed ? `Sent ${item.name} (${fmtTime(item.seconds)}).` : 'Stopped.', completed ? 'ok' : '');
     if (completed && !item.noLog) {
       log({ dir: 'tx', kind: item.kind || 'file', name: item.logName ?? item.name, mode: item.mode || '', text: item.text,
         seconds: Math.round(item.seconds * 10) / 10, freqHz: currentFrequency() || null });
     }
   } catch (err) {
-    setStatus('tx-status', err.message, err.quiet ? '' : 'bad');
+    setTxStatus(err.message, err.quiet ? '' : 'bad');
   } finally {
-    try { await setPtt(false); } catch (err) { setStatus('tx-status', 'Could not release PTT: ' + err.message, 'bad'); }
+    try { await setPtt(false); } catch (err) { setTxStatus('Could not release PTT: ' + err.message, 'bad'); }
     setTxState(false);
     txRun = null;
     txChanged();
@@ -122,10 +122,12 @@ export async function sendAudio(item) {
 }
 
 // ---------------------------------------------------------------- tune and CW ID
-$('tune').onclick = () => {
+// A steady 1500 Hz tone to set the TX level; the modes without a Transmit panel have their own button.
+export function sendTune() {
   const seconds = settings.tuneSeconds;
-  sendAudio({ pcm: tonePcm({ seconds }), seconds, name: 'tune tone', logName: '', kind: 'tune', noId: true, mode: '1500 Hz' });
-};
+  return sendAudio({ pcm: tonePcm({ seconds }), seconds, name: 'tune tone', logName: '', kind: 'tune', noId: true, mode: '1500 Hz' });
+}
+$('tune').onclick = sendTune;
 $('cw-id').onclick = () => {
   const pcm = morsePcm(`DE ${settings.callsign}`, { wpm: settings.cwWpm });
   sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name: `CW ID (DE ${settings.callsign})`, logName: `DE ${settings.callsign}`, kind: 'id', noId: true, mode: `CW ${settings.cwWpm} WPM` });

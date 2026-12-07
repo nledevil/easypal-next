@@ -97,6 +97,16 @@ Tested: `node web/test/ft8.test.mjs` (slots, messages, both QSO sequences, ft8ts
 
 **FT4 mode: built** (2026-12-07). The same panel, controller and worker as FT8, with the protocol switched (`PROTOCOLS` in `slots.js`): 7.5 s periods, 5.04 s transmissions of 48 ms symbols, decoded 6.2 s into each period (the decoder's 6.048 s window), joining at most 0.7 s late. Settings are shared with FT8, as in WSJT-X. ADIF: MODE MFSK, SUBMODE FT4. ft8ts reads FT4's ramp-up symbol as DT +0.05 s, small enough to leave. Tested: `node web/test/ft8.test.mjs` (the FT4 clock, three stations at 48 kHz, the worker switched to FT4 on a simulated clock, a recording in 7.5 s pieces) and in Chromium in real time: a full QSO answering a CQ, each reply in the very next period (decodes about 270 ms), logged as "FT4 QSO with K1ABC". A hidden browser pane slowed a decode to 8 s, so a background tab can miss replies: worth a note in the page if it shows up on air. Still to do: an on-air test.
 
+**UI review against EasyPal and WSJT-X** (2026-12-07). Compared with EasyPal's main window (`reference/forms/TFORM1.dfm`) and with WSJT-X's main window as documented (not run side by side), ranked:
+1. **Done 2026-12-07: everything used on the air on one screen.** Station setup, set once, is a dialog opened with "⚙ Setup" in the header or by clicking the callsign; a missing callsign or grid opens it at that field. EasyPal mode: Transmit sits beside Received under Receive (the Transmit button was about 900 px down at 1024×768, now 564 px), its button row comes straight after the picture, and the busy-channel, CW ID, waterfall text and BSR options fold under "Around each transmission". FT8/FT4: no Transmit panel; Tune sits beside Halt TX, the transmitter's status shows in the QSO box (a mode's `txStatusId`), the grid note has its own line with a Station setup button, the waterfall is 150 px, and Depth and "Decode a recording" moved to the bottom row, so the QSO box ends at 764 px at 1024×768.
+2. The dial frequency in the header in every mode, and an FT8/FT4 band list that tunes the radio, if CAT can set the frequency.
+3. EasyPal's ">>Tx": resend a received picture or file from the gallery, and a short list of recent sends.
+4. A one-line TX mode summary (as EasyPal's "B · 2.4 · HI · 16") with the drop-downs folded under it, and three saved setups (EasyPal's Profile 1–3).
+5. EasyPal's status lights (IO, Time, Frame, FAC, MSC) instead of the one Sync dot, if the modem exposes those states.
+6. FT8/FT4: mark stations already worked, from the station log.
+7. Waterfall: period lines with UTC in FT8/FT4, and gain and zero controls in every mode (fixed at −110…−40 dBFS today).
+8. Smaller WSJT-X features: editable Tx5 free text with the 13-character check, an option to confirm before logging, the whole QSO with the current station in the QSO box.
+
 Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfall, beta June 2026) and e04's ft8js (MIT, ft8_lib compiled to WebAssembly).
 
 ## Milestones
