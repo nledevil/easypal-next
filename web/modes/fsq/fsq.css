@@ -1,0 +1,16 @@
+/* The FSQ mode (modes/fsq/index.js): its controls row, the heard list in the QSO column, and the
+   messages for us in the received text (the rest of the panel is modes/keyboard/keyboard.css). */
+.fsq-controls .inline-input input[type=number] { width: 64px; }
+.fsq-controls .fsq-sql { width: 100px; }
+.fsq-level { width: 80px; }
+.kbd-rx .kbd-seg-dir { color: var(--accent); font-weight: 600; }
+.fsq-side { display: flex; flex-direction: column; gap: 6px; }
+.fsq-side .row { gap: 6px; }
+.fsq-heard { list-style: none; margin: 0; padding: 4px 6px; max-height: 92px; overflow-y: auto; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--bg); font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+.fsq-heard li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fsq-heard button.linkish { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer;
+  text-decoration: underline dotted; text-underline-offset: 2px; }
+.fsq-side button.small-btn { padding: 2px 8px; }
+.fsq-files a { margin-right: 8px; overflow-wrap: anywhere; }
+.fsq-heard:empty { display: none; }
