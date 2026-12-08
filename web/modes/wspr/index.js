@@ -153,8 +153,12 @@ function txTick() {
   const now = correctedNow();
   const fireAt = txStartOf(nextTx) - settings.pttLeadMs;
   const wait = fireAt - now;
-  if (wait < -LATE_MS) { plan(slotOf(now)); return; }   // missed it (the tab slept): plan afresh
-  if (wait > 3000) return;
+  if (wait < -LATE_MS) {   // missed it: browsers slow the timers of a tab in the background
+    setStatus('wspr-status', `Missed the ${utcHm(slotStart(nextTx))} transmission: the browser held this tab back (keep it in front while beaconing).`, 'bad');
+    plan(slotOf(now));
+    return;
+  }
+  if (wait > 10000) return;   // prepared 10 s ahead, so a slowed timer still has time
   const b = beacon();
   if (b.error) {
     setStatus('wspr-status', `Not transmitting: ${b.error}`, 'bad');
