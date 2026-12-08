@@ -59,6 +59,7 @@ import { log } from '../../log.js';
 import { $, setStatus as setStatusOf, showHeaderState, openSetup } from '../../ui.js';
 import { splitCalls, takePiece, insertAt, qsoProblem } from './text.js';
 import { TxFeeder } from './stream.js';
+import { keyboardSpotter } from '../../pskreporter-ui.js';
 
 const MAX_SEGMENTS = 400;   // pieces of received and sent text kept on screen
 const SEGMENT_CHARS = 400;  // a piece is closed at the next space after this many characters
@@ -124,10 +125,18 @@ export function keyboardMode(spec) {
   const box = part('tx');
   let active = false, ready = false;
 
+  // PSK Reporter (pskreporter-ui.js): a callsign heard after CQ, DE or QRZ, live (not a recording),
+  // at the dial plus the frequency the log entry would have. Not for a mode that paints (Hell).
+  let decodingFile = false;
+  const spotter = spec.rxView || !spec.qso ? null : keyboardSpotter(() => {
+    const e = spec.qso.entry({ call: '', rstSent: '', rstRcvd: '', timeOn: Date.now(), time: Date.now(), dialHz: currentFrequency() || 0 });
+    return { freqHz: e?.freqHz || 0, mode: spec.qso.label?.() || name };
+  });
+
   // ---------------------------------------------------------------- the worker
   const worker = startWorker(spec.worker, {
     onEvent(m) {
-      if (m.type === 'text') addText('rx', m.text);
+      if (m.type === 'text') { addText('rx', m.text); if (!decodingFile) spotter?.feed(m.text); }
       else spec.onMessage?.(m);
     },
     onFailed(why) {
@@ -383,12 +392,15 @@ export function keyboardMode(spec) {
     try {
       setStatus(`Decoding ${file.name}…`);
       const samples = await decodeAudioFile(file);
+      decodingFile = true;
       for (let i = 0; i < samples.length; i += 4800) worker.post({ type: 'rx', samples: samples.slice(i, i + 4800) });
       await worker.request({ type: 'ping' });   // after the last block
       setStatus(`${file.name}: decoded ${(samples.length / SAMPLE_RATE).toFixed(1)} s.`, 'ok');
     } catch (err) {
       setStatus(`${file.name}: ${err.message}`, 'bad');
     }
+    decodingFile = false;
+    spotter?.reset();
     e.target.value = '';
   };
 

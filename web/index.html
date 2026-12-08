@@ -757,6 +757,15 @@
           <input title="The text drawn in the waterfall (blank: your callsign)" data-setting="wfText" maxlength="16" placeholder="my callsign" class="wf-text" spellcheck="false" autocapitalize="characters">
           in the waterfall before each transmission <span id="wf-seconds" class="hint"></span></label>
 
+      <div class="pskr">
+      <h3>PSK Reporter</h3>
+      <label title="Report the stations you hear (FT8 and FT4 decodes: callsign, grid, SNR and frequency) to pskreporter.info, with your callsign and grid, in one batch every 5 minutes, as WSJT-X does. PSK Reporter takes reports over UDP, which a web page can't send: in a browser the spots are only collected; the desktop app sends them." class="inline"><input type="checkbox" data-setting="pskrEnabled"> Report spots to PSK Reporter</label>
+      <label title="Also report a callsign decoded in the keyboard modes (PSK, RTTY, CW, Olivia…) right after CQ, DE or QRZ, as fldigi does, with the mode and the dial plus the audio frequency" class="inline indent"><input id="pskr-keyboard" type="checkbox" data-setting="pskrKeyboard"> …and callsigns heard in the keyboard modes (after CQ, DE or QRZ)</label>
+      <label title="Optional: your antenna, shown with your reports on PSK Reporter" class="inline indent">Antenna <input id="pskr-antenna" data-setting="pskrAntenna" maxlength="40" placeholder="optional, e.g. dipole" spellcheck="false"></label>
+      <p id="pskr-state" class="status" aria-live="polite"></p>
+      <p class="hint"><a id="pskr-map" target="_blank" rel="noopener" hidden>See my spots on PSK Reporter</a></p>
+      </div>
+
       <div data-mode="easypal">
       <h3>Hybrid mode (FTP)</h3>
       <p class="hint">In hybrid mode a picture goes to an FTP server and the radio sends only a short announcement, which every EasyPal, QSSTV and EasyPal Next station can use to fetch it. The login goes out over the air as EasyPal sends it: scrambled, not encrypted. Use an account made for this.</p>
