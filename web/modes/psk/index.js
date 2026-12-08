@@ -144,7 +144,8 @@ function showStats(s) {
   showFrequencies();
   $('psk-level-fill').style.width = `${Math.max(0, Math.min(100, s.metric))}%`;
   $('psk-level-fill').classList.toggle('open', !settings.pskSquelch || s.metric > settings.pskSqlLevel);
-  $('psk-level').title = `Signal quality ${s.metric} of 100 (fldigi's squelch meter); squelch ${settings.pskSquelch ? `at ${settings.pskSqlLevel}` : 'off'}`;
+  $('psk-level').title = settings.pskSquelch ? `Signal quality ${s.metric} of 100 (fldigi's squelch meter); squelch at ${settings.pskSqlLevel}`
+    : `Signal quality ${s.metric} of 100 (fldigi's squelch meter); squelch off`;
   $('psk-dcd').dataset.state = dcd ? 'good' : 'idle';
   $('psk-snr').textContent = s.snr == null ? '–' : s.snr;
   $('psk-q').textContent = sub().id === 'psk31' ? `IMD ${s.imd == null ? '–' : s.imd} dB` : `phase ${s.phase == null ? '–' : s.phase}%`;

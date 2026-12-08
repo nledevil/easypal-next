@@ -2,39 +2,52 @@
 // three saved setups (EasyPal's Save as Profile 1-3 / Restore 1-3). No browser APIs, so the
 // tests run in Node; setups-panel.js puts them on the page.
 
+import { translate } from '../../i18n-core.js';
+
 // What a setup holds: how the picture is prepared and how it is sent. Hybrid is left out: it
 // depends on the server set up in Station setup, not on the path.
 export const SETUP_KEYS = ['picFormat', 'picMaxSide', 'picTargetKb', 'mode', 'qam', 'bandwidth', 'interleave', 'reedSolomon', 'overlayOn'];
 export const SLOTS = 3;
 export const NAME_MAX = 16;
 
-const FORMAT = { jp2: 'JPEG 2000', jpeg: 'JPEG', raw: 'File unchanged' };
+const FORMAT = { jp2: 'JPEG 2000', jpeg: 'JPEG' };   // and raw: 'File unchanged', below (words, translated)
 const MODE = ['A', 'B', 'E'];
 const QAM = [4, 16, 64];
 const BANDWIDTH = ['2.3 kHz', '2.5 kHz'];
 const INTERLEAVE = ['Long', 'Short'];
 
-const side = (s) => (Number(s.picMaxSide) ? `${s.picMaxSide} px` : 'full size');
-const rs = (s) => (s.reedSolomon ? `RS${s.reedSolomon}` : 'no RS');
 const picture = (s) => s.picFormat !== 'raw';
+const english = (text, values) => translate(null, text, values);
 
-// "JPEG 2000 · 640 px · 15 KB · B · 16-QAM · 2.5 kHz · Short · no RS". A hybrid send goes
-// by FTP with a fixed mode E, 4-QAM announcement, so the radio settings are left out.
-export function txSummary(s) {
-  const parts = [FORMAT[s.picFormat] ?? s.picFormat];
-  if (picture(s)) parts.push(side(s), `${s.picTargetKb} KB`);
-  if (picture(s) && s.overlayOn) parts.push('with text');
-  if (s.txHybrid) return ['Hybrid (by FTP)', ...parts].join(' · ');
-  parts.push(MODE[s.mode], `${QAM[s.qam]}-QAM`, BANDWIDTH[s.bandwidth], INTERLEAVE[s.interleave], rs(s));
-  return parts.join(' · ');
+// "JPEG 2000 · 640 px · 15 KB · B · 16-QAM · 2.5 kHz · Short · no RS", as its parts: each is put in
+// its own text node (setText), so the words in it ("full size", "no RS") are translated on the page.
+// A hybrid send goes by FTP with a fixed mode E, 4-QAM announcement, so the radio settings are left out.
+export function txSummaryParts(s) {
+  const pic = picture(s);
+  return [
+    s.txHybrid && 'Hybrid (by FTP)',
+    pic ? FORMAT[s.picFormat] ?? s.picFormat : 'File unchanged',
+    pic && (Number(s.picMaxSide) ? `${s.picMaxSide} px` : 'full size'),
+    pic && `${s.picTargetKb} KB`,
+    pic && s.overlayOn && 'with text',
+    ...(s.txHybrid ? [] : [MODE[s.mode], `${QAM[s.qam]}-QAM`, BANDWIDTH[s.bandwidth], INTERLEAVE[s.interleave], s.reedSolomon ? `RS${s.reedSolomon}` : 'no RS']),
+  ].filter((p) => typeof p === 'string' && p);
 }
+export const txSummary = (s) => txSummaryParts(s).join(' · ');
 
-// The same in words, one setting a line, for tooltips.
-export function txDescription(s) {
-  const lines = [`Format: ${FORMAT[s.picFormat] ?? s.picFormat}`];
-  if (picture(s)) lines.push(`Largest side: ${side(s)}`, `Target size: ${s.picTargetKb} KB`, `Text on the picture: ${s.overlayOn ? 'on' : 'off'}`);
-  lines.push(`Mode ${MODE[s.mode]}, ${QAM[s.qam]}-QAM, ${BANDWIDTH[s.bandwidth]}`, `Interleave: ${INTERLEAVE[s.interleave]}`,
-    `Error correction: ${s.reedSolomon ? `RS${s.reedSolomon}` : 'off'}`);
+// The same in words, one setting a line, for tooltips. t: the page's t() (i18n.js) for the language
+// shown (a tooltip is one string, so the panel sets it again when the language changes); English
+// by default. Each line is a whole sentence for each value.
+export function txDescription(s, t = english) {
+  const pic = picture(s);
+  const lines = [pic ? t('Format: {1}', [FORMAT[s.picFormat] ?? s.picFormat]) : t('Format: file unchanged')];
+  if (pic) {
+    lines.push(Number(s.picMaxSide) ? t('Largest side: {1} px', [s.picMaxSide]) : t('Largest side: full size'),
+      t('Target size: {1} KB', [s.picTargetKb]), s.overlayOn ? t('Text on the picture: on') : t('Text on the picture: off'));
+  }
+  lines.push(t('Mode {1}, {2}-QAM, {3}', [MODE[s.mode], QAM[s.qam], BANDWIDTH[s.bandwidth]]),
+    s.interleave === 0 ? t('Interleave: long') : t('Interleave: short'),
+    s.reedSolomon ? t('Error correction: RS{1}', [s.reedSolomon]) : t('Error correction: off'));
   return lines.join('\n');
 }
 

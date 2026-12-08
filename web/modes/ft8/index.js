@@ -82,7 +82,7 @@ function addRow({ slot, d, mine = false, label }) {
   if (slot !== lastSlotShown) { tr.classList.add('slot-start'); lastSlotShown = slot; }
   const cells = [label ?? utcLabel(slotStart(slot)), mine ? 'TX' : d.snr, mine ? '' : d.dt.toFixed(1), d.freq, d.msg + (d.ap ? ' ?' : '')];
   for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.append(td); }
-  if (d.ap) tr.dataset.ap = 'true';
+  if (d.ap) { tr.dataset.ap = 'true'; tr.lastElementChild.title = 'Found with a priori information (likely next messages): more often wrong than a plain decode.'; }   // on the message: a tooltip of its own, so each is one sentence
   markWorked(tr);
   tr.dataset.show = String(!settings.ft8CqOnly || m.kind === 'cq' || toMe || mine);
   tr.hidden = tr.dataset.show === 'false';
@@ -97,7 +97,6 @@ function addRow({ slot, d, mine = false, label }) {
 // ---------------------------------------------------------------- worked before
 // CQs are marked by whether their station is in the log (worked.js): the index is built from the
 // whole log when it loads and grows by one entry per QSO logged, so a decode costs a Map lookup.
-const AP_TITLE = 'Found with a priori information (likely next messages): more often wrong than a plain decode.';
 const WORKED_CLASS = { new: 'new-call', worked: 'worked', other: 'worked-other' };
 let worked = new Map();
 let workedLog = null, workedCount = 0;   // the log array indexed, and how many of its entries
@@ -118,7 +117,7 @@ function markWorked(tr) {
   const status = tr.dataset.from ? workedStatus(worked, tr.dataset.from, band) : '';
   tr.classList.remove(...Object.values(WORKED_CLASS));
   if (status) tr.classList.add(WORKED_CLASS[status]);
-  const title = [workedTitle(status, band), tr.dataset.ap ? AP_TITLE : ''].filter(Boolean).join('. ');
+  const title = workedTitle(status, band);
   if (title) tr.title = title; else tr.removeAttribute('title');
 }
 function remarkWorked() {

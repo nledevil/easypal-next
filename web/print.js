@@ -1,8 +1,12 @@
 // Printing (EasyPal's "Print Picture"): a received picture, one to a page and sized to it, with a
 // caption, or the station log as a table. The page to print is built in a hidden iframe, so
-// nothing else on the page is printed.
+// nothing else on the page is printed. The printed page is a document of its own, which the
+// page's translator never sees: its words go through t(), in the language shown when printing.
 import { formatFrequency } from './cat.js';
 import { escapeHtml } from './webpage-core.js';
+import { t } from './i18n.js';
+
+const lang = () => escapeHtml(document.documentElement.lang || 'en');
 
 const utc = (t) => new Date(t).toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
 
@@ -32,7 +36,7 @@ export function pictureCaption({ name, callsign, mode, time, freqHz }) {
 
 // src: a URL the page can load (a blob: or data: URL).
 export function printPicture(src, info) {
-  return printHtml(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(info.name || 'Picture')}</title><style>
+  return printHtml(`<!DOCTYPE html><html lang="${lang()}"><head><meta charset="utf-8"><title>${escapeHtml(info.name || t('Picture'))}</title><style>
 @page { margin: 12mm; }
 html, body { margin: 0; height: 100%; }
 body { display: flex; flex-direction: column; align-items: center; justify-content: center; font: 11pt system-ui, sans-serif; }
@@ -52,15 +56,17 @@ export async function printCanvas(canvas, info) {
 export function printLog(rows, { callsign = '' } = {}) {
   const cell = (s) => `<td>${escapeHtml(s)}</td>`;
   const body = rows.map((r) => `<tr>${cell(new Date(r.time).toISOString().slice(0, 19).replace('T', ' '))}${cell(r.dir)}${cell(r.station)}${cell(r.what)}${cell(r.snr)}${cell(r.freq)}</tr>`).join('\n');
-  return printHtml(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Station log</title><style>
+  const printed = utc(Date.now());
+  const heading = escapeHtml(callsign ? t('Station log · {1} · printed {2}', [callsign, printed]) : t('Station log · printed {1}', [printed]));
+  return printHtml(`<!DOCTYPE html><html lang="${lang()}"><head><meta charset="utf-8"><title>${escapeHtml(t('Station log'))}</title><style>
 @page { margin: 12mm; }
 body { font: 9pt system-ui, sans-serif; margin: 0; }
 h1 { font-size: 13pt; margin: 0 0 6px; }
 table { border-collapse: collapse; width: 100%; }
 th, td { border-bottom: 1px solid #bbb; padding: 2px 6px; text-align: left; vertical-align: top; }
 thead { display: table-header-group; } tr { break-inside: avoid; }
-</style></head><body><h1>Station log${callsign ? ' · ' + escapeHtml(callsign) : ''} · printed ${escapeHtml(utc(Date.now()))}</h1>
-<table><thead><tr><th>UTC</th><th></th><th>Station</th><th>What</th><th>SNR</th><th>Frequency</th></tr></thead><tbody>
+</style></head><body><h1>${heading}</h1>
+<table><thead><tr><th>UTC</th><th></th><th>${escapeHtml(t('Station'))}</th><th>${escapeHtml(t('What'))}</th><th>SNR</th><th>${escapeHtml(t('Frequency'))}</th></tr></thead><tbody>
 ${body}
 </tbody></table></body></html>`);
 }

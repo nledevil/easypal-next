@@ -128,7 +128,8 @@ function showTxState() {
     btn.onclick = () => openSetup(/callsign/i.test(b.error) && !settings.callsign ? 'callsign' : 'grid');
     el.append(btn);
   } else {
-    el.textContent = `Sends ${b.messages.map((m) => `"${m}"`).join(' and ')} (${dbmLabel(settings.wsprDbm)}) at ${txHz()} Hz audio${b.messages.length > 1 ? ', in turn' : ''}.`;
+    const [m1, m2] = b.messages, dbm = dbmLabel(settings.wsprDbm);   // one message, or two sent in turn
+    el.textContent = m2 ? `Sends "${m1}" and "${m2}" (${dbm}) at ${txHz()} Hz audio, in turn.` : `Sends "${m1}" (${dbm}) at ${txHz()} Hz audio.`;
   }
   showPlan();
 }
@@ -324,7 +325,8 @@ function showHopBands() {
     for (const f of DIALS) {
       const label = document.createElement('label');
       label.className = 'inline';
-      label.title = `${formatFrequency(f)} USB${COORDINATED.includes(f) ? ', in the coordinated schedule' : ': not in the coordinated schedule, used when the schedule\'s band isn\'t one of yours'}`;
+      label.title = COORDINATED.includes(f) ? `${formatFrequency(f)} USB, in the coordinated schedule`
+        : `${formatFrequency(f)} USB: not in the coordinated schedule, used when the schedule's band isn't one of yours`;
       const cb = Object.assign(document.createElement('input'), { type: 'checkbox', value: String(f) });
       cb.onchange = () => save({ wsprHopBands: DIALS.filter((d) => box.querySelector(`input[value="${d}"]`).checked) });
       label.append(cb, ` ${bandOf(f)}`);

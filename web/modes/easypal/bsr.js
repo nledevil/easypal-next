@@ -37,13 +37,16 @@ export async function onBsrReceived(b) {
   // The FIX's mode follows the BSR setting and our TX mode, so make it again if either changed.
   let fix = null, fixKey = '';
   const prepare = async () => {
-    const { opts, note } = fixMode(settings.bsrMode, b.mode, sent.opts, txOptions(), b.segmentSize);
+    const { opts, qams } = fixMode(settings.bsrMode, b.mode, sent.opts, txOptions(), b.segmentSize);
     const key = JSON.stringify(opts);
     if (key !== fixKey) {
       fix = { ...(await encode(sent.bytes, sent.name, { ...opts, callsign: settings.callsign || sent.opts.callsign, segments })), opts };
       fixKey = key;
     }
-    hint.textContent = `${fmtTime(fix.pcm.length / SAMPLE_RATE)} on air in ${modeName(fix.opts)}${note ? ` (${note})` : ''}`;
+    // Whole sentences (the dictionaries have each); qams: our QAM was higher than the BSR's.
+    const secs = fmtTime(fix.pcm.length / SAMPLE_RATE), mode = modeName(fix.opts);
+    hint.textContent = qams ? `${secs} on air in ${mode} (${qams[0]}-QAM is higher than the BSR's ${qams[1]}-QAM, so the FIX goes in the BSR's mode)`
+      : `${secs} on air in ${mode}`;
     return fix;
   };
   try {

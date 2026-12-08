@@ -2,16 +2,20 @@
 // drop-downs fold under the line, so Transmit and the picture stay on screen; the line says
 // what they are set to, and clicking it opens them.
 import { settings, save, onSettingsChange, refreshBound } from '../../settings.js';
-import { $ } from '../../ui.js';
-import { t } from '../../i18n.js';
-import { SETUP_KEYS, SLOTS, txSummary, txDescription, takeSetup, setupChanges, slotLabel, isCurrent, withSlot } from './setups.js';
+import { $, setText } from '../../ui.js';
+import { t, asShown, onLanguageChange } from '../../i18n.js';
+import { SETUP_KEYS, SLOTS, txSummaryParts, txDescription, takeSetup, setupChanges, slotLabel, isCurrent, withSlot } from './setups.js';
 
 const SHOWN = [...SETUP_KEYS, 'txHybrid', 'txSetups'];   // the settings the line and buttons show
 
 function show() {
   const line = $('tx-mode-line');
-  line.textContent = txSummary(settings);
-  line.parentElement.title = `${txDescription(settings)}\n\nClick to change these, or to save or load a setup.`;
+  // The line: its parts with " · " between, one text node each (the words in it are translated on
+  // the page). The tooltips are one string each, made in the language shown (t), and made again
+  // when the language changes.
+  setText(line, txSummaryParts(settings).flatMap((p, i) => (i ? [' · ', p] : [p])));
+  const click = t('Click to change these, or to save or load a setup.'), loadThese = t('Load these settings:');
+  line.parentElement.title = asShown(`${txDescription(settings, t)}\n\n${click}`);
   const slots = settings.txSetups || [];
   for (let i = 0; i < SLOTS; i++) {
     const slot = slots[i];
@@ -19,7 +23,7 @@ function show() {
     btn.textContent = slotLabel(slot, i);
     btn.disabled = !slot;
     btn.setAttribute('aria-pressed', String(isCurrent(slot, settings)));
-    btn.title = slot ? `Load these settings:\n${txDescription({ ...settings, ...setupChanges(slot) })}` : '';
+    btn.title = slot ? asShown(`${loadThese}\n${txDescription({ ...settings, ...setupChanges(slot) }, t)}`) : '';
     $('setup-save').options[i + 1].textContent = slot ? `${slotLabel(slot, i)} (replace)` : `Setup ${i + 1} (empty)`;
   }
 }
@@ -55,5 +59,6 @@ export function initSetups() {
     if (i !== '') saveTo(Number(i));
   };
   onSettingsChange((changes) => { if (SHOWN.some((k) => k in changes)) show(); });
+  onLanguageChange(show);
   show();
 }

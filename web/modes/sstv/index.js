@@ -123,7 +123,7 @@ async function keep({ mode, call, time, lines, height, fromFile: file, blob }) {
   await addToGallery({ name, callsign: call || '', time, freqHz, mode: `SSTV ${modeLabel(mode)}`, data: blob, preview: null, ...(file ? { source: 'recording' } : {}) });
   const note = [lines < height ? `${lines} of ${height} lines` : '', file ? `from ${file}` : ''].filter(Boolean).join(', ');
   log({ dir: 'rx', kind: 'sstv', name, mode: modeLabel(mode), callsign: call || '', freqHz, ...(file ? { source: 'recording' } : {}), ...(note ? { note } : {}) });
-  status(`Received ${modeLabel(mode)}${call ? ` from ${call}` : ''}: ${name}`, 'ok');
+  status(call ? `Received ${modeLabel(mode)} from ${call}: ${name}` : `Received ${modeLabel(mode)}: ${name}`, 'ok');
 }
 
 // Save: the picture on the canvas, as far as it has come (with Save pictures off, or a picture cut short).
@@ -315,7 +315,7 @@ $('sstv-log').onclick = () => {
   if (wrong) { txStatus(wrong, 'bad'); return; }
   const e = qsoEntry({ ...q, timeOn, now: Date.now(), dialHz: currentFrequency() || 0, mode: shown?.mode ? modeLabel(shown.mode) : '', opName: $('sstv-name').value.trim() });
   log(e);
-  txStatus(`Logged the SSTV QSO with ${e.callsign}${e.freqHz ? ` on ${formatFrequency(e.freqHz)}` : ''}.`, 'ok');
+  txStatus(e.freqHz ? `Logged the SSTV QSO with ${e.callsign} on ${formatFrequency(e.freqHz)}.` : `Logged the SSTV QSO with ${e.callsign}.`, 'ok');
   $('sstv-call').value = $('sstv-name').value = '';
   $('sstv-rst-sent').value = $('sstv-rst-rcvd').value = '595';
   timeOn = null;

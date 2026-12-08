@@ -55,7 +55,8 @@ export async function showWfPicture() {
   const seq = ++showSeq;
   const plan = wfPicturePlan(opts());
   const secs = wfPictureSeconds();
-  $('wfpic-line').textContent = `(${settings.wfPicWidth} Hz, ${settings.wfPicLines} lines, ${fmtTime(secs)}${settings.wfPicBefore ? ', before each picture' : ''})`;
+  $('wfpic-line').textContent = settings.wfPicBefore ? `(${settings.wfPicWidth} Hz, ${settings.wfPicLines} lines, ${fmtTime(secs)}, before each picture)`
+    : `(${settings.wfPicWidth} Hz, ${settings.wfPicLines} lines, ${fmtTime(secs)})`;
   $('wfpic-summary').textContent = `${plan.cols} columns from ${Math.round(plan.loHz)} to ${Math.round(plan.hiHz)} Hz, a line each ${Math.round(plan.rowSeconds * 1000)} ms. Brighter is louder; black is silent.`;
   const c = $('wfpic-preview'), g = c.getContext('2d');
   const blob = source();
