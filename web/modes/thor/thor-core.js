@@ -12,6 +12,8 @@
 // rather than in its received text.
 import { RxText } from '../olivia/olivia-core.js';
 
+import { PictureFeed, sizeIndex } from '../keyboard/pictures-core.js';
+
 export const PCM_SCALE = 29000;   // peak of the transmitted audio, as FT8's
 
 // fldigi's submodes (thor.cxx's and dominoex.cxx's constructors): sample rate, samples a symbol,
@@ -106,6 +108,30 @@ export function airtime(text, { submode = DEFAULT_SUBMODE, fec = false } = {}) {
   return { seconds: samples / s.sr, samples48k: Math.ceil(samples * 48000 / s.sr) };
 }
 
+// ---------------------------------------------------------------- pictures
+// fldigi sends THOR pictures in THOR 11, 16, 22, 25, 32, 44 and 56 (its CAP_IMG). Not THOR 25
+// here: fldigi's receiver there decodes the header only after the picture has started.
+export const PICTURE_SUBMODES = ['thor-11', 'thor-16', 'thor-22', 'thor-32', 'thor-44', 'thor-56'];
+export const canSendPicture = (id) => PICTURE_SUBMODES.includes(id);
+
+// fldigi's header before a picture: "pic%" and a letter for the size (fldigi's size choice) and
+// colour; grey is lower case, but 640 x 480 grey is F.
+const COLOUR = 'TMPSLV', GREY = 'tmpslF';
+export function pictureHeader({ w, h, color }) {
+  const i = sizeIndex(w, h);
+  return i < 0 ? '' : `\npic%${(color ? COLOUR : GREY)[i]}`;
+}
+
+// Seconds on the air for a picture over, as fldigi's transmitter sends it: the over's start, the
+// header, a flush, 20 symbols of silence and 20 of the sync tone, the picture (10 samples a byte:
+// three a pixel in colour, one in grey), and the over's end.
+export function pictureAirtime({ w, h, color }, id) {
+  const s = submodeOf(id);
+  const softStop = Math.floor(Math.floor(s.sr * 100 / 1000) / s.symlen) + 1;
+  const extra = Math.floor(mfskBits(0) * s.flush / 2) + softStop + 40;
+  return airtime(pictureHeader({ w, h, color }), { submode: id }).seconds + extra * s.symlen / s.sr + w * h * (color ? 3 : 1) * 10 / s.sr;
+}
+
 // ---------------------------------------------------------------- what can be sent
 // THOR and DominoEX carry any byte: text goes as UTF-8 and a new line as LF, as fldigi sends them.
 // DominoEX's FEC (MultiPSK's code) loses LF and bytes 1-31 and 127-159: a new line goes as CR,
@@ -136,6 +162,7 @@ export class ThorModem {
     this.r = new m.Thor();
     this.cfg = { submode: DEFAULT_SUBMODE, reverse: false, squelch: true, squelchLevel: 30, fec: false, secText: 'EasyPal Next ' };
     this.rx = new RxText();
+    this.pics = new PictureFeed(this.r);
     this.configure({});
   }
 
@@ -162,12 +189,13 @@ export class ThorModem {
   // The submode's numbers from fldigi's modem: { sampleRate, symlen, bandwidth }.
   info() { return { sampleRate: this.r.sampleRate(), symlen: this.r.symbolLength(), bandwidth: this.r.bandwidth() }; }
 
-  // 48 kHz audio in; out: the text decoded from it, the other station's idle text heard (sec), and
-  // the receiver's state.
+  // 48 kHz audio in; out: the text decoded from it, the other station's idle text heard (sec), the
+  // receiver's state, and pic: what came of a picture being received (PictureFeed's update,
+  // ../keyboard/pictures-core.js), or null.
   push(samples) {
     const text = this.rx.add(this.r.push(samples));
     const sec = String.fromCharCode(...this.r.secondary());
-    return { text, sec, ...this.stats() };
+    return { text, sec, ...this.stats(), pic: this.pics.update() };
   }
 
   // Forget what was heard (after our own transmission).
@@ -214,6 +242,19 @@ export class ThorModem {
     return { pcm: toPcm(f), starts: first.map((b) => (b < 0 || b >= starts.length ? -1 : starts[b])) };
   }
   txEnd() { this.r.txEnd(); }
+
+  // A picture over (fldigi's "Send image"): rgb, three bytes a pixel, at one of fldigi's sizes
+  // (../keyboard/pictures-core.js PICTURE_SIZES); color or grey; on hz. pictureStart makes it and
+  // returns its length at 48 kHz (0: the submode sends no pictures, or not that size);
+  // picturePull(max) gives its next piece, Int16Array at 48 kHz, empty at the end; pictureEnd
+  // drops it.
+  canPicture() { return this.r.canPicture(); }
+  pictureStart({ rgb, w, h, color = true, hz = 1500 }) {
+    const i = sizeIndex(w, h);
+    return i < 0 ? 0 : this.r.pictureStart(rgb, i, !!color, hz);
+  }
+  picturePull(max) { return toPcm(this.r.picturePull(max)); }
+  pictureEnd() { this.r.pictureEnd(); }
 
   delete() { this.r.delete(); }
 }

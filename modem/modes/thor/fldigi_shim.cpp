@@ -169,3 +169,33 @@ void modem::ModulateXmtr(double *buffer, int len)
 
 	shim::txOut.insert(shim::txOut.end(), buffer, buffer + len);
 }
+
+// ---------------------------------------------------------------- picture.h
+void picture::size(int W, int H)
+{
+	width = W;
+	height = H;
+	serial++;
+	active = true;
+	done = cut = false;
+	clear();
+}
+
+void picture::clear()
+{
+	rgb.assign((size_t)width * height * 3, 0);
+	extent = 0;
+}
+
+void picture::pixel(unsigned char data, int pos)
+{
+	if (pos < 0 || (size_t)pos >= rgb.size()) return;
+	rgb[(size_t)pos] = data;
+	if (pos + 1 > extent) extent = pos + 1;
+}
+
+void picture::finish()
+{
+	if (active) done = true;
+	active = false;
+}

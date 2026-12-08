@@ -79,8 +79,34 @@ public:
 	std::vector<float> txAdd(const std::string &bytes, size_t minSamples, bool finish, std::vector<long> *starts);
 	void txEnd();
 
+	// ------------------------------------------------------------ pictures (fldigi's THOR pictures)
+	// Received: a header in the text ("pic%" and a letter: T, M, P, S, L, V in colour at fldigi's
+	// sizes 59x74, 120x150, 240x300, 160x120, 320x240, 640x480, lower case or F in grey; A the
+	// other station's avatar) puts fldigi's receiver into picture mode for the picture that
+	// follows, into its picture window (fldigi/thor-pic.cxx's buffer). serial: pictures started;
+	// active: being received; done: received to its end; cut: the receiver was reset first; rows:
+	// rows with any pixel set (the last may be partly set). pictureRows(from): the RGB bytes of
+	// rows from..rows-1.
+	struct Picture { int serial; bool active, done, cut, color, avatar; int w, h, rows; };
+	Picture picture() const;
+	std::string pictureRows(int from) const;
+	// Sending: fldigi sends pictures in THOR 11, 16, 22, 25, 32, 44 and 56 (its CAP_IMG); not
+	// THOR 25 here, whose receiver decodes the header only after the picture has started.
+	// pictureStart makes the whole over at the modem's rate (preamble, CR STX CR, the header, the
+	// picture, CR EOT CR and the flush) for the RGB pixels at size sizeIndex (0..5, as above), in
+	// colour or grey, on hz; it returns the over's length at 48 kHz (0: no pictures in this
+	// submode). picturePull: its next piece at 48 kHz, at most max samples; empty at the end.
+	bool canPicture() const;
+	size_t pictureStart(const uint8_t *rgb, int sizeIndex, bool color, double hz);
+	std::vector<float> picturePull(size_t max);
+	void pictureEnd();
+
 	struct Tx;   // a transmitter and its resampler
 private:
+	std::unique_ptr<Tx> picTx_;        // a picture being sent
+	std::vector<float> picOut_;        // its over at the modem's rate
+	size_t picPos_ = 0;                // put out so far
+	bool picTail_ = false;             // the resampler's tail put out
 	ThorConfig cfg_;
 	std::unique_ptr<modem> rx_;
 	std::unique_ptr<Resampler> dec_;

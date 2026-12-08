@@ -49,7 +49,9 @@
 //   optional hooks signalName, waterfallHint and waterfallHelp: passed on to the shell (app.js)
 //
 // The result is the mode object, plus: worker ({ post, request }), panel (the section), part(x)
-// (an element of the panel), addText(kind, text) ('rx' or 'tx'), setHeading(text), setStatus(text,
+// (an element of the panel), addText(kind, text) ('rx' or 'tx'), addBlock(el) (an element in the
+// received pane after the text so far, the text going on after it: MFSK's and THOR's pictures),
+// callIn(), the Call box's callsign, setHeading(text), setStatus(text, kind), setTxStatus(text,
 // kind), showTxState(), showMacros(), showTxNote() and isActive().
 import { settings, onSettingsChange } from '../../settings.js';
 import { currentFrequency } from '../../ptt.js';
@@ -176,7 +178,19 @@ export function keyboardMode(spec) {
     while (segments.length > MAX_SEGMENTS) segments.shift().el.remove();
     if (atBottom) pane.scrollTop = pane.scrollHeight;
   }
+  // An element (a picture) in the pane: the text so far ends before it, and goes on after it.
+  function addBlock(el) {
+    if (view) return;
+    const atBottom = pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 30;
+    const seg = segments.at(-1);
+    if (seg?.text && !seg.text.endsWith('\n')) { seg.text += '\n'; render(seg); }
+    segments.push({ kind: 'block', text: '', el });
+    pane.append(el);
+    while (segments.length > MAX_SEGMENTS) segments.shift().el.remove();
+    if (atBottom) pane.scrollTop = pane.scrollHeight;
+  }
   function render(seg) {
+    if (seg.kind === 'block') return;
     seg.el.textContent = '';
     for (const p of splitCalls(seg.text)) {
       if (!p.call) { seg.el.append(p.text); continue; }
@@ -482,7 +496,8 @@ export function keyboardMode(spec) {
     tourSteps: tourSteps(),
   };
   return Object.assign(mode, {
-    worker, panel, part, addText, setStatus, showTxState, showMacros, showTxNote,
+    worker, panel, part, addText, addBlock, setStatus, setTxStatus, showTxState, showMacros, showTxNote,
+    callIn: () => part('call').value.trim().toUpperCase(),
     setHeading: (text) => { part('title').textContent = text; },
     isActive: () => active,
   });

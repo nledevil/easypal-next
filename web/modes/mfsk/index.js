@@ -14,7 +14,9 @@ import { $ } from '../../ui.js';
 import { withArticle } from '../../ops.js';
 import { keyboardMode } from '../keyboard/panel.js';
 import { qsoProblem } from '../keyboard/text.js';
-import { submode, timing, airtime, sendable, prepare, cqText, callDeText, qsoEntry } from './mfsk-core.js';
+import { keyboardPictures } from '../keyboard/pictures.js';
+import { MFSK_SPEEDS } from '../keyboard/pictures-core.js';
+import { submode, timing, airtime, sendable, prepare, cqText, callDeText, qsoEntry, canSendPicture, pictureAirtime, PICTURE_SUBMODES } from './mfsk-core.js';
 
 const IDLE_SAMPLES = Math.round(0.25 * SAMPLE_RATE);   // idle sent at a time while the box is empty
 const sub = () => submode(settings.mfskSubmode).id;
@@ -75,7 +77,7 @@ const kb = keyboardMode({
     rxHz = null;
     showMarks();
   },
-  deactivate() { kb.worker.post({ type: 'stop' }); },
+  deactivate() { kb.worker.post({ type: 'stop' }); pics.stop(); },
   waterfallClick,
   // "Wait while busy": an MFSK signal heard in the last 3 s.
   signalPresent: () => performance.now() - lastSignal < 3000,
@@ -87,6 +89,18 @@ const kb = keyboardMode({
   },
 });
 export default kb;
+
+// Pictures (../keyboard/pictures.js), as fldigi sends them in MFSK: received in any submode, sent
+// in those fldigi sends them in, at its three speeds.
+const pics = keyboardPictures(kb, {
+  label: sub,
+  canSend: () => canSendPicture(sub()),
+  whyNot: () => `${sub()} sends no pictures: ${PICTURE_SUBMODES.join(', ')} do, as in fldigi (any submode receives them).`,
+  speeds: MFSK_SPEEDS,
+  airtime: (c) => pictureAirtime(c, sub()),
+  hz: () => settings.mfskFreq,
+  tuning: () => ({ submode: settings.mfskSubmode, hz: settings.mfskFreq }),
+});
 
 const modemConfig = () => ({ submode: sub(), reverse: settings.mfskReverse, afc: settings.mfskAfc, squelch: settings.mfskSquelch, squelchLevel: settings.mfskSquelchLevel });
 const sendConfig = () => kb.worker.post({ type: 'config', cfg: modemConfig() });
@@ -118,8 +132,9 @@ async function searchAt(hz) {
 // fldigi's s/n; the AFC moves the receiver's frequency.
 let rxHz = null;        // where the AFC has the receiver
 let lastSignal = 0;     // performance.now() when the metric was last over the squelch
-function onRx({ text, freq, metric, snr }) {
-  if (text) kb.addText('rx', text);
+function onRx({ text, freq, metric, snr, pic }) {
+  if (text) { kb.addText('rx', text); pics.heard(text); }
+  pics.show(pic);
   $('mfsk-level').value = metric;
   $('mfsk-level').title = `Signal metric ${Math.round(metric)} of 100 (fldigi's, from the error correction; noise alone reads up to about 18)`;
   const sure = metric >= Math.max(settings.mfskSquelchLevel, 20);
@@ -162,6 +177,6 @@ onSettingsChange((c) => {
     rxHz = null;
     $('mfsk-afc-hz').textContent = '';
   }
-  if ('mfskSubmode' in c) { kb.setHeading(sub()); kb.showTxNote(); }
+  if ('mfskSubmode' in c) { kb.setHeading(sub()); kb.showTxNote(); pics.refresh(); }
   if ('mfskSubmode' in c || 'mfskFreq' in c) showMarks();
 });

@@ -25,6 +25,15 @@
 //       pcm: Float32Array, 48 kHz, this piece; starts: Int32Array, for each byte the sample (from
 //       the start of this piece) where it starts going out
 //   r.txEnd();                       // drop it (after Stop)
+//   r.picture();                     // the picture being (or last) received:
+//                                    // { serial, active, done, cut, color, w, h, rows }
+//   r.pictureRows(from);             // Uint8Array: RGB bytes of rows from..rows-1
+//   r.canPicture();                  // the submode sends pictures (fldigi: MFSK16, 32, 64, 128)
+//   r.pictureStart(rgbUint8Array, w, h, color, spp, 1500);
+//                                    // a picture over (spp 8, 4 or 2: X1, X2, X4); returns its
+//                                    // length at 48 kHz, 0 if the submode has no pictures
+//   r.picturePull(maxSamples);       // Float32Array: its next piece at 48 kHz; empty at the end
+//   r.pictureEnd();                  // drop it
 //   r.delete();
 //
 // Bytes, not strings: MFSK's varicode carries 8 bits (fldigi sends UTF-8 that way), and a
@@ -138,6 +147,37 @@ public:
 		return audio(pcm, starts, "starts");
 	}
 
+	val picture() const
+	{
+		MfskCore::Picture p = core_.picture();
+		val o = val::object();
+		o.set("serial", p.serial);
+		o.set("active", p.active);
+		o.set("done", p.done);
+		o.set("cut", p.cut);
+		o.set("color", p.color);
+		o.set("w", p.w);
+		o.set("h", p.h);
+		o.set("rows", p.rows);
+		return o;
+	}
+	val pictureRows(int from) const { return bytes(core_.pictureRows(from)); }
+	bool canPicture() const { return core_.canPicture(); }
+	double pictureStart(val rgb, int w, int h, bool color, int spp, double hz)
+	{
+		std::vector<uint8_t> in = emscripten::convertJSArrayToNumberVector<uint8_t>(rgb);
+		if (in.size() < (size_t)w * h * 3) return 0;
+		return (double)core_.pictureStart(in.data(), w, h, color, spp, hz);
+	}
+	val picturePull(double max)
+	{
+		std::vector<float> pcm = core_.picturePull((size_t)max);
+		val arr = val::global("Float32Array").new_(pcm.size());
+		arr.call<void>("set", val(emscripten::typed_memory_view(pcm.size(), pcm.data())));
+		return arr;
+	}
+	void pictureEnd() { core_.pictureEnd(); }
+
 private:
 	MfskCore core_;
 };
@@ -160,6 +200,12 @@ EMSCRIPTEN_BINDINGS(mfsk)
 		.function("encode", &Mfsk::encode)
 		.function("txStart", &Mfsk::txStart)
 		.function("txAdd", &Mfsk::txAdd)
-		.function("txEnd", &Mfsk::txEnd);
+		.function("txEnd", &Mfsk::txEnd)
+		.function("picture", &Mfsk::picture)
+		.function("pictureRows", &Mfsk::pictureRows)
+		.function("canPicture", &Mfsk::canPicture)
+		.function("pictureStart", &Mfsk::pictureStart)
+		.function("picturePull", &Mfsk::picturePull)
+		.function("pictureEnd", &Mfsk::pictureEnd);
 	emscripten::constant("sampleRate", 48000);
 }

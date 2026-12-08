@@ -3,8 +3,9 @@
 // outside their DSP: the GUI (put_rx_char, put_sec_char, the status bar, the scope and the
 // "DOMDATA" waterfall), the configuration and status globals (progdefaults, progStatus), the
 // waterfall they read the carrier and sideband from, the transmit state (trx_state), the GUI
-// thread's request queue (REQ), PSKmail's flags and the logger; and, as THOR's picture support
-// (thor-pic.cxx) is left out, the few of its names thor.cxx itself uses (fldigi/thor-pic.cxx).
+// thread's request queue (REQ), PSKmail's flags and the logger; and THOR's picture windows
+// (thor-pic.cxx, which thor.cxx includes: fldigi/thor-pic.cxx stands in for it, its windows
+// picture buffers the core reads).
 //
 // Every header thor.cxx, dominoex.cxx and their .h files include that is not vendored (config.h,
 // fl_digi.h, modem.h, sound.h, trx.h, picture.h, FL/...) is a one-line file in fldigi/ that
@@ -20,6 +21,7 @@
 #include <cstring>
 #include <algorithm>
 #include <string>
+#include <vector>
 
 #include "complex.h"
 #include "globals.h"
@@ -34,9 +36,10 @@
 #ifndef CLAMP
 #define CLAMP(x, low, high) (((x) > (high)) ? (high) : (((x) < (low)) ? (low) : (x)))
 #endif
-// fldigi queues GUI updates for its main thread; the ones made here are THOR's picture windows,
-// which there are none of. The arguments are not evaluated.
-#define REQ(...) ((void)0)
+// fldigi queues GUI updates for its main thread; the ones made here are THOR's picture windows.
+// Here there is one thread: the call is made at once (its arguments evaluated once, as fldigi's
+// REQ binds them).
+#define REQ(f, ...) f(__VA_ARGS__)
 
 // ---------------------------------------------------------------- ascii.h
 #define SOH 0x01
@@ -128,3 +131,34 @@ struct status {
 extern status progStatus;
 
 extern std::string AvatarDir;
+
+// ---------------------------------------------------------------- picture.h
+// fldigi's picture widget, as a buffer: W x H pixels, three bytes each (RGB), set a byte at a time
+// by its position (pixel()). THOR's receive window (fldigi/thor-pic.cxx) is one; the core reads it.
+class picture {
+public:
+	void size(int W, int H);           // a new picture: cleared, and active (being received)
+	void clear();
+	void pixel(unsigned char data, int pos);
+	void finish();                     // received to its end
+	int w() const { return width; }
+	int h() const { return height; }
+	// The shim's own, for the core
+	int width = 0, height = 0;
+	std::vector<unsigned char> rgb;    // width * height * 3
+	int extent = 0;                    // bytes set: the highest position + 1
+	int serial = 0;                    // pictures started (size() calls)
+	bool active = false;               // being received
+	bool done = false;                 // received to its end
+	bool cut = false;                  // the receiver was reset before its end
+	bool color = true;                 // sent in colour (from its header)
+	bool avatar = false;               // fldigi's avatar ("pic%A"), not a picture
+};
+
+// fldigi/thor-pic.cxx's own: the receive window's picture, and the picture to send (RGB, three
+// bytes a pixel, the size fldigi's size choice gives: 0 59x74, 1 120x150, 2 240x300, 3 160x120,
+// 4 320x240, 5 640x480). With it, thor::thor_send_image() sends it as fldigi's Xmt button does.
+picture *thorRxPicture();
+class modem;
+void thorPicSetReceiver(modem *m);   // the receiver whose pictures these are (its counters)
+void thorPicSetImage(const unsigned char *rgb, int sizeIndex);

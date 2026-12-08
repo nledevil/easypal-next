@@ -1,4 +1,4 @@
-// Stands in for fldigi's picture.h (the picture widget of THOR's image windows, which are left out
-// here): thor.h includes it but uses nothing from it.
+// Stands in for fldigi's picture.h (the picture widget of THOR's image windows): the class picture
+// in ../fldigi_shim.h, a buffer the core reads.
 #pragma once
 #include "../fldigi_shim.h"
