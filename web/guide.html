@@ -31,7 +31,7 @@
         <li><a href="#offline">Offline use and installing</a></li>
         <li><a href="#trouble">Troubleshooting</a></li>
       </ol>
-      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a>, <a href="./?tour=ft4">FT4</a>, <a href="./?tour=wspr">WSPR</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
+      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a>, <a href="./?tour=ft4">FT4</a>, <a href="./?tour=wspr">WSPR</a>, <a href="./?tour=psk">PSK</a>, <a href="./?tour=rtty">RTTY</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
     </nav>
 
     <section class="panel wide" id="start">
@@ -215,11 +215,11 @@
         <li><b>S/N</b> is the signal to noise ratio. In PSK31, <b>IMD</b> says how clean the other station's signal is: −25 dB or lower is good; −20 dB or worse means they are overdriving their transmitter, and a polite "your IMD is −18 dB" helps them. In PSK63 and PSK125 the page shows how clean the phase is instead (100% is perfect).</li>
       </ul>
       <h3>Sending</h3>
-      <p>Type in the <b>Transmit</b> box, then press <b>Send</b> (or Ctrl+Enter). The page sends it as fldigi does: about a second of preamble so the other station's receiver locks on, your text, and a short tail. What you send appears in red in Received as it goes out, and leaves the Transmit box; anything you type while transmitting stays there for your next over. <b>Stop</b> (or Esc) cuts the transmission at once. You can type your whole over before sending; at PSK31 speed a line of text takes about 10 seconds.</p>
+      <p>Type in the box under Received, then press <b>Send</b> (or Ctrl+Enter). The page sends it as fldigi does: about a second of preamble so the other station's receiver locks on, then your text. Keep typing while it goes out: each word leaves the box as it goes to the transmitter and goes out in the same over, and what you send appears in red in Received as it goes out. If you pause, the page sends fldigi's idle (phase reversals), so the other station stays locked on; 3 seconds after the box runs empty it sends a short tail and goes back to receive. While sending, <b>Send</b> reads <b>End</b>: press it (or Ctrl+Enter) to finish as soon as the box is empty. <b>Stop</b> (or Esc) cuts the transmission at once, and what had not gone out goes back into the box. You can also type your whole over before sending; at PSK31 speed a line of text takes about 10 seconds.</p>
       <p>You transmit where you receive, so you answer a station on its own frequency. To transmit somewhere else, tick <b>Split</b> and set <b>TX</b>: the waterfall then shows RX in green and TX in red.</p>
       <p><b>CQ</b> puts "CQ CQ CQ de (your call)" twice, ending "pse k", in the Transmit box and sends it. Callsigns in Received are underlined: click one to put it in the <b>Call</b> box. The button beside CQ then types "K1ABC de (your call)" into the Transmit box, to start your answer.</p>
       <h3>Logging a QSO</h3>
-      <p>Fill in the <b>QSO</b> box (Call, Name if they gave it, the RST reports, 599 by default) and press <b>Log QSO</b>. It goes into the station log as MODE PSK with SUBMODE PSK31, PSK63 or PSK125, as ADIF files it. The frequency logged is the radio's dial plus the audio frequency of the signal, which is where the station really was on the band; without CAT or a dial picked in FT8's band list, it is left blank.</p>
+      <p>Fill in the <b>QSO</b> box (Call, Name if they gave it, the RST reports, 599 by default) and press <b>Log QSO</b>. What you sent is in the station log too. The QSO goes in as MODE PSK with SUBMODE PSK31, PSK63 or PSK125, as ADIF files it. The frequency logged is the radio's dial plus the audio frequency of the signal, which is where the station really was on the band; without CAT or a dial picked in FT8's band list, it is left blank.</p>
       <h3>Tips</h3>
       <ul>
         <li>Keep the TX level low: PSK31 needs only a few watts, and an overdriven signal is wide and hard to copy (bad IMD). Set it with <b>Tune</b> and the radio's ALC as in <a href="#start">Getting started</a>.</li>
@@ -246,16 +246,16 @@
       <ol>
         <li>Type in the TX box, or use the buttons: <b>CQ</b> puts in a CQ call with your callsign, and <b>K1ABC de N0XYZ</b> (their call and yours) starts a reply.</li>
         <li>Press <b>Send</b> (or Ctrl+Enter). The radio keys and your text goes out; it appears in the received pane in red as each character is sent.</li>
-        <li>The box empties when you press Send, so you can type your next over while this one goes out. <b>Stop</b> ends the transmission at once.</li>
+        <li>Keep typing while it goes out: each word leaves the box as it goes to the transmitter and goes out in the same over. If you pause, the page sends LTRS, fldigi's idle "diddle", so the other station stays in step; 3 seconds after the box runs empty it ends the line (CR LF) and goes back to receive. While sending, <b>Send</b> reads <b>End</b>: press it (or Ctrl+Enter) to finish as soon as the box is empty. <b>Stop</b> (or Esc) ends the transmission at once, and what had not gone out goes back into the box.</li>
       </ol>
       <p>RTTY has capitals, figures and a few signs only: <code>- ' ! : ( " ) # ? &amp; . / ; $ ,</code>. Lower case goes out as capitals; anything else (like % or @) is left out, and a note under the box says so and how long the text takes to send (about 6 characters a second).</p>
       <p>A typical exchange: <i>CQ CQ CQ DE K1ABC K1ABC K</i>, then <i>K1ABC DE N0XYZ N0XYZ K</i>, then reports (<i>UR RST 599 599</i>), names and locations, and <i>73</i> to sign off. Start and end each over with a new line, so your text starts on a clean line at the other end.</p>
       <h3>Logging</h3>
-      <p>Press <b>Log QSO</b> when you are done. It logs the call, both reports, the time, and the frequency when the radio's dial is known (by CAT or the band list in FT8): the dial plus the audio frequency of the signal, as fldigi logs it. The ADIF mode is RTTY.</p>
+      <p>Press <b>Log QSO</b> when you are done. It logs the call, their name if you filled it in, both reports, the time, and the frequency when the radio's dial is known (by CAT or the band list in FT8): the dial plus the audio frequency of the signal, as fldigi logs it. The ADIF mode is RTTY.</p>
       <h3>Tips</h3>
       <ul>
         <li>Set the TX level with <b>Tune</b> (as in <a href="#start">Getting started</a>). RTTY sends full power all the time: run your radio below its rating if it gets hot.</li>
-        <li>Transmissions wait for a clear channel, as in EasyPal mode, when "wait while busy" is on in Station setup: an RTTY signal on your frequency counts as busy.</li>
+        <li>Transmissions wait for a clear channel, as in EasyPal mode, when "wait while busy" is on in Station setup: an RTTY signal on your frequency counts as busy. They also get the waterfall text before and your callsign in Morse after, when those are on in Station setup.</li>
       </ul>
     </section>
 
@@ -274,11 +274,11 @@
       <ol>
         <li>Set <b>WPM sent</b>. To send at the speed of the station you work, copy <b>WPM heard</b>. <b>Farnsworth</b> sends the letters at that speed but spaces them out as at a slower one, which is easier to copy while learning; 0 turns it off.</li>
         <li>Type in the box below the controls, or press <b>CQ</b> ("CQ CQ CQ DE your call ×3 K") or <b>Call DE me</b> ("their call DE your call"), then press <b>Send</b> (or Ctrl+Enter).</li>
-        <li>Keep typing while it sends: each word goes out as you finish typing it, and moves from the box to the receive pane, in grey. The transmission ends 3 seconds after you stop typing. <b>Stop</b> ends it at once; what was still in the box stays there.</li>
+        <li>Keep typing while it sends: each word goes out as you type it, and moves from the box to the receive pane, in red. The transmission ends 3 seconds after the box runs empty; while sending, <b>Send</b> reads <b>End</b>, to finish as soon as the box is empty. <b>Stop</b> (or Esc) ends it at once; what was still in the box stays there.</li>
       </ol>
       <p>You transmit on the frequency you receive on, so the station you answer hears you where it is listening. The keying has smooth edges, so it is clean and narrow on the air. Type prosigns as <b>&lt;AR&gt;</b>, <b>&lt;SK&gt;</b>, <b>&lt;BT&gt;</b>, <b>&lt;KN&gt;</b>, or with fldigi's shortcut keys (<b>&gt;</b> AR, <b>%</b> SK, <b>=</b> BT, <b>+</b> KN). A character with no Morse code is named under the box and skipped. The CW ID and waterfall text are not added to CW transmissions: you send your call yourself.</p>
       <h3>Logging</h3>
-      <p>Fill in <b>Call</b> (click it in the receive pane), and the reports: <b>RST sent</b> and <b>RST rcvd</b> start at 599. <b>Log QSO</b> puts the contact in the station log as mode CW, with the time you filled in the call as the start, and the frequency when CAT reports the dial (the dial plus the audio frequency).</p>
+      <p>Fill in <b>Call</b> (click it in the receive pane), <b>Name</b> if they gave it, and the reports: <b>RST sent</b> and <b>RST received</b> start at 599 (5NN is fine too). <b>Log QSO</b> puts the contact in the station log as mode CW, with the time you filled in the call as the start, and the frequency when CAT reports the dial (the dial plus the audio frequency).</p>
     </section>
 
     <section class="panel wide" id="log">

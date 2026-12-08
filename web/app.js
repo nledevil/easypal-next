@@ -18,6 +18,8 @@
 //                            by default 'click to tune here' for a mode with waterfallClick, nothing without
 //   waterfallHelp            optional: the guided tour's words on the waterfall in this mode (a sentence or two
 //                            on what its signals look like and what a click does); by default a general one
+//   tourSteps                optional: the guided tour's steps for its own panels ([{ sel, title, text }], tour.js);
+//                            without, tour.js has them for EasyPal, FT8/FT4 and WSPR
 //   waterfallRowMs           optional: draw a waterfall row each this many ms (FT8: 150, so 2 periods fit; WSPR: 600,
 //                            one 2-minute slot) instead of every frame
 //
@@ -26,6 +28,10 @@
 // start, from their clock tick, labelled with its UTC time; WSPR: each slot's).
 //   txStatusId               optional: the element for the transmitter's status, for a mode that hides the Transmit panel.
 //                            While a transmission waits for a clear channel, "Send now" appears just after it.
+//
+// The keyboard modes (PSK, RTTY, CW) don't write these hooks themselves: keyboardMode() in
+// modes/keyboard/panel.js builds the mode object around their shared panel from what each one
+// supplies (its worker, encoder, controls row and log entry); see web/README.md.
 //
 // A mode transmits with sendAudio() (transmit.js), logs with log() (log.js), keeps received files
 // with addToGallery() (gallery.js), declares its settings with addDefaults() (settings.js) and

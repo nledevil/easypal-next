@@ -57,6 +57,12 @@ const kb = keyboardMode({
     cq: 'Call CQ: puts "CQ CQ CQ de (your call)" twice, then "pse k", in the TX box and sends it',
     log: 'Put this QSO in the station log: call, name, reports, mode (ADIF MODE PSK with SUBMODE PSK31, PSK63 or PSK125) and frequency (the dial plus the RX audio frequency, when the dial is known)',
   },
+  waterfallHelp: 'A PSK31 signal is a pair of thin lines about 30 Hz wide (PSK63 and PSK125 are wider). Click one to receive it: fldigi\'s search finds the signal near the click and AFC follows it. The mark shows where you receive and transmit; with Split, TX is the red one.',
+  tour: {
+    controls: { title: 'Mode, frequencies, squelch', text: 'PSK31, PSK63 or PSK125 (both stations must use the same). RX is where the receiver is (AFC moves it with the signal); you transmit there too, or with Split on the TX frequency. Squelch keeps noise from printing; the bar is the signal quality, DCD is lit while text prints, then S/N and, in PSK31, IMD (below -25 dB is a clean signal).' },
+    idle: 'with phase reversals (fldigi\'s idle) filling any pause',
+    logMode: 'ADIF MODE PSK, SUBMODE PSK31, PSK63 or PSK125',
+  },
   init() {
     sendConfig();
     kb.worker.post({ type: 'tune', hz: rxHz, search: false });

@@ -49,14 +49,6 @@ const FT8 = [
   { sel: '#log-panel', title: 'Station log', text: () => `${modeName()} QSOs, with reports, grids and band, ready to export as ADIF.` },
 ];
 
-const CW = [
-  { sel: '#cw-rx', title: 'Receive text', text: 'What fldigi\'s decoder reads at the frequency marked on the waterfall, and what you send, in grey. Click a callsign to put it in the Call field.' },
-  { sel: '.cw-controls', title: 'Speed, filter, squelch', text: 'WPM sent is your speed; WPM heard is the speed the decoder follows by itself. Bandwidth is the receive filter (Matched: twice the WPM). Squelch keeps noise from printing; the Signal bar shows the signal over the noise.' },
-  { sel: '#cw-tx', title: 'Send', text: 'Type, then Send (or Ctrl+Enter). Keep typing while it sends: it goes on with what you type, and stops a few seconds after the box runs empty. CQ and Call DE me put the usual text in the box. Stop ends at once.' },
-  { sel: '.cw-log', title: 'Log the QSO', text: 'Call, and the reports both ways (599 unless you change them), then Log QSO: it goes in the station log as mode CW, with the frequency.' },
-  { sel: '#log-panel', title: 'Station log', text: 'CW QSOs and what you sent, ready to export as ADIF.' },
-];
-
 const WSPR = [
   { sel: '#wspr-band', title: 'Band', text: 'Pick the band: with CAT the radio is tuned to the WSPR dial (USB). Without CAT, tune the radio there yourself; the pick gives the decodes their frequency and goes into the log.' },
   { sel: '#wspr-plan', title: 'Slots', text: 'WSPR runs in 2-minute slots from each even UTC minute. This line says what this slot and the next are for: receiving or transmitting. Your clock must be right to within about a second.' },
@@ -72,8 +64,9 @@ let steps = [], at = 0, box = null, target = null;
 const visible = (el) => el && el.offsetParent !== null && el.getClientRects().length > 0;
 
 function stepsForMode() {
-  const mode = { easypal: EASYPAL, cw: CW, wspr: WSPR }[activeMode()] || FT8;
-  return [...START, ...mode, END].filter((s) => !s.sel || visible(document.querySelector(s.sel)));
+  // A mode may bring its own steps (the keyboard modes' shared panel does: modes/keyboard/panel.js).
+  const own = mode?.tourSteps || { easypal: EASYPAL, wspr: WSPR }[activeMode()] || FT8;
+  return [...START, ...own, END].filter((s) => !s.sel || visible(document.querySelector(s.sel)));
 }
 
 function build() {

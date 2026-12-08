@@ -59,6 +59,12 @@ const kb = keyboardMode({
     cq: 'Put a CQ in the box: CQ CQ CQ DE your call (3 times) K',
     log: 'Log this QSO: the call, name, both reports, the frequency (the dial plus the audio frequency) and mode CW',
   },
+  waterfallHelp: 'A CW signal is a thin dashed line. Click one to receive it: the red mark shows the frequency and the receive filter\'s width, and you transmit there too.',
+  tour: {
+    controls: { title: 'Speed, filter, squelch', text: 'WPM sent is your speed; WPM heard is the speed the decoder follows by itself. Bandwidth is the receive filter (Matched: twice the WPM). Frequency is where you receive and transmit (a click on the waterfall sets it). Squelch keeps noise from printing; the Signal bar shows the signal over the noise.' },
+    idle: 'with the key up while you think',
+    logMode: 'mode CW',
+  },
   init() {
     sendConfig();
     showLevel();

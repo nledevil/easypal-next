@@ -51,6 +51,12 @@ const kb = keyboardMode({
     tx: 'Text to send: letters, figures and \' - ! : ( " ) # ? & . / ; $ , (Baudot has no lower case or other signs). Keep typing while it goes out: it goes in the same over.',
     log: 'Put this QSO in the station log: their call, name, both reports, the time, and the frequency (the dial plus the audio centre, when the radio\'s frequency is known), mode RTTY',
   },
+  waterfallHelp: 'An RTTY signal is two lines 170 Hz apart, the mark and space tones. Click midway between them to receive it: M and S mark the two tones, AFC follows the signal, and you transmit centred there.',
+  tour: {
+    controls: { title: 'Shift, speed, squelch', text: 'Shift (170 Hz) and Baud (45.45) are the amateur standard. Reverse swaps mark and space, for a signal that prints nonsense. Centre is where you receive and transmit (a click on the waterfall sets it); AFC follows a signal a little off it. Squelch keeps noise from printing; USOS goes back to letters after a space. The Signal meter and s/n are fldigi\'s.' },
+    idle: 'with LTRS (fldigi\'s idle "diddle") filling any pause',
+    logMode: 'mode RTTY',
+  },
   init() {
     sendConfig();
     sendFreq();

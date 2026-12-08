@@ -34,7 +34,10 @@
 //          check(q) -> '' or what is wrong, label?() -> "PSK31" for the status line }
 //   decodeFile               offer "Decode a recording" (default true)
 //   tips: { rx, tx, send, cq, callDe, call, log }   tooltips that differ from the defaults
-//   init(), activate(), deactivate(), txActive(on), waterfallClick(hz), signalPresent()
+//   tour: { controls: { title, text }, idle, logMode }   the guided tour's words for this mode: its
+//                            controls row, what fills a pause in typing, how its QSOs are logged
+//   init(), activate(), deactivate(), txActive(on), waterfallClick(hz), signalPresent(), and the
+//   optional hooks signalName, waterfallHint and waterfallHelp: passed on to the shell (app.js)
 //
 // The result is the mode object, plus: worker ({ post, request }), panel (the section), part(x)
 // (an element of the panel), addText(kind, text) ('rx' or 'tx'), setHeading(text), setStatus(text,
@@ -309,6 +312,8 @@ export function keyboardMode(spec) {
     echoTimer = null;
     // All of it went out, or only what had started when it stopped; the rest goes back in the box.
     addText('tx', run.due(ok ? Infinity : t0 == null ? -1 : ((performance.now() - t0) / 1000) * SAMPLE_RATE));
+    const last = segments.at(-1);
+    if (last?.kind === 'tx' && !last.text.endsWith('\n')) addText('tx', '\n');   // the next over starts a new line
     const unsent = run.unsent();
     if (unsent) {
       box.value = unsent + box.value;
@@ -375,6 +380,19 @@ export function keyboardMode(spec) {
 
   onSettingsChange((c) => { if ('callsign' in c) showMacros(); });
 
+  // ---------------------------------------------------------------- the guided tour
+  // The steps for this mode's panel (tour.js shows them after the general ones).
+  function tourSteps() {
+    const t = spec.tour || {};
+    return [
+      { sel: `#${id}-rx`, title: 'Received text', text: `What fldigi's ${name} decoder reads at the frequency marked on the waterfall, and what you send, in red as it goes out. Click a callsign to put it in the Call box.` },
+      ...(t.controls ? [{ sel: `#${id}-panel .kbd-controls`, ...t.controls }] : []),
+      { sel: `#${id}-tx`, title: 'Send', text: `Type, then Send (or Ctrl+Enter). Keep typing while it goes out: each word goes in the same over as you type it${t.idle ? `, ${t.idle}` : ''}. It ends ${txSpec.idleHoldMs / 1000} s after the box runs empty, or as soon as it is empty if you press End (Send, while sending). Stop ends at once and puts what hadn't gone out back in the box. CQ and the "call de me" button put the usual text in the box; Tune sends a steady tone to set the TX level.` },
+      { sel: `#${id}-panel .kbd-qso`, title: 'Log the QSO', text: `Their call (click it in the received text), name, and the reports both ways (599 unless you change them), then Log QSO: it goes in the station log as ${t.logMode || name}, with the frequency (the dial plus the audio frequency) when the dial is known.${spec.decodeFile === false ? '' : ' Decode a recording runs a WAV file through the same receiver.'}` },
+      { sel: '#log-panel', title: 'Station log', text: `${name} QSOs and what you sent, ready to export as ADIF.` },
+    ];
+  }
+
   // ---------------------------------------------------------------- the mode
   const mode = {
     id, name, title: spec.title,
@@ -418,6 +436,8 @@ export function keyboardMode(spec) {
       spec.txActive?.(on);
     },
     ...(spec.waterfallClick ? { waterfallClick: spec.waterfallClick } : {}),
+    ...Object.fromEntries(['signalName', 'waterfallHint', 'waterfallHelp'].filter((k) => spec[k]).map((k) => [k, spec[k]])),
+    tourSteps: tourSteps(),
   };
   return Object.assign(mode, {
     worker, panel, part, addText, setStatus, showTxState, showMacros, showTxNote,
