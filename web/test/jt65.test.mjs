@@ -1,11 +1,13 @@
-// JT65 and JT9:  node web/test/jt65.test.mjs [path/to/jt65.mjs] [seeds]
+// JT65 and JT9:  node web/test/jt65.test.mjs [path/to/jt65.mjs] [seeds] [--long]
 // Checks the timing and dials, the JT message sequence (RRR and 73, no RR73; JT65's shorthand
 // RO/RRR/73 and OOO), the log entry, then, if the JT modem has been built (modem/build-wasm/jt65.mjs,
 // or the path given), sends messages through the page's own path: jt65.mjs's encoder, jt.js's
 // 48 kHz FSK, white noise at a set S/N in 2500 Hz, a frequency offset and drift, jt.js's 48 -> 12 kHz
 // decimator and the decoder, as the worker runs them. It prints how many decode at each S/N, next to
 // WSJT-X's published thresholds (JT65A -25 dB, JT9 -27 dB, 50% decoded). Without a build the modem
-// part is skipped (CI's web tests run before the modems are built).
+// part is skipped (CI's web tests run before the modems are built). Then JT65's VHF features
+// (averaging, deep search, AP): --long runs their longer measurements (the averaging gain over more
+// periods and S/Ns, the deep search's threshold, and 200 minutes of noise), about 10 minutes more.
 import { existsSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -13,7 +15,7 @@ import { PROTOCOLS, DIALS, JT65_SUBMODES, signalWidth, isEven, slotOf, txSlot } 
 import { parse, step, sent, messages, newQso, answer } from '../modes/ft8/qso.js';
 import { draftFromQso, logEntry } from '../modes/ft8/logentry.js';
 import { belongs } from '../modes/ft8/conversation.js';
-import { JT, jtTones, jtPcm, jtDecode, jtSpacing } from '../modes/ft8/jt.js';
+import { JT, jtTones, jtPcm, jtDecode, jtSpacing, jtFlags, to12k } from '../modes/ft8/jt.js';
 import { WORKED_KINDS } from '../modes/ft8/worked.js';
 
 let failures = 0;
@@ -83,13 +85,24 @@ console.log('Messages and sequence');
   check(logEntry(draftFromQso(s.qso, { kind: 'jt9' })).adifMode === 'JT9' && WORKED_KINDS.includes('jt65') && WORKED_KINDS.includes('jt9'), 'JT9 too; both count as worked');
 }
 
+console.log("JT65 VHF flags (WSJT-X's f, d, a)");
+{
+  check(jtFlags({}).flags === '' && jtFlags({ ft: 1, nsum: 1 }).flags === 'f' && jtFlags({ ft: 1, nsum: 5 }).flags === 'f5' && jtFlags({ ft: 1, nsum: 12 }).flags === 'f*',
+    'f: a plain decode of the VHF pass, with the periods averaged (* for 10 and up)');
+  check(jtFlags({ ft: 2, qual: 7, nsum: 1 }).flags === 'd7' && jtFlags({ ft: 2, qual: 14, nsum: 3 }).flags === 'd*3' && jtFlags({ ft: 2, qual: 2 }).doubt && !jtFlags({ ft: 2, qual: 3 }).doubt,
+    'd: deep search with its quality, doubtful under 3');
+  check(jtFlags({ ft: 13, nsum: 1 }).flags === 'a3' && jtFlags({ ft: 9, nsum: 4 }).flags === 'a24', 'a: AP with its type');
+}
+
+const LONG = process.argv.includes('--long');
+const args = process.argv.slice(2).filter((a) => a !== '--long');
 const here = dirname(fileURLToPath(import.meta.url));
-const wasm = process.argv[2] || join(here, '../../modem/build-wasm/jt65.mjs');
+const wasm = args[0] || join(here, '../../modem/build-wasm/jt65.mjs');
 if (!existsSync(wasm)) {
   console.log(`\nSkipped the modem part: ${wasm} isn't built (modem/modes/jt65/build.sh).`);
 } else {
   const m = await (await import(pathToFileURL(wasm).href)).default();
-  const SEEDS = Number(process.argv[3]) || 3;
+  const SEEDS = Number(args[1]) || 3;
 
   console.log('Encoder');
   {
@@ -202,6 +215,118 @@ if (!existsSync(wasm)) {
       `a 6 Hz bend: B ${b6}/${SEEDS}, C ${c6}/${SEEDS} (A ${a6}); 12 Hz: A ${a12}, B ${b12}, C ${c12}`);
     const straight = ['A', 'B', 'C'].map((submode) => trial('jt65', 'CQ K1ABC FN42', [-20], { submode, drift: 12 })[0].ok);
     check(straight.every((n) => n === SEEDS), `a straight 12 Hz drift: every one in A, B and C (${straight.join(', ')})`);
+  }
+
+  // JT65's VHF features (WSJT-X's, jt65_dec.c "the VHF pass"): one more pass at the RX frequency,
+  // which can average periods, search a list of likely messages (deep search) and use a priori
+  // information (AP). Here through the module directly (jt.js only maps the result: jtFlags).
+  console.log('JT65 VHF features');
+  {
+    const t2 = performance.now();
+    const calls = [['K1ABC', 'FN42'], ['W1AW', 'FN31'], ['K9XYZ', 'EN52'], ['W2ABC', 'FN20'], ['K2DEF', ''], ['W3GHI', 'FM19']];
+    for (let i = 0; i < 94; i++) calls.push([`W${i % 10}${String.fromCharCode(65 + (i % 26), 65 + ((i * 7) % 26), 65 + ((i * 3) % 26))}`, `EM${10 + (i % 80)}`]);
+    m.context65({ myCall: 'N0XYZ', hisCall: 'K1ABC', hisGrid: 'FN42', calls });
+    const hz = 1207.3;
+    const dec = (audio, vhf, more = {}) => m.decode65(to12k(audio), { nfqso: 1207, ntol: 50, depth: 3, vhf, ...more });
+    const all = { avg: true, deep: true, ap: true };
+
+    // Off: the same as before. vhf null is what the page sends with the box off; with it on, the
+    // HF passes' decodes (ft 0) are the same and come first, the VHF pass only adds.
+    {
+      let same = 0;
+      for (let k = 0; k < 2; k++) {
+        seed = 4242 + k;
+        const a = minute('jt65', 'CQ K1ABC FN42', { snr: -21 - 2 * k, hz, drift: 1 });
+        const off = JSON.stringify(m.decode65(to12k(a), { nfqso: 1207, ntol: 50, depth: 3 }));
+        const nul = JSON.stringify(dec(a, null));
+        const on = dec(a, { deep: true, ap: true }, { utc: 2 * k });
+        if (off === nul && JSON.stringify(on.filter((d) => d.ft === 0)) === off && JSON.parse(off).length > 0) same++;
+      }
+      check(same === 2, 'VHF features off: decodes as before; on: the HF decodes unchanged, the VHF pass only adds');
+    }
+
+    // Averaging: the same CQ, 1 s in at the same frequency, in the even minutes, at -28 dB, where a
+    // single minute never decodes (JT65A is decoded half the time at about -24.6 dB here).
+    const average = (snr, periods, runs, seed0) => {
+      const got = [];
+      for (let r = 0; r < runs; r++) {
+        m.clearAvg65();
+        let at = 0, flags = '', single = 0, wrongs = 0;
+        for (let k = 0; k < periods && !at; k++) {
+          seed = seed0 + 1000 * r + k;
+          const list = dec(minute('jt65', 'CQ K1ABC FN42', { snr, hz, drift: 0.5, dt: 0.1 }), { avg: true }, { utc: 2 * k });
+          for (const d of list) {
+            if (d.msg !== 'CQ K1ABC FN42') wrongs++;
+            else if (d.nsum >= 2) { at = d.nsum; flags = jtFlags(d).flags; } else single++;
+          }
+        }
+        got.push({ at, flags, single, wrongs, info: m.avgInfo65() });
+      }
+      return got;
+    };
+    const av = average(-28, 10, LONG ? 3 : 1, 31000);
+    check(av.every((g) => g.at >= 2 && g.at <= 10 && g.single === 0 && g.wrongs === 0 && /^f[0-9*]$/.test(g.flags)),
+      `averaging: CQ K1ABC FN42 at -28 dB, no single minute decodes, the average does after ${av.map((g) => `${g.at} (${g.flags})`).join(', ')} minutes: ${(-24.6 + 28).toFixed(1)} dB below the single-minute threshold`);
+    m.clearAvg65();
+    check(m.avgInfo65().saved === 0, 'Clear avg empties it');
+    if (LONG) {
+      for (const snr of [-27, -29, -30, -31]) {
+        const g = average(snr, 16, 4, 52000 + 100 * snr);
+        console.log(`    ${snr} dB (${(-24.6 - snr).toFixed(1)} dB below the single-minute threshold): the average decoded after ${g.map((x) => x.at || 'none in 16').join(', ')} minutes`);
+      }
+    }
+
+    // Deep search: a message on the list decodes well below the threshold, marked d with its quality.
+    {
+      const one = (msg, snr, k, vhf = { deep: true }) => { seed = 61000 + 97 * k - snr; return dec(minute('jt65', msg, { snr, hz, drift: k % 2 ? 1 : -1, dt: 0.2 * (k % 3 - 1) }), vhf, { utc: 2 * k }); };
+      const cq = [0, 1, 2].map((k) => one('CQ K1ABC FN42', -28, k));
+      check(cq.every((l) => l.length === 1 && l[0].msg === 'CQ K1ABC FN42' && l[0].ft === 2 && l[0].qual >= 2),
+        `deep search: CQ K1ABC FN42 (on the list) at -28 dB, every one (quality ${cq.map((l) => l[0]?.qual).join(', ')})`);
+      const rp = [0, 1, 2].map((k) => one('N0XYZ K1ABC R-22', -28, k + 3));
+      check(rp.every((l) => l.length === 1 && l[0].msg === 'N0XYZ K1ABC R-22' && l[0].ft === 2), 'deep search: N0XYZ K1ABC R-22 (a report from the DX) at -28 dB, every one');
+      // Not on the list: the deep search must not pick a message from it (AP may still decode the CQ).
+      const notOn = [0, 1, 2, 3].map((k) => one('CQ W9QQQ EN50', -27 - (k % 2), k + 6, { deep: true, ap: true }));
+      check(notOn.every((l) => l.every((d) => d.msg === 'CQ W9QQQ EN50' && d.ft !== 2)),
+        `deep search: CQ W9QQQ EN50 (not on the list) at -27 and -28 dB: no list message picked (${notOn.map((l) => l.map((d) => jtFlags(d).flags).join('+') || 'none').join(', ')})`);
+      if (LONG) for (const snr of [-29, -30, -31]) {
+        const ok = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => one('CQ K1ABC FN42', snr, 20 + k)).filter((l) => l[0]?.msg === 'CQ K1ABC FN42').length;
+        console.log(`    deep search, CQ K1ABC FN42 at ${snr} dB: ${ok}/10`);
+      }
+    }
+
+    // AP: the DX's R-report while we send our report (WSJT-X's nQSOProgress 2-3: AP types 2-5,
+    // mycall and the DX call known), at -26 dB, where plain decoding fails.
+    {
+      const ap = [0, 1, 2].map((k) => { seed = 71000 + k; return dec(minute('jt65', 'N0XYZ K1ABC R-26', { snr: -26, hz, drift: k % 2 ? 1 : -1 }), { ap: true }, { utc: 2 * k, qsoProgress: 3 }); });
+      check(ap.every((l) => l.length === 1 && l[0].msg === 'N0XYZ K1ABC R-26' && l[0].ft >> 2 >= 2 && jtFlags(l[0]).flags.startsWith('a')),
+        `AP: N0XYZ K1ABC R-26 at -26 dB, every one (${ap.map((l) => jtFlags(l[0] ?? {}).flags || 'none').join(', ')})`);
+    }
+
+    // JT65B with VHF features: the VHF pass smooths the spectra from the Lorentzian width.
+    {
+      seed = 81000;
+      const list = m.decode65(to12k(minute('jt65', 'CQ K1ABC FN42', { snr: -24, hz, drift: 1, submode: 'B' })), { nfqso: 1207, ntol: 50, depth: 3, submode: 1, vhf: all, utc: 0 });
+      check(list.length === 1 && list[0].msg === 'CQ K1ABC FN42', `JT65B with VHF features: CQ at -24 dB (${list.map((d) => d.msg).join() || 'none'})`);
+    }
+
+    // Noise with everything on (averaging, deep search with a 100-call list, AP in every QSO state):
+    // nothing, minute after minute, A, B and C.
+    {
+      m.clearAvg65();
+      let n = 0;
+      const minutes = LONG ? 200 : 12;
+      for (let k = 0; k < minutes; k++) {
+        seed = 91000 + k;
+        const z = new Float32Array(SR * 52);
+        for (let i = 0; i < z.length; i++) z[i] = gauss();
+        const list = m.decode65(to12k(z), { nfqso: 1207, ntol: 50, depth: 3, submode: k % 3, vhf: all, utc: k, qsoProgress: k % 6 });
+        for (const d of list) { n++; console.log(`    noise decoded: "${d.msg}" (ft ${d.ft}, nsum ${d.nsum})`); }
+      }
+      check(n === 0, `${minutes} minutes of noise with averaging, deep search and AP on: nothing decoded`);
+      m.clearAvg65();
+      m.context65({});
+    }
+    console.log(`  (${Math.round((performance.now() - t2) / 1000)} s)`);
   }
 
   console.log('JT9-1 decodes (WSJT-X: -27 dB)');

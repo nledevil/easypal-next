@@ -20,7 +20,7 @@ import { encodePcm, sameText } from './signal.js';
 import { jtPcm } from './jt.js';
 import { PROTOCOLS, DIALS, signalWidth, txHzFor, slotOf as slotOfP, slotStart as slotStartP, isEven, txSlot, utcLabel, clockError } from './slots.js';
 import { parse, answer, step, sent, messages, newQso, fmtReport, sameCall, bareCall, validGrid } from './qso.js';
-import { addWorked, workedStatus, workedTitle } from './worked.js';
+import { addWorked, workedStatus, workedTitle, baseCall, isWorkedEntry } from './worked.js';
 import { emptyConversation, addDecode, addSent, followQso } from './conversation.js';
 import { draftFromQso } from './logentry.js';
 import { confirmLog, logDraft } from './log-dialog.js';
@@ -48,6 +48,7 @@ function request(msg) {
 worker.onmessage = (e) => {
   const m = e.data;
   if (m.type === 'decodes') return onDecodes(m);
+  if (m.type === 'avg') return showAvg(m);
   const p = pending.get(m.id);
   if (!p) return;
   pending.delete(m.id);
@@ -66,8 +67,16 @@ const submode = () => (proto.id === 'jt65' && ['B', 'C'].includes(settings.jt65S
 const width = () => signalWidth(proto, submode());
 // What a transmission is called: JT65B and JT65C by their submode, the rest by the protocol.
 const txName = () => (submode() !== 'A' ? `${proto.name}${submode()}` : proto.name);
-// JT65/JT9: where we listen (the DX, or our TX frequency, as WSJT-X's RX marker), JT65's "Sh" and submode.
-const rxConfig = () => ({ rxHz: dxHz ?? settings.ft8TxHz, shorthand: proto.id === 'jt65' && settings.jt65Shorthand, submode: submode() });
+// JT65/JT9: where we listen (the DX, or our TX frequency, as WSJT-X's RX marker), JT65's "Sh" and submode,
+// and JT65's VHF features (jt65Vhf, then each of averaging, deep search and AP; WSJT-X's defaults: off).
+const vhfOn = () => proto.id === 'jt65' && settings.jt65Vhf;
+const rxConfig = () => ({
+  rxHz: dxHz ?? settings.ft8TxHz, shorthand: proto.id === 'jt65' && settings.jt65Shorthand, submode: submode(),
+  vhf: vhfOn() ? { avg: !!settings.jt65Avg, deep: !!settings.jt65Deep, ap: !!settings.jt65Ap } : null,
+  qsoProgress: qsoProgress(),
+});
+// WSJT-X's nQSOProgress, which JT65's AP decoding goes by: 0 calling CQ (Tx6 next), 1-5 Tx1-Tx5 next.
+const qsoProgress = () => (!qso || (qso.next ?? 6) === 6 ? 0 : qso.next);
 // The message style (qso.js messages): FT8/FT4 RR73, JT65/JT9 RRR, JT65 with Sh the shorthand ones.
 const style = () => (!proto.jt ? '' : proto.id === 'jt65' && settings.jt65Shorthand ? 'sh' : 'jt');
 
@@ -85,9 +94,14 @@ function addRow({ slot, d, mine = false, label }) {
   if (toMe) tr.classList.add('to-me');
   if (mine) tr.classList.add('mine');
   if (slot !== lastSlotShown) { tr.classList.add('slot-start'); lastSlotShown = slot; }
-  const cells = [label ?? utcLabel(slotStart(slot)), mine ? 'TX' : d.snr, mine ? '' : d.dt.toFixed(1), d.freq, d.msg + (d.ap ? ' ?' : '')];
+  const cells = [label ?? utcLabel(slotStart(slot)), mine ? 'TX' : d.snr, mine ? '' : d.dt.toFixed(1), d.freq, d.msg + (d.ap && (!d.flags || d.doubt) ? ' ?' : '')];
   for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.append(td); }
+  tr.dataset.msg = d.msg;
   if (d.ap) { tr.dataset.ap = 'true'; tr.lastElementChild.title = 'Found with a priori information (likely next messages): more often wrong than a plain decode.'; }   // on the message: a tooltip of its own, so each is one sentence
+  if (d.flags) {   // JT65's VHF pass: WSJT-X's flags after the message (jt.js, jtFlags)
+    const f = Object.assign(document.createElement('span'), { className: 'ft8-flags', textContent: d.flags, title: flagsTitle(d) });
+    tr.lastElementChild.append(' ', f);
+  }
   markWorked(tr);
   tr.dataset.show = String(!settings.ft8CqOnly || m.kind === 'cq' || toMe || mine);
   tr.hidden = tr.dataset.show === 'false';
@@ -129,25 +143,86 @@ function remarkWorked() {
   for (const tr of $('ft8-list').tBodies[0].rows) markWorked(tr);
 }
 
+// What a JT65 VHF-pass flag means, as a whole sentence (WSJT-X's f, d and a, and the periods averaged).
+function flagsTitle(d) {
+  const avg = d.nsum >= 2;
+  if (d.flags.startsWith('a')) return avg ? 'AP decoding, from the average of several periods (the last digit): more often wrong than a plain decode.' : 'AP decoding (the digit: which likely message it was matched to): more often wrong than a plain decode.';
+  if (d.flags.startsWith('d')) return avg ? 'Deep search, from the average of several periods (the last digit): matched against a list of likely messages; the first digit is its quality, under 3 doubtful.' : 'Deep search: matched against a list of likely messages; the digit is its quality, 0 to 9, under 3 doubtful.';
+  return avg ? 'Decoded from the average of several periods (the digit; * for 10 or more).' : 'Decoded by the VHF pass.';
+}
+
 function refilter() {
   for (const tr of $('ft8-list').tBodies[0].rows) {
-    const m = parse(tr.cells[4].textContent.replace(/ \?$/, ''));
+    const m = parse(tr.dataset.msg ?? tr.cells[4].textContent.replace(/ \?$/, ''));
     const show = !settings.ft8CqOnly || m.kind === 'cq' || (m.kind === 'std' && sameCall(m.to, myCall())) || tr.classList.contains('mine');
     tr.hidden = !show;
   }
 }
 
-function onDecodes({ proto: from, slot, list, ms }) {
+function onDecodes({ proto: from, slot, list, ms, avg }) {
   if (from !== proto.id) return;   // decoded just before a switch
   list.sort((a, b) => a.freq - b.freq);
   for (const d of list) addRow({ slot, d });
   lastDts = list.filter((d) => !d.ap).map((d) => d.dt);
   $('ft8-count').textContent = `${list.length} decoded at ${utcLabel(slotStart(slot))} in ${ms} ms`;
+  if (avg) showAvg(avg);
+  for (const d of list) if (!d.ap) noteCall(d.msg);
+  sendJtContext();
   showClockCheck();
   for (const d of list) heard(d, slot);
   for (const d of list) convHeard(d, slot);
   if (typeof slot === 'number') reportFt8(list, { mode: proto.name, dialHz: currentFrequency() || 0, timeMs: slotStart(slot) });   // live only
 }
+
+// ---------------------------------------------------------------- JT65's VHF features
+// WSJT-X's deep search matches each period against a list of likely messages made from CALL3.TXT
+// (calls and grids of active VHF/EME stations), the DX's call and grid, and mycall. There is no
+// CALL3.TXT here: the list is made from the calls heard in band activity (newest first) and the
+// QSOs in the station log, with their grids where known.
+const MAX_CALLS = 500;
+const heardCalls = new Map();   // call -> grid ('' if none heard), oldest first
+function noteCall(text) {
+  const m = parse(text);
+  if (m.kind !== 'cq' && m.kind !== 'std') return;
+  const call = baseCall(m.from);
+  if (!call || call.length > 6) return;   // WSJT-X's list holds 6-character calls
+  const grid = (m.grid || '').slice(0, 4) || heardCalls.get(call) || '';
+  heardCalls.delete(call);
+  heardCalls.set(call, grid);
+  if (heardCalls.size > MAX_CALLS) heardCalls.delete(heardCalls.keys().next().value);
+}
+function deepCalls() {
+  const calls = new Map([...heardCalls].reverse());
+  for (let i = (workedLog?.length ?? 0) - 1; i >= 0 && calls.size < MAX_CALLS; i--) {
+    const e = workedLog[i];
+    if (!isWorkedEntry(e)) continue;
+    const call = baseCall(e.callsign), grid = String(e.grid || '').toUpperCase().slice(0, 4);
+    if (call.length > 6) continue;
+    if (!calls.has(call) || (!calls.get(call) && grid)) calls.set(call, grid);
+  }
+  return [...calls].slice(0, MAX_CALLS);
+}
+let lastContext = '';
+function sendJtContext() {
+  if (!vhfOn() || !(settings.jt65Deep || settings.jt65Ap)) return;
+  const c = { myCall: baseCall(myCall()), hisCall: baseCall(qso?.dx || ''), hisGrid: (qso?.dxGrid || '').slice(0, 4), calls: settings.jt65Deep ? deepCalls() : [] };
+  const key = JSON.stringify(c);
+  if (key === lastContext) return;
+  lastContext = key;
+  worker.postMessage({ type: 'jtContext', ...c });
+}
+// How many periods are in the average (WSJT-X shows it in its flags and Message Averaging window).
+function showAvg({ saved = 0, nsum = 0 }) {
+  $('jt65-avg-count').textContent = !saved ? 'Average empty' : nsum >= 2 ? plural(nsum, 'Average: {1} period', 'Average: {1} periods', [nsum]) : plural(saved, '{1} period saved', '{1} periods saved', [saved]);
+}
+function showVhf() {
+  const jt65 = proto.id === 'jt65';
+  $('jt65-vhf-row').hidden = !jt65;
+  $('jt65-vhf-opts').hidden = !vhfOn();
+  $('jt65-avg-tools').hidden = !(vhfOn() && settings.jt65Avg);
+}
+$('jt65-clear-avg').onclick = () => worker.postMessage({ type: 'clearAvg' });
+showAvg({});
 
 // ---------------------------------------------------------------- the QSO
 let qso = null;            // null: not in a QSO or calling CQ
@@ -227,6 +302,7 @@ function showQso() {
   if (typing) { tx5Input.focus(); tx5Input.setSelectionRange(...typing); }   // a decode came in while typing Tx5
   showTxState();
   showMarks();
+  sendJtContext();
 }
 
 // Tx5 can be edited, as in WSJT-X: free text ("TNX 73 GL") instead of "DX ME 73", for this QSO
@@ -361,7 +437,7 @@ $('ft8-dx').oninput = () => {
   showQso();
   $('ft8-dx').focus();
 };
-$('ft8-dx-grid').onchange = () => { qso = { ...(qso || newQso({ next: 1 })), dxGrid: $('ft8-dx-grid').value.toUpperCase() }; };
+$('ft8-dx-grid').onchange = () => { qso = { ...(qso || newQso({ next: 1 })), dxGrid: $('ft8-dx-grid').value.toUpperCase() }; sendJtContext(); };
 $('ft8-rpt').onchange = () => {
   const n = parseInt($('ft8-rpt').value, 10);
   if (Number.isFinite(n)) qso = { ...(qso || newQso({ next: 1 })), rptSent: n };
@@ -550,6 +626,7 @@ onSettingsChange((changes) => {
   if ('ft8CqOnly' in changes || 'callsign' in changes) refilter();
   if ('callsign' in changes || 'grid' in changes || 'jt65Shorthand' in changes) showQso();
   if ('jt65Shorthand' in changes) sendConfig();
+  if (['jt65Vhf', 'jt65Avg', 'jt65Deep', 'jt65Ap'].some((k) => k in changes)) { sendConfig(); showVhf(); sendJtContext(); }
   if ('jt65Submode' in changes && proto.id === 'jt65') {   // wider or narrower: keep the signal inside 3 kHz
     const hz = txHzFor(settings.ft8TxHz, width().bw);
     if (hz !== settings.ft8TxHz) { save({ ft8TxHz: hz }); refreshBound('ft8TxHz'); }
@@ -636,6 +713,7 @@ function makeMode(id, title) {
       $('ft8-panel').dataset.proto = id;
       $('jt65-sh-row').hidden = id !== 'jt65';
       $('jt65-sub-row').hidden = id !== 'jt65';
+      showVhf();
       $('ft8-slot').max = p.periodMs / 1000;
       $('ft8-slot').value = 0;
       active = true;

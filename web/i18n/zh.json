@@ -1442,6 +1442,26 @@
   "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "立即发送你的头像，就像 fldigi 从其头像框发送一样：THOR 电台会在你的呼号旁显示它",
   "Send avatar": "发送头像",
   "Submode": "子模式",
-  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "JT65 子模式，与 WSJT-X 相同：短波用 A；B 和 C 的音调间隔为 2 倍和 4 倍（带宽 355 和 711 Hz），用于 VHF 及以上，更能容忍频率漂移。双方电台必须使用同一个。"
+  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "JT65 子模式，与 WSJT-X 相同：短波用 A；B 和 C 的音调间隔为 2 倍和 4 倍（带宽 355 和 711 Hz），用于 VHF 及以上，更能容忍频率漂移。双方电台必须使用同一个。",
+  "WSJT-X's VHF features for JT65: one more decoding pass at the RX frequency, which can average periods, search a list of likely messages and use a priori information. Off, as in WSJT-X, unless you need them (VHF, UHF, EME).": "WSJT-X 的 JT65 VHF 功能：在接收频率上再做一次解码，可以对多个周期求平均、在可能消息列表中搜索，并使用先验信息。与 WSJT-X 一样默认关闭，除非需要（VHF、UHF、EME）。",
+  "VHF features": "VHF 功能",
+  "Message averaging, as WSJT-X's: a message that doesn't decode is added to the same message heard in earlier periods (same odd or even minute, time and frequency), and the sum is decoded. Gets through a few dB weaker over several periods. Marked with the number of periods.": "消息平均，与 WSJT-X 相同：未能解码的消息会与之前周期收到的同一消息相加（相同的奇偶分钟、时间和频率），再对总和解码。经过多个周期可多弱几 dB。标有周期数。",
+  "Average": "平均",
+  "Empty the average, as WSJT-X's Clear Avg: do it when the station you listen to changes": "清空平均，与 WSJT-X 的 Clear Avg 相同：所听的电台改变时使用",
+  "Clear avg": "清除平均",
+  "Deep search, as WSJT-X's: a message that doesn't decode is matched against a list of likely ones, made from the DX call and grid, your callsign and the calls heard here or in your log (WSJT-X uses its CALL3.TXT). Marked d with a quality digit; under 3 is doubtful.": "深度搜索，与 WSJT-X 相同：未能解码的消息会与可能消息列表比对，列表由 DX 呼号和网格、你的呼号以及此处听到或日志中的呼号组成（WSJT-X 使用其 CALL3.TXT）。标为 d 加质量数字；低于 3 为可疑。",
+  "Deep search": "深度搜索",
+  "A priori decoding, as WSJT-X's: tries again with the parts of the message the QSO makes likely (CQ, your callsign, the DX call). Marked a with its type. More often wrong than a plain decode.": "先验（AP）解码，与 WSJT-X 相同：用通联中可能出现的消息部分（CQ、你的呼号、DX 呼号）再试一次。标为 a 加类型。比普通解码更容易出错。",
+  "Average empty": "平均为空",
+  "Average: {1} period": "平均：{1} 个周期",
+  "Average: {1} periods": "平均：{1} 个周期",
+  "{1} period saved": "已保存 {1} 个周期",
+  "{1} periods saved": "已保存 {1} 个周期",
+  "AP decoding, from the average of several periods (the last digit): more often wrong than a plain decode.": "由多个周期的平均得到的 AP 解码（最后一位数字）：比普通解码更容易出错。",
+  "AP decoding (the digit: which likely message it was matched to): more often wrong than a plain decode.": "AP 解码（数字：与哪种可能消息比对）：比普通解码更容易出错。",
+  "Deep search, from the average of several periods (the last digit): matched against a list of likely messages; the first digit is its quality, under 3 doubtful.": "由多个周期的平均进行的深度搜索（最后一位数字）：与可能消息列表比对；第一位数字是质量，低于 3 为可疑。",
+  "Deep search: matched against a list of likely messages; the digit is its quality, 0 to 9, under 3 doubtful.": "深度搜索：与可能消息列表比对；数字是质量，0 到 9，低于 3 为可疑。",
+  "Decoded from the average of several periods (the digit; * for 10 or more).": "由多个周期的平均解码（数字；10 及以上为 *）。",
+  "Decoded by the VHF pass.": "由 VHF 解码轮次解码。"
  }
 }

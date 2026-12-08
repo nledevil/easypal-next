@@ -1442,6 +1442,26 @@
   "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "Enviar o seu avatar agora, como o fldigi faz a partir da sua caixa de avatar: as estações THOR mostram-no junto ao seu indicativo",
   "Send avatar": "Enviar avatar",
   "Submode": "Submodo",
-  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "Submodo JT65, como no WSJT-X: A em HF; B e C afastam os tons 2 e 4 vezes mais (355 e 711 Hz de largura), para VHF e acima, onde toleram mais deriva. As duas estações têm de usar o mesmo."
+  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "Submodo JT65, como no WSJT-X: A em HF; B e C afastam os tons 2 e 4 vezes mais (355 e 711 Hz de largura), para VHF e acima, onde toleram mais deriva. As duas estações têm de usar o mesmo.",
+  "WSJT-X's VHF features for JT65: one more decoding pass at the RX frequency, which can average periods, search a list of likely messages and use a priori information. Off, as in WSJT-X, unless you need them (VHF, UHF, EME).": "As funções VHF do WSJT-X para JT65: mais uma passagem de decodificação na frequência de RX, que pode fazer a média de períodos, procurar numa lista de mensagens prováveis e usar informação a priori. Desligadas, como no WSJT-X, a não ser que precise delas (VHF, UHF, EME).",
+  "VHF features": "Funções VHF",
+  "Message averaging, as WSJT-X's: a message that doesn't decode is added to the same message heard in earlier periods (same odd or even minute, time and frequency), and the sum is decoded. Gets through a few dB weaker over several periods. Marked with the number of periods.": "Média de mensagens, como no WSJT-X: uma mensagem que não decodifica é somada à mesma mensagem ouvida em períodos anteriores (mesmo minuto par ou ímpar, tempo e frequência), e a soma é decodificada. Passa alguns dB mais fraca ao longo de vários períodos. Marcada com o número de períodos.",
+  "Average": "Média",
+  "Empty the average, as WSJT-X's Clear Avg: do it when the station you listen to changes": "Esvaziar a média, como o Clear Avg do WSJT-X: faça-o quando a estação que escuta mudar",
+  "Clear avg": "Limpar média",
+  "Deep search, as WSJT-X's: a message that doesn't decode is matched against a list of likely ones, made from the DX call and grid, your callsign and the calls heard here or in your log (WSJT-X uses its CALL3.TXT). Marked d with a quality digit; under 3 is doubtful.": "Busca profunda, como no WSJT-X: uma mensagem que não decodifica é comparada com uma lista de mensagens prováveis, feita com o indicativo e o locator do DX, o seu indicativo e os indicativos ouvidos aqui ou no seu log (o WSJT-X usa o seu CALL3.TXT). Marcada d com um dígito de qualidade; abaixo de 3 é duvidosa.",
+  "Deep search": "Busca profunda",
+  "A priori decoding, as WSJT-X's: tries again with the parts of the message the QSO makes likely (CQ, your callsign, the DX call). Marked a with its type. More often wrong than a plain decode.": "Decodificação a priori, como no WSJT-X: tenta de novo com as partes da mensagem que o QSO torna prováveis (CQ, o seu indicativo, o do DX). Marcada a com o seu tipo. Erra mais vezes que uma decodificação normal.",
+  "Average empty": "Média vazia",
+  "Average: {1} period": "Média: {1} período",
+  "Average: {1} periods": "Média: {1} períodos",
+  "{1} period saved": "{1} período guardado",
+  "{1} periods saved": "{1} períodos guardados",
+  "AP decoding, from the average of several periods (the last digit): more often wrong than a plain decode.": "Decodificação AP, da média de vários períodos (o último dígito): erra mais vezes que uma decodificação normal.",
+  "AP decoding (the digit: which likely message it was matched to): more often wrong than a plain decode.": "Decodificação AP (o dígito: com que mensagem provável foi comparada): erra mais vezes que uma decodificação normal.",
+  "Deep search, from the average of several periods (the last digit): matched against a list of likely messages; the first digit is its quality, under 3 doubtful.": "Busca profunda, da média de vários períodos (o último dígito): comparada com uma lista de mensagens prováveis; o primeiro dígito é a qualidade, abaixo de 3 duvidosa.",
+  "Deep search: matched against a list of likely messages; the digit is its quality, 0 to 9, under 3 doubtful.": "Busca profunda: comparada com uma lista de mensagens prováveis; o dígito é a qualidade, de 0 a 9, abaixo de 3 duvidosa.",
+  "Decoded from the average of several periods (the digit; * for 10 or more).": "Decodificada da média de vários períodos (o dígito; * para 10 ou mais).",
+  "Decoded by the VHF pass.": "Decodificada pela passagem VHF."
  }
 }

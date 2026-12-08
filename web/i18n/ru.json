@@ -1442,6 +1442,26 @@
   "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "Отправить ваш аватар сейчас, как fldigi из своего окна аватара: станции THOR показывают его рядом с вашим позывным",
   "Send avatar": "Отправить аватар",
   "Submode": "Подрежим",
-  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "Подрежим JT65, как в WSJT-X: A на КВ; B и C разносят тоны в 2 и 4 раза дальше (ширина 355 и 711 Гц), для УКВ и выше, где они выдерживают больший дрейф. Обе станции должны использовать один и тот же."
+  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "Подрежим JT65, как в WSJT-X: A на КВ; B и C разносят тоны в 2 и 4 раза дальше (ширина 355 и 711 Гц), для УКВ и выше, где они выдерживают больший дрейф. Обе станции должны использовать один и тот же.",
+  "WSJT-X's VHF features for JT65: one more decoding pass at the RX frequency, which can average periods, search a list of likely messages and use a priori information. Off, as in WSJT-X, unless you need them (VHF, UHF, EME).": "VHF-функции WSJT-X для JT65: ещё один проход декодирования на частоте приёма, который может усреднять периоды, искать по списку вероятных сообщений и использовать априорную информацию. Выключены, как в WSJT-X, если они вам не нужны (VHF, UHF, EME).",
+  "VHF features": "VHF-функции",
+  "Message averaging, as WSJT-X's: a message that doesn't decode is added to the same message heard in earlier periods (same odd or even minute, time and frequency), and the sum is decoded. Gets through a few dB weaker over several periods. Marked with the number of periods.": "Усреднение сообщений, как в WSJT-X: сообщение, которое не декодируется, складывается с тем же сообщением из предыдущих периодов (та же чётная или нечётная минута, время и частота), и декодируется сумма. Проходит на несколько дБ слабее за несколько периодов. Помечается числом периодов.",
+  "Average": "Усреднять",
+  "Empty the average, as WSJT-X's Clear Avg: do it when the station you listen to changes": "Очистить среднее, как Clear Avg в WSJT-X: делайте это, когда меняется станция, которую вы слушаете",
+  "Clear avg": "Сброс сред.",
+  "Deep search, as WSJT-X's: a message that doesn't decode is matched against a list of likely ones, made from the DX call and grid, your callsign and the calls heard here or in your log (WSJT-X uses its CALL3.TXT). Marked d with a quality digit; under 3 is doubtful.": "Глубокий поиск, как в WSJT-X: сообщение, которое не декодируется, сравнивается со списком вероятных сообщений, составленным из позывного и локатора DX, вашего позывного и позывных, услышанных здесь или записанных в журнале (WSJT-X использует свой CALL3.TXT). Помечается d с цифрой качества; ниже 3 — сомнительно.",
+  "Deep search": "Глубокий поиск",
+  "A priori decoding, as WSJT-X's: tries again with the parts of the message the QSO makes likely (CQ, your callsign, the DX call). Marked a with its type. More often wrong than a plain decode.": "Априорное декодирование, как в WSJT-X: повторная попытка с частями сообщения, которые делает вероятными QSO (CQ, ваш позывной, позывной DX). Помечается a с номером типа. Ошибается чаще, чем обычное декодирование.",
+  "Average empty": "Среднее пусто",
+  "Average: {1} period": "Среднее: {1} {1|one=период|few=периода|many=периодов|other=периода}",
+  "Average: {1} periods": "Среднее: {1} {1|one=период|few=периода|many=периодов|other=периода}",
+  "{1} period saved": "Сохранено: {1} {1|one=период|few=периода|many=периодов|other=периода}",
+  "{1} periods saved": "Сохранено: {1} {1|one=период|few=периода|many=периодов|other=периода}",
+  "AP decoding, from the average of several periods (the last digit): more often wrong than a plain decode.": "AP-декодирование по среднему нескольких периодов (последняя цифра): ошибается чаще, чем обычное декодирование.",
+  "AP decoding (the digit: which likely message it was matched to): more often wrong than a plain decode.": "AP-декодирование (цифра: с каким вероятным сообщением сравнивали): ошибается чаще, чем обычное декодирование.",
+  "Deep search, from the average of several periods (the last digit): matched against a list of likely messages; the first digit is its quality, under 3 doubtful.": "Глубокий поиск по среднему нескольких периодов (последняя цифра): сравнено со списком вероятных сообщений; первая цифра — качество, ниже 3 сомнительно.",
+  "Deep search: matched against a list of likely messages; the digit is its quality, 0 to 9, under 3 doubtful.": "Глубокий поиск: сравнено со списком вероятных сообщений; цифра — качество, от 0 до 9, ниже 3 сомнительно.",
+  "Decoded from the average of several periods (the digit; * for 10 or more).": "Декодировано по среднему нескольких периодов (цифра; * для 10 и более).",
+  "Decoded by the VHF pass.": "Декодировано проходом VHF."
  }
 }

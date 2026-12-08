@@ -84,6 +84,7 @@
         <h2 id="ft8-title">FT8</h2>
         <label class="inline">Band <select id="ft8-band" class="needs-tx"></select></label>
         <label id="jt65-sub-row" class="inline" hidden title="JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.">Submode <select data-setting="jt65Submode"><option value="A">A</option><option value="B">B</option><option value="C">C</option></select></label>
+        <label id="jt65-vhf-row" class="inline" hidden title="WSJT-X's VHF features for JT65: one more decoding pass at the RX frequency, which can average periods, search a list of likely messages and use a priori information. Off, as in WSJT-X, unless you need them (VHF, UHF, EME)."><input type="checkbox" data-setting="jt65Vhf"> VHF features</label>
         <span id="ft8-clock" class="meter" title="UTC by this computer's clock, with the correction below">--:--:--</span>
         <progress id="ft8-slot" max="15" value="0" title="Where we are in the period"></progress>
         <span id="ft8-idle" class="ft8-idle" hidden>Not listening: start listening to decode. <button title="Open the sound card input and decode every period" id="ft8-listen" class="secondary">Start listening</button></span>
@@ -94,6 +95,13 @@
           <div class="row"><h3>Band activity</h3><span id="ft8-count" class="hint grow"></span>
             <label title="Hide everything except CQs and messages to your callsign" class="inline"><input type="checkbox" data-setting="ft8CqOnly"> CQs and calls to me only</label>
             <button title="Empty the band activity list" id="ft8-clear" class="secondary">Clear</button></div>
+          <div id="jt65-vhf-opts" class="row" hidden>
+            <label class="inline" title="Message averaging, as WSJT-X's: a message that doesn't decode is added to the same message heard in earlier periods (same odd or even minute, time and frequency), and the sum is decoded. Gets through a few dB weaker over several periods. Marked with the number of periods."><input type="checkbox" data-setting="jt65Avg"> Average</label>
+            <span id="jt65-avg-tools" class="inline" hidden><button id="jt65-clear-avg" class="secondary" title="Empty the average, as WSJT-X's Clear Avg: do it when the station you listen to changes">Clear avg</button>
+              <span id="jt65-avg-count" class="hint" aria-live="polite"></span></span>
+            <label class="inline" title="Deep search, as WSJT-X's: a message that doesn't decode is matched against a list of likely ones, made from the DX call and grid, your callsign and the calls heard here or in your log (WSJT-X uses its CALL3.TXT). Marked d with a quality digit; under 3 is doubtful."><input type="checkbox" data-setting="jt65Deep"> Deep search</label>
+            <label class="inline" title="A priori decoding, as WSJT-X's: tries again with the parts of the message the QSO makes likely (CQ, your callsign, the DX call). Marked a with its type. More often wrong than a plain decode."><input type="checkbox" data-setting="jt65Ap"> AP</label>
+          </div>
           <div class="ft8-list-wrap"><table id="ft8-list" class="ft8-list">
             <thead><tr><th>UTC</th><th>dB</th><th>DT</th><th>Hz</th><th>Message</th></tr></thead>
             <tbody></tbody>

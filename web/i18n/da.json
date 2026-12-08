@@ -1442,6 +1442,26 @@
   "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "Send din avatar nu, som fldigi gør fra sit avatarfelt: THOR-stationer viser den ved dit kaldesignal",
   "Send avatar": "Send avatar",
   "Submode": "Undertilstand",
-  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "JT65-undertilstand som i WSJT-X: A på HF; B og C placerer tonerne 2 og 4 gange så langt fra hinanden (355 og 711 Hz brede), til VHF og op, hvor de tåler mere drift. Begge stationer skal bruge den samme."
+  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "JT65-undertilstand som i WSJT-X: A på HF; B og C placerer tonerne 2 og 4 gange så langt fra hinanden (355 og 711 Hz brede), til VHF og op, hvor de tåler mere drift. Begge stationer skal bruge den samme.",
+  "WSJT-X's VHF features for JT65: one more decoding pass at the RX frequency, which can average periods, search a list of likely messages and use a priori information. Off, as in WSJT-X, unless you need them (VHF, UHF, EME).": "WSJT-X' VHF-funktioner til JT65: endnu en afkodning på RX-frekvensen, som kan midle perioder, søge i en liste over sandsynlige meddelelser og bruge a priori-information. Slået fra, som i WSJT-X, medmindre du har brug for dem (VHF, UHF, EME).",
+  "VHF features": "VHF-funktioner",
+  "Message averaging, as WSJT-X's: a message that doesn't decode is added to the same message heard in earlier periods (same odd or even minute, time and frequency), and the sum is decoded. Gets through a few dB weaker over several periods. Marked with the number of periods.": "Meddelelsesmidling som i WSJT-X: en meddelelse, der ikke afkodes, lægges sammen med den samme meddelelse fra tidligere perioder (samme lige eller ulige minut, tid og frekvens), og summen afkodes. Kommer igennem nogle dB svagere over flere perioder. Mærket med antallet af perioder.",
+  "Average": "Midling",
+  "Empty the average, as WSJT-X's Clear Avg: do it when the station you listen to changes": "Tøm gennemsnittet, som WSJT-X' Clear Avg: gør det, når stationen du lytter til skifter",
+  "Clear avg": "Tøm gns.",
+  "Deep search, as WSJT-X's: a message that doesn't decode is matched against a list of likely ones, made from the DX call and grid, your callsign and the calls heard here or in your log (WSJT-X uses its CALL3.TXT). Marked d with a quality digit; under 3 is doubtful.": "Dybdesøgning som i WSJT-X: en meddelelse, der ikke afkodes, sammenlignes med en liste over sandsynlige, lavet af DX-kaldesignal og lokator, dit kaldesignal og de kaldesignaler, der er hørt her eller står i din log (WSJT-X bruger sin CALL3.TXT). Mærket d med et kvalitetstal; under 3 er tvivlsomt.",
+  "Deep search": "Dybdesøgning",
+  "A priori decoding, as WSJT-X's: tries again with the parts of the message the QSO makes likely (CQ, your callsign, the DX call). Marked a with its type. More often wrong than a plain decode.": "A priori-afkodning som i WSJT-X: prøver igen med de dele af meddelelsen, som QSO'et gør sandsynlige (CQ, dit kaldesignal, DX-kaldesignalet). Mærket a med sin type. Oftere forkert end en almindelig afkodning.",
+  "Average empty": "Gennemsnit tomt",
+  "Average: {1} period": "Gennemsnit: {1} periode",
+  "Average: {1} periods": "Gennemsnit: {1} perioder",
+  "{1} period saved": "{1} periode gemt",
+  "{1} periods saved": "{1} perioder gemt",
+  "AP decoding, from the average of several periods (the last digit): more often wrong than a plain decode.": "AP-afkodning fra gennemsnittet af flere perioder (det sidste tal): oftere forkert end en almindelig afkodning.",
+  "AP decoding (the digit: which likely message it was matched to): more often wrong than a plain decode.": "AP-afkodning (tallet: hvilken sandsynlig meddelelse den blev matchet med): oftere forkert end en almindelig afkodning.",
+  "Deep search, from the average of several periods (the last digit): matched against a list of likely messages; the first digit is its quality, under 3 doubtful.": "Dybdesøgning fra gennemsnittet af flere perioder (det sidste tal): sammenlignet med en liste over sandsynlige meddelelser; det første tal er kvaliteten, under 3 tvivlsomt.",
+  "Deep search: matched against a list of likely messages; the digit is its quality, 0 to 9, under 3 doubtful.": "Dybdesøgning: sammenlignet med en liste over sandsynlige meddelelser; tallet er kvaliteten, 0 til 9, under 3 tvivlsomt.",
+  "Decoded from the average of several periods (the digit; * for 10 or more).": "Afkodet fra gennemsnittet af flere perioder (tallet; * for 10 eller flere).",
+  "Decoded by the VHF pass.": "Afkodet af VHF-gennemløbet."
  }
 }
