@@ -23,6 +23,7 @@
         <li><a href="#screen">The screen</a></li>
         <li><a href="#easypal">EasyPal mode: pictures, files, messages and forms</a></li>
         <li><a href="#ft8">FT8 and FT4</a></li>
+        <li><a href="#psk">PSK31 and PSK63</a></li>
         <li><a href="#log">The station log</a></li>
         <li><a href="#offline">Offline use and installing</a></li>
         <li><a href="#trouble">Troubleshooting</a></li>
@@ -54,7 +55,7 @@
     <section class="panel wide" id="screen">
       <h2>2. The screen</h2>
       <ul>
-        <li><b>Mode tabs</b> (EasyPal, FT8, FT4): one mode has the radio at a time. You can't switch while transmitting.</li>
+        <li><b>Mode tabs</b> (EasyPal, FT8, FT4, PSK): one mode has the radio at a time. You can't switch while transmitting.</li>
         <li><b>The header pills:</b> your callsign (red until it is set), the dial frequency and band when CAT reports it (dashed if you picked it by hand, without CAT), RX or TX (red while on the air), and whether the mode is ready.</li>
         <li><b>Receive:</b> <b>Start listening</b> opens the sound card. Until then nothing is decoded.</li>
         <li><b>Waterfall:</b> the radio's audio from 0 to 3 kHz, newest at the top. Hover over it to see the frequency. If it is too dark or washed out, move <b>Gain</b> and <b>Zero</b> beside Start listening (as WSJT-X's): Zero makes it all brighter or darker, Gain makes weak signals stand out more. <b>Auto</b> keeps the band noise a dark blue however loud the radio's audio is.</li>
@@ -161,19 +162,48 @@
       </ul>
     </section>
 
+    <section class="panel wide" id="psk">
+      <h2>5. PSK31 and PSK63</h2>
+      <p>Keyboard-to-keyboard QSOs: you type, the other station reads it as you send it, and the other way round. The modem is fldigi's, so the page works with fldigi and every other PSK31 program. <b>PSK31</b> (31 baud, about 50 words a minute) is the usual one; <b>PSK63</b> is twice as fast and <b>PSK125</b> four times, for stronger signals. Pick it under <b>Mode</b>; both stations must use the same.</p>
+      <h3>Getting on the band</h3>
+      <ol>
+        <li>Tune the radio to a PSK31 frequency, such as 14.070 MHz on 20 m or 7.070 MHz on 40 m, in USB (or USB-D / DATA) with a wide filter, and turn off noise reduction and processing.</li>
+        <li>Press <b>Start listening</b>. PSK31 signals are the narrow stripes on the waterfall, often a dozen or more side by side.</li>
+        <li>Click a stripe. The receiver tunes there and looks for the signal within 25 Hz of the click; with <b>AFC</b> on it then follows the signal if it drifts. What it sends prints in <b>Received</b>.</li>
+      </ol>
+      <h3>Reading the signal</h3>
+      <ul>
+        <li>The <b>bar</b> is fldigi's signal quality, 0 to 100, with the squelch level marked in red. It turns green when it is over the level and text prints, and the <b>DCD</b> lamp lights.</li>
+        <li><b>Squelch</b> keeps noise from printing as random letters. Raise the slider if junk prints between transmissions; lower it, or untick Squelch, for a very weak signal.</li>
+        <li><b>S/N</b> is the signal to noise ratio. In PSK31, <b>IMD</b> says how clean the other station's signal is: −25 dB or lower is good; −20 dB or worse means they are overdriving their transmitter, and a polite "your IMD is −18 dB" helps them. In PSK63 and PSK125 the page shows how clean the phase is instead (100% is perfect).</li>
+      </ul>
+      <h3>Sending</h3>
+      <p>Type in the <b>Transmit</b> box, then press <b>Send</b> (or Ctrl+Enter). The page sends it as fldigi does: about a second of preamble so the other station's receiver locks on, your text, and a short tail. What you send appears in red in Received as it goes out, and leaves the Transmit box; anything you type while transmitting stays there for your next over. <b>Stop</b> (or Esc) cuts the transmission at once. You can type your whole over before sending; at PSK31 speed a line of text takes about 10 seconds.</p>
+      <p>You transmit where you receive, so you answer a station on its own frequency. To transmit somewhere else, tick <b>Split</b> and set <b>TX</b>: the waterfall then shows RX in green and TX in red.</p>
+      <p><b>CQ</b> puts "CQ CQ CQ de (your call)" twice, ending "pse k", in the Transmit box and sends it. Callsigns in Received are underlined: click one to put it in the <b>Call</b> box. The button beside CQ then types "K1ABC de (your call)" into the Transmit box, to start your answer.</p>
+      <h3>Logging a QSO</h3>
+      <p>Fill in the <b>QSO</b> box (Call, Name if they gave it, the RST reports, 599 by default) and press <b>Log QSO</b>. It goes into the station log as MODE PSK with SUBMODE PSK31, PSK63 or PSK125, as ADIF files it. The frequency logged is the radio's dial plus the audio frequency of the signal, which is where the station really was on the band; without CAT or a dial picked in FT8's band list, it is left blank.</p>
+      <h3>Tips</h3>
+      <ul>
+        <li>Keep the TX level low: PSK31 needs only a few watts, and an overdriven signal is wide and hard to copy (bad IMD). Set it with <b>Tune</b> and the radio's ALC as in <a href="#start">Getting started</a>.</li>
+        <li><b>Decode a recording</b> under the QSO box decodes a WAV at the RX frequency.</li>
+        <li>Lower case is faster than capitals in PSK31: "cq cq de K1ABC" goes out quicker than "CQ CQ DE K1ABC".</li>
+      </ul>
+    </section>
+
     <section class="panel wide" id="log">
-      <h2>5. The station log</h2>
-      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4, with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
+      <h2>6. The station log</h2>
+      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4, PSK ones as PSK / PSK31 (or PSK63, PSK125), with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
       <p>The log, received files and settings live in this browser on this computer. Clearing the browser's site data removes them, so export the log now and then.</p>
     </section>
 
     <section class="panel wide" id="offline">
-      <h2>6. Offline use and installing</h2>
+      <h2>7. Offline use and installing</h2>
       <p>After the first visit the page keeps a copy of itself, so it opens without an internet connection: useful in the field or during an emergency net. Everything works offline except hybrid mode. In Chrome and Edge, <b>Install app</b> in the header puts it on your computer like any other program; in Safari use Share → Add to Dock (or Add to Home Screen).</p>
     </section>
 
     <section class="panel wide" id="trouble">
-      <h2>7. Troubleshooting</h2>
+      <h2>8. Troubleshooting</h2>
       <dl class="faq">
         <dt>The sound card list only says "Default"</dt>
         <dd>The browser shows device names only after you allow the microphone: press Start listening and allow it. If the radio's audio device is missing, check it is plugged in; the list updates by itself.</dd>

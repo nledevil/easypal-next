@@ -97,3 +97,14 @@ OUT=$PWD/build-wasm bash modes/<id>/build.sh   # -> build-wasm/<id>.mjs + <id>.w
 ```
 
 They go into `build-wasm/` beside hamdrm, so the dev server (`web/serve.mjs`) serves them at `/wasm/<id>.mjs`, and `scripts/deploy-web.sh` and CI ship every `.mjs` and `.wasm` found there. Vendored files are copied in unchanged, at their original paths; anything a mode needs changed lives in its own `modes/<id>/` folder instead. If a modem needs FFTW, use the one `wasm/build-fftw.sh` builds.
+
+### PSK (`modes/psk/`)
+
+fldigi 4.2.13's PSK modem (`src/psk/psk.cxx` and what it needs, vendored unchanged: see `../third_party/fldigi/VENDORED.md`) built into `psk.mjs` + `psk.wasm` (100 KB). The shim replaces the rest of fldigi:
+
+- `shim/`: headers that stand in for fldigi's: `modem.h` (the base class, with only what PSK uses), `fldigi_shim.h` (the settings `progdefaults` and `progStatus` with fldigi's defaults, and the GUI calls such as `put_rx_char`, `put_Status1`, `get_tx_char`), `waterfall.h`, `viewpsk.h` (fldigi's multi-channel browser, a no-op), and empty `main.h`, `fl_digi.h`, `trx.h`, `configuration.h`, `status.h` and so on that include it.
+- `psk_shim.cpp`: their definitions. The modem base class follows `src/trx/modem.cxx` (frequency, TX frequency and lock, the quality average); `ModulateXmtr` collects the samples. The waterfall is only its spectrum: an 8192-point FFT at 8 kHz each 512 samples, read as 1 Hz bins as fldigi's `processFFT` does, which `pskeval` reads to find a signal after a click.
+- `psk_engine.cpp`: a receiver (`PskReceiver`) and the encoder (`psk_encode`) at 48 kHz. The modem runs at 8 kHz as in fldigi; the engine resamples by 6 both ways with a 241-tap windowed-sinc FIR (cut-off 3.5 kHz) and hands the receiver 512-sample blocks, as fldigi's sound loop does. fldigi's modems share their frequency (`modem::frequency` is static), so encoding saves and restores the receiver's.
+- `psk_wasm.cpp`: the Embind API (`Receiver`, `encode`), documented at its top.
+
+`node web/test/psk.test.mjs` tests it from the page's side.
