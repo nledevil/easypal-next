@@ -24,6 +24,16 @@
 //       pcm: Float32Array, 48 kHz, this piece; starts: Int32Array, for each byte the sample (from the
 //       start of this piece) where its first symbol starts
 //   r.txEnd();                       // drop it (after Stop)
+//   r.picture();                     // the picture being (or last) received:
+//                                    // { serial, active, done, cut, color, avatar, w, h, rows }
+//   r.pictureRows(from);             // Uint8Array: RGB bytes of rows from..rows-1
+//   r.canPicture();                  // the submode sends pictures (THOR 11, 16, 22, 32, 44, 56)
+//   r.pictureStart(rgbUint8Array, sizeIndex, color, 1500);
+//                                    // a picture over, fldigi's size sizeIndex (0 59x74, 1 120x150,
+//                                    // 2 240x300, 3 160x120, 4 320x240, 5 640x480); returns its
+//                                    // length at 48 kHz, 0 if the submode has no pictures
+//   r.picturePull(maxSamples);       // Float32Array: its next piece at 48 kHz; empty at the end
+//   r.pictureEnd();                  // drop it
 //   r.delete();
 //
 // Bytes, not strings: THOR and DominoEX carry 8 bits (fldigi sends UTF-8 that way), and a
@@ -133,6 +143,33 @@ public:
 		return out;
 	}
 
+	val picture() const
+	{
+		ThorCore::Picture p = core_.picture();
+		val o = val::object();
+		o.set("serial", p.serial);
+		o.set("active", p.active);
+		o.set("done", p.done);
+		o.set("cut", p.cut);
+		o.set("color", p.color);
+		o.set("avatar", p.avatar);
+		o.set("w", p.w);
+		o.set("h", p.h);
+		o.set("rows", p.rows);
+		return o;
+	}
+	val pictureRows(int from) const { return bytes(core_.pictureRows(from)); }
+	bool canPicture() const { return core_.canPicture(); }
+	double pictureStart(val rgb, int sizeIndex, bool color, double hz)
+	{
+		std::vector<uint8_t> in = emscripten::convertJSArrayToNumberVector<uint8_t>(rgb);
+		static const int dims[6][2] = { { 59, 74 }, { 120, 150 }, { 240, 300 }, { 160, 120 }, { 320, 240 }, { 640, 480 } };
+		if (sizeIndex < 0 || sizeIndex > 5 || in.size() < (size_t)dims[sizeIndex][0] * dims[sizeIndex][1] * 3) return 0;
+		return (double)core_.pictureStart(in.data(), sizeIndex, color, hz);
+	}
+	val picturePull(double max) { return floats(core_.picturePull((size_t)max)); }
+	void pictureEnd() { core_.pictureEnd(); }
+
 private:
 	ThorCore core_;
 };
@@ -159,6 +196,12 @@ EMSCRIPTEN_BINDINGS(thor)
 		.function("encode", &Thor::encode)
 		.function("txStart", &Thor::txStart)
 		.function("txAdd", &Thor::txAdd)
-		.function("txEnd", &Thor::txEnd);
+		.function("txEnd", &Thor::txEnd)
+		.function("picture", &Thor::picture)
+		.function("pictureRows", &Thor::pictureRows)
+		.function("canPicture", &Thor::canPicture)
+		.function("pictureStart", &Thor::pictureStart)
+		.function("picturePull", &Thor::picturePull)
+		.function("pictureEnd", &Thor::pictureEnd);
 	emscripten::constant("sampleRate", 48000);
 }

@@ -30,6 +30,7 @@
         <li><a href="#mfsk">MFSK (MFSK16)</a></li>
         <li><a href="#olivia">Olivia and Contestia</a></li>
         <li><a href="#thor">THOR and DominoEX</a></li>
+        <li><a href="#kbd-pictures">Pictures in MFSK and THOR</a></li>
         <li><a href="#mt63">MT63</a></li>
         <li><a href="#hell">Hell (Feld Hell)</a></li>
         <li><a href="#fsq">FSQ and IFKP</a></li>
@@ -359,7 +360,7 @@
       <ul>
         <li>MFSK sends full power all the time: set the level with <b>Tune</b>, and run your radio below its rating if it gets hot.</li>
         <li>Transmissions wait for a clear channel when "wait while busy" is on in Station setup (an MFSK signal heard in the last few seconds counts as busy), and get the waterfall text before and your callsign in Morse after when those are on.</li>
-        <li>MFSK pictures (fldigi's picture mode) are not supported: text only.</li>
+        <li><b>Pictures</b>, as fldigi sends them: see <a href="#kbd-pictures">Pictures in MFSK and THOR</a>.</li>
       </ul>
     </section>
 
@@ -414,6 +415,17 @@
       <ul>
         <li>THOR and DominoEX send full power all the time: set the level with <b>Tune</b>, and run your radio below its rating if it gets hot.</li>
         <li>Transmissions wait for a clear channel when "wait while busy" is on in Station setup (a THOR or DominoEX signal heard in the last few seconds counts as busy), and get the waterfall text before and your callsign in Morse after when those are on.</li>
+      </ul>
+    </section>
+
+    <section class="panel wide" id="kbd-pictures">
+      <h2>Pictures in MFSK and THOR</h2>
+      <p>fldigi can send a small picture in the middle of an MFSK or THOR QSO, and EasyPal Next does too, with fldigi's own modem code, so pictures go both ways between the two.</p>
+      <ul>
+        <li><b>Receiving</b> needs nothing: when the other station sends one, its header prints (<i>Sending Pic:120x150C;</i> in MFSK, <i>pic%M</i> in THOR) and the picture draws itself in the received text, line by line. Click it to see it larger. When it ends (or is cut short) it goes in <b>Received</b>, named by the submode and the UTC time (<code>MFSK16_20261208_1405Z.png</code>), with the sender's call when "de" and a call came before it (else the one in the Call box), and in the station log. A THOR station's avatar (59 × 74) shows in the text but is not saved.</li>
+        <li><b>Sending</b>: <b>Picture…</b> beside the TX buttons opens a row: pick a picture, its size (fldigi's: 59 × 74 to 640 × 480; it is cropped to fit, not stretched), <b>colour</b> or <b>grey</b> (a third of the time), and in MFSK the <b>speed</b> (X1, X2 and X4: X2 and X4 take a half and a quarter of the time but need a stronger signal). The note gives the time on the air; a 120 × 150 colour picture takes a little over a minute in MFSK16 at X1. <b>Send picture</b> waits for a clear channel as text does, with the RSID, waterfall text and CW ID when those are on; <b>Stop</b> ends it. Under a received file, <b>send as picture</b> makes it the one to send.</li>
+        <li>MFSK sends pictures in MFSK16, 32, 64 and 128, and receives them in any submode. THOR sends them in THOR 11, 16, 22, 32, 44 and 56 (not THOR 25, whose header fldigi decodes only after the picture has started) and receives them in the same; DominoEX has none.</li>
+        <li>A picture is an analog signal, like SSTV: noise shows as speckle, and a fade loses lines rather than the whole picture. fldigi's THOR receiver often starts a picture a little early (its window has a phase control to move it back); here the start is found from the sync tone, so it lines up by itself.</li>
       </ul>
     </section>
 

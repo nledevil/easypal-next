@@ -13,6 +13,10 @@
 //   {type:'txStart', id, hz}                 -> result: true; a streamed transmission starts
 //   {type:'txAdd', id, text, minSamples, finish}   -> result: {pcm, starts}, its next piece
 //   {type:'txEnd'}                           the streamed transmission is over (or was stopped)
+//   {type:'picTx', id, rgb, w, h, color, hz}   -> result: the length (48 kHz) of a picture over
+//                                            (fldigi's), 0 if the submode sends none
+//   {type:'picPull', id, max}                -> result: {pcm: Int16Array}, its next piece (empty: the end)
+//   {type:'picEnd'}                          drop it
 //   {type:'rx', samples}                     audio from a recording, decoded as live audio is
 //   {type:'push', id, samples}               -> result: {text, sec, freq, metric, snr, err} (audio
 //                                               not from the sound card: a test signal)
@@ -20,7 +24,9 @@
 //   {type:'rx', text, sec, freq, metric, snr, err}   after each block heard: text decoded (may be
 //                                            ''), the other station's idle text heard (sec), the
 //                                            receiver's frequency, signal metric 0-100, fldigi's
-//                                            s/n (dB) and THOR's err (%), null when not shown
+//                                            s/n (dB) and THOR's err (%), null when not shown; pic:
+//                                            a picture's new rows (../keyboard/pictures-core.js
+//                                            PictureFeed) or null
 //   {type:'result', id, result} | {type:'error', id, message}
 //   {type:'failed', message}                 the modem did not load
 import createThor from '../../wasm/thor.mjs';
@@ -86,6 +92,17 @@ function handle(e) {
       }
       case 'txEnd':
         modem.txEnd();
+        break;
+      case 'picTx':
+        postMessage({ type: 'result', id: m.id, result: modem.pictureStart({ rgb: m.rgb, w: m.w, h: m.h, color: m.color, hz: m.hz }) });
+        break;
+      case 'picPull': {
+        const pcm = modem.picturePull(m.max);
+        postMessage({ type: 'result', id: m.id, result: { pcm } }, [pcm.buffer]);
+        break;
+      }
+      case 'picEnd':
+        modem.pictureEnd();
         break;
       case 'rx':
         heard(m.samples);

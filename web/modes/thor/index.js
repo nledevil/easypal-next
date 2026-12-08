@@ -11,7 +11,8 @@ import { SAMPLE_RATE, setWaterfallMarks } from '../../audio.js';
 import { $ } from '../../ui.js';
 import { keyboardMode } from '../keyboard/panel.js';
 import { qsoProblem } from '../keyboard/text.js';
-import { modeName, isDominoex, timing, airtime, sendable, prepare, cqText, callDeText, qsoEntry } from './thor-core.js';
+import { keyboardPictures } from '../keyboard/pictures.js';
+import { modeName, isDominoex, timing, airtime, sendable, prepare, cqText, callDeText, qsoEntry, canSendPicture, pictureAirtime } from './thor-core.js';
 
 const IDLE_SAMPLES = Math.round(0.25 * SAMPLE_RATE);   // idle sent at a time while the box is empty
 const sub = () => settings.thorSubmode;
@@ -74,7 +75,7 @@ const kb = keyboardMode({
     showFec();
   },
   activate() { showMarks(); },
-  deactivate() { kb.worker.post({ type: 'stop' }); },
+  deactivate() { kb.worker.post({ type: 'stop' }); pics.stop(); },
   waterfallClick,
   // "Wait while busy": a THOR or DominoEX signal over the squelch for a second, in the last 3 s.
   signalPresent: () => performance.now() - lastSignal < 3000,
@@ -86,6 +87,17 @@ const kb = keyboardMode({
   },
 });
 export default kb;
+
+// Pictures (../keyboard/pictures.js), as fldigi sends them in THOR: received in any THOR submode,
+// sent in those fldigi sends them in, but THOR 25 (see thor-core.js).
+const pics = keyboardPictures(kb, {
+  label: () => modeName(sub()),
+  canSend: () => canSendPicture(sub()),
+  whyNot: () => `${modeName(sub())} sends no pictures here: THOR 11, 16, 22, 32, 44 and 56 do (not THOR 25, nor DominoEX).`,
+  airtime: (c) => pictureAirtime(c, sub()),
+  hz: () => settings.thorFreq,
+  tuning: () => ({ submode: settings.thorSubmode, hz: settings.thorFreq, fec: settings.thorFec }),
+});
 
 // What goes out while idle: our callsign, as fldigi users set their secondary text.
 const secText = () => (settings.callsign ? `${settings.callsign.toUpperCase()} ` : '');
@@ -101,8 +113,9 @@ const sendFreq = () => kb.worker.post({ type: 'freq', hz: settings.thorFreq });
 let lastSignal = 0;
 let aboveSince = null;
 let idleText = '';
-function onRx({ text, sec, metric, snr, err }) {
-  if (text) kb.addText('rx', text);
+function onRx({ text, sec, metric, snr, err, pic }) {
+  if (text) { kb.addText('rx', text); pics.heard(text); }
+  pics.show(pic);
   const level = $('thor-level');
   level.value = metric;
   level.title = `Signal metric ${Math.round(metric)} of 100 (what the squelch compares; noise alone reads up to about 27 in THOR)`;
@@ -146,7 +159,7 @@ function showFec() {
 onSettingsChange((c) => {
   if (['thorSubmode', 'thorReverse', 'thorSquelch', 'thorSquelchLevel', 'dominoexSquelchLevel', 'thorFec', 'callsign'].some((k) => k in c)) sendConfig();
   if ('thorFreq' in c) sendFreq();
-  if ('thorSubmode' in c) { kb.setHeading(modeName(sub())); showFec(); idleText = ''; $('thor-sec').textContent = '–'; }
+  if ('thorSubmode' in c) { kb.setHeading(modeName(sub())); showFec(); idleText = ''; $('thor-sec').textContent = '–'; pics.refresh(); }
   if ('thorSubmode' in c || 'thorFec' in c) kb.showTxNote();
   if ('thorSubmode' in c || 'thorFreq' in c) showMarks();
 });

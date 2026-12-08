@@ -8,6 +8,8 @@
 // below the noise you can hear. The receiver finds the symbol timing itself; it must be tuned to
 // within about half a tone spacing, and the AFC holds it there.
 
+import { PictureFeed } from '../keyboard/pictures-core.js';
+
 export const PCM_SCALE = 29000;   // peak of the transmitted audio, as FT8's
 
 // fldigi's submodes (mfsk::mfsk in mfsk.cxx): modem rate, tones, samples a symbol, bits a symbol,
@@ -63,6 +65,24 @@ export function airtime(text, id) {
   const stop = 2 * (Math.floor(s.rate * 100 / 1000 / s.symlen) + 1);
   const symbols = Math.floor(((2 * s.preamble) % s.symbits + 2 * a) / s.symbits) + Math.floor(2 * stop / s.symbits);
   return symbols * s.symlen / s.rate;
+}
+
+// ---------------------------------------------------------------- pictures
+// fldigi sends MFSK pictures in these submodes (its CAP_IMG), and receives them in any.
+export const PICTURE_SUBMODES = ['MFSK16', 'MFSK32', 'MFSK64', 'MFSK128'];
+export const canSendPicture = (id) => PICTURE_SUBMODES.includes(submode(id).id);
+
+// fldigi's header before a picture: its size, C for colour, p4 or p2 for the faster speeds (fewer
+// samples a pixel).
+export const pictureHeader = ({ w, h, color, spp = 8 }) => `\nSending Pic:${w}x${h}${color ? 'C' : ''}${spp === 8 ? '' : `p${spp}`};`;
+
+// Seconds on the air for a picture over, as fldigi's transmitter sends it: the over's start, the
+// header, a flush (the preamble's zero bits), 44 ms of the lowest tone, the picture (spp samples at
+// 8000 Hz a byte: three a pixel in colour, one in grey), another flush, and the over's end.
+export function pictureAirtime({ w, h, color, spp = 8 }, id) {
+  const s = submode(id);
+  const flush = Math.ceil(2 * s.preamble / s.symbits) * s.symlen / s.rate;
+  return airtime(pictureHeader({ w, h, color, spp }), id) + 2 * flush + 352 / 8000 + w * h * (color ? 3 : 1) * spp / 8000;
 }
 
 // ---------------------------------------------------------------- what can be sent
@@ -134,6 +154,7 @@ export class MfskModem {
     this.r = new m.Mfsk();
     this.cfg = { submode: DEFAULT_SUBMODE, reverse: false, afc: true, squelch: true, squelchLevel: 5 };
     this.rx = new RxText();
+    this.pics = new PictureFeed(this.r);
     this.configure({});
   }
 
@@ -162,10 +183,11 @@ export class MfskModem {
   // decoder's; the squelch compares it with the level) and fldigi's s/n (dB).
   stats() { return { freq: this.r.frequency(), metric: this.r.metric(), snr: this.r.snr() }; }
 
-  // 48 kHz audio in; out: the text decoded from it, and the receiver's state.
+  // 48 kHz audio in; out: the text decoded from it, the receiver's state, and pic: what came of a
+  // picture being received (PictureFeed's update, ../keyboard/pictures-core.js), or null.
   push(samples) {
     const text = this.rx.add(this.r.push(samples));
-    return { text, ...this.stats() };
+    return { text, ...this.stats(), pic: this.pics.update() };
   }
 
   // Forget what was heard (after our own transmission).
@@ -202,6 +224,15 @@ export class MfskModem {
     return { pcm: toPcm(f), starts: first.map((b) => (b < 0 ? -1 : starts[b])) };
   }
   txEnd() { this.r.txEnd(); }
+
+  // A picture over (fldigi's "Send image"): rgb, three bytes a pixel, w x h; color or grey; spp 8,
+  // 4 or 2 (X1, X2, X4); on hz. pictureStart makes it and returns its length at 48 kHz (0: the
+  // submode sends no pictures); picturePull(max) gives its next piece, Int16Array at 48 kHz,
+  // empty at the end; pictureEnd drops it.
+  canPicture() { return this.r.canPicture(); }
+  pictureStart({ rgb, w, h, color = true, spp = 8, hz = 1500 }) { return this.r.pictureStart(rgb, w, h, !!color, spp, hz); }
+  picturePull(max) { return toPcm(this.r.picturePull(max)); }
+  pictureEnd() { this.r.pictureEnd(); }
 
   delete() { this.r.delete(); }
 }

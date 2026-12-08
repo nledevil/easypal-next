@@ -88,11 +88,38 @@ public:
 	void txStart(double hz);
 	std::vector<float> txAdd(const std::string &bytes, size_t minSamples, bool finish, std::vector<long> *starts);
 	void txEnd();
+
+	// ------------------------------------------------------------ pictures (fldigi's MFSK pictures)
+	// Received: fldigi's receiver, on a header in the text ("Pic:WxH;", "Pic:WxHC;" in colour,
+	// "p4;" or "p2;" before the ";" at two or four times the speed), receives the picture that
+	// follows into its picture window (fldigi/mfsk-pic.cxx's buffer). serial: pictures started;
+	// active: being received; done: received to its end; cut: the receiver was reset before its
+	// end; rows: rows with any pixel set (the last may be partly set). pictureRows(from): the RGB
+	// bytes (three a pixel) of rows from..rows-1.
+	struct Picture { int serial; bool active, done, cut, color; int w, h, rows; };
+	Picture picture() const;
+	std::string pictureRows(int from) const;
+	// Sending: fldigi sends pictures in MFSK16, 32, 64 and 128 (its CAP_IMG). pictureStart makes
+	// the whole over at the modem's rate (fldigi's preamble, the header, the picture at spp samples
+	// a pixel: 8, 4 or 2; the end), for W x H RGB pixels, in colour or grey, on hz; it returns the
+	// over's length at 48 kHz. picturePull: the next piece of it at 48 kHz, at most max samples;
+	// empty at the end. pictureEnd: drop it.
+	bool canPicture() const;
+	size_t pictureStart(const uint8_t *rgb, int w, int h, bool color, int spp, double hz);
+	std::vector<float> picturePull(size_t max);
+	void pictureEnd();
 private:
 	struct Tx;                         // a transmitter: fldigi's modem and the resampler after it
 	MfskConfig cfg_;
 	std::unique_ptr<modem> rx_;
 	std::unique_ptr<Tx> tx_;           // the streamed transmission
+	std::unique_ptr<Tx> picTx_;        // a picture being sent
+	std::vector<float> picOut_;        // its over at the modem's rate
+	size_t picPos_ = 0;                // put out so far
+	bool picTail_ = false;             // the resampler's tail put out
+	mutable int picColorSerial_ = 0;   // picture(): the received picture's colour, found so far
+	mutable int picColorScanned_ = 0;
+	mutable bool picColor_ = false;
 	std::unique_ptr<Resampler> dec_;   // 48 kHz to the modem rate
 	std::vector<double> bufIn_;
 	std::vector<double> heard_;        // the last seconds of audio at the modem's rate (searchNear)

@@ -134,3 +134,38 @@ void modem::ModulateXmtr(double *buffer, int len)
 // ---------------------------------------------------------------- waterfall
 static waterfall theWaterfall;
 waterfall *wf = &theWaterfall;
+
+// ---------------------------------------------------------------- picture.h
+// fldigi's picture widget, as a buffer: mfsk-pic.cxx's receive window draws into one (picRx), and
+// the core reads it (MfskCore::picture()).
+void picture::size(int W, int H)
+{
+	width = W;
+	height = H;
+	serial++;
+	active = true;
+	done = cut = false;
+	clear();
+}
+
+void picture::clear()
+{
+	rgb.assign((size_t)width * height * 3, 0);
+	extent = 0;
+}
+
+void picture::pixel(unsigned char data, int pos)
+{
+	if (pos < 0 || (size_t)pos >= rgb.size()) return;
+	rgb[(size_t)pos] = data;
+	if (pos + 1 > extent) extent = pos + 1;
+}
+
+int picture::save_png(const char *, bool, const char *)
+{
+	if (active) done = true;
+	active = false;
+	return 0;
+}
+
+void start_tx() {}

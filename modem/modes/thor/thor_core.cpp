@@ -145,10 +145,17 @@ void ThorCore::applySettings()
 
 void ThorCore::makeReceiver(double hz)
 {
+	// A picture being received is cut short.
+	::picture *pic = thorRxPicture();
+	if (pic->active) {
+		pic->active = false;
+		pic->cut = true;
+	}
 	rx_.reset();
 	wf->setCarrier((int)lround(hz));
 	trx_state = STATE_RX;
 	rx_.reset(newModem(cfg_.mode));   // init(): the reverse from the waterfall, set_freq(wf->Carrier())
+	thorPicSetReceiver(rx_.get());
 	dec_.reset(new Resampler(48000, rx_->get_samplerate()));
 	buf_.clear();
 	shim::rxText.clear();
@@ -286,4 +293,89 @@ std::vector<float> ThorCore::txAdd(const std::string &bytes, size_t minSamples, 
 	std::vector<float> pcm = addTx(*tx_, bytes, minSamples, finish, starts);
 	if (finish) tx_.reset();
 	return pcm;
+}
+
+// ---------------------------------------------------------------- pictures
+ThorCore::Picture ThorCore::picture() const
+{
+	const ::picture *pic = thorRxPicture();
+	Picture p = { pic->serial, pic->active, pic->done, pic->cut, pic->color, pic->avatar, pic->width, pic->height, 0 };
+	const int rowBytes = 3 * p.w;
+	p.rows = rowBytes ? std::min(p.h, (pic->extent + rowBytes - 1) / rowBytes) : 0;
+	return p;
+}
+
+std::string ThorCore::pictureRows(int from) const
+{
+	const ::picture *pic = thorRxPicture();
+	Picture p = picture();
+	if (from < 0 || from >= p.rows) return std::string();
+	return std::string(pic->rgb.begin() + (size_t)from * 3 * p.w, pic->rgb.begin() + (size_t)p.rows * 3 * p.w);
+}
+
+// fldigi's CAP_IMG, less THOR 25: there fldigi's receiver reads the header (its long-constraint
+// code decodes late) only after the picture has started, so a picture sent can't be received.
+bool ThorCore::canPicture() const
+{
+	const ModeDef *d = findMode(cfg_.mode);
+	return d && !d->dominoex && d->mode != MODE_THOR25 && (rx_->get_cap() & modem::CAP_IMG);
+}
+
+size_t ThorCore::pictureStart(const uint8_t *rgb, int sizeIndex, bool color, double hz)
+{
+	pictureEnd();
+	if (!canPicture() || sizeIndex < 0 || sizeIndex > 5) return 0;
+	// fldigi's header letters, as its Xmt button picks them (cb_thorpicTransmit), on a line of
+	// their own.
+	static const char COLOUR[] = "TMPSLV", GREY[] = "tmpslF";
+	std::string header = "\npic% ";
+	header[5] = color ? COLOUR[sizeIndex] : GREY[sizeIndex];
+	const double rxHz = modem::frequency;
+	picTx_ = startTx(cfg_, hz);
+	modem::frequency = hz;   // send_image() sends on the modem's frequency
+	thorPicSetImage(rgb, sizeIndex);
+	static_cast<thor *>(picTx_->m.get())->thor_send_image(header, !color);
+	shim::txOut.clear();
+	shim::txTaken.clear();
+	shim::txQueue.clear();
+	shim::txBase = 0;
+	shim::txIdle = false;
+	shimSetTxFrequency(hz);
+	for (int guard = 0; guard < 1000; guard++)
+		if (picTx_->m->tx_process() < 0) break;   // the start, the picture, the end
+	modem::frequency = rxHz;
+	picOut_.assign(shim::txOut.begin(), shim::txOut.end());
+	shim::txOut.clear();
+	shim::txOut.shrink_to_fit();
+	shim::txTaken.clear();
+	return (size_t)ceil((double)picOut_.size() * 48000 / picTx_->m->get_samplerate());
+}
+
+std::vector<float> ThorCore::picturePull(size_t max)
+{
+	if (!picTx_ || picTail_) return {};
+	const int sr = picTx_->m->get_samplerate();
+	std::vector<double> y;
+	size_t take = std::min(picOut_.size() - picPos_, (size_t)((double)max * sr / 48000));
+	if (take) {
+		std::vector<double> x(picOut_.begin() + picPos_, picOut_.begin() + picPos_ + take);
+		picTx_->up->process(x.data(), x.size(), y);
+		picPos_ += take;
+	}
+	if (picPos_ >= picOut_.size()) {
+		picTx_->up->flush(y);
+		picTail_ = true;
+	}
+	std::vector<float> pcm(y.size());
+	for (size_t i = 0; i < y.size(); i++) pcm[i] = (float)(y[i] * TX_SCALE);
+	return pcm;
+}
+
+void ThorCore::pictureEnd()
+{
+	picTx_.reset();
+	picOut_.clear();
+	picOut_.shrink_to_fit();
+	picPos_ = 0;
+	picTail_ = false;
 }

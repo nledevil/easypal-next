@@ -1,5 +1,6 @@
 // Stands in for FLTK's FL/Fl_Shared_Image.H and Fl::awake(), which thor.h and thor.cxx use for
-// THOR's pictures and avatar (left out here: no image is ever loaded, so none is ever sent).
+// THOR's pictures and avatar (no file is ever loaded here: the pictures sent come from the core,
+// and no avatar is sent).
 #pragma once
 
 class Fl_Group;

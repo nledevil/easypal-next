@@ -39,6 +39,7 @@ class ShimMfsk : public mfsk {
 public:
 	explicit ShimMfsk(trx_mode m) : mfsk(m) {}
 	int symbolSamples() const { return symlen; }
+	void setTxSpp(int spp) { TXspp = spp; }
 };
 
 // fldigi's transmitter writes cosines of amplitude 1; the filter's ringing adds a little.
@@ -157,6 +158,11 @@ void MfskCore::applySettings()
 
 void MfskCore::makeReceiver(double hz)
 {
+	// A picture being received is cut short.
+	if (picRx && picRx->active) {
+		picRx->active = false;
+		picRx->cut = true;
+	}
 	rx_.reset();
 	const Submode &s = submodeOf(cfg_.submode);
 	rx_.reset(new ShimMfsk(s.mode));
@@ -420,4 +426,109 @@ std::vector<float> MfskCore::txAdd(const std::string &bytes, size_t minSamples, 
 	std::vector<float> pcm = run(*tx_, bytes, minSamples, finish, starts);
 	if (finish) tx_.reset();
 	return pcm;
+}
+
+// ---------------------------------------------------------------- pictures
+MfskCore::Picture MfskCore::picture() const
+{
+	Picture p = { 0, false, false, false, false, 0, 0, 0 };
+	if (!picRx) return p;
+	p.serial = picRx->serial;
+	p.active = picRx->active;
+	p.done = picRx->done;
+	p.cut = picRx->cut;
+	// Colour or grey: fldigi's receiver keeps that only until the next character, but a grey
+	// picture has the same byte in red, green and blue.
+	if (picColorSerial_ != p.serial) {
+		picColorSerial_ = p.serial;
+		picColorScanned_ = 0;
+		picColor_ = false;
+	}
+	for (int &i = picColorScanned_; !picColor_ && i + 2 < picRx->extent; i += 3)
+		picColor_ = picRx->rgb[i] != picRx->rgb[i + 1] || picRx->rgb[i] != picRx->rgb[i + 2];
+	p.color = picColor_;
+	p.w = picRx->width;
+	p.h = picRx->height;
+	const int rowBytes = 3 * p.w;
+	p.rows = rowBytes ? std::min(p.h, (picRx->extent + rowBytes - 1) / rowBytes) : 0;
+	return p;
+}
+
+std::string MfskCore::pictureRows(int from) const
+{
+	Picture p = picture();
+	if (!picRx || from < 0 || from >= p.rows) return std::string();
+	const size_t a = (size_t)from * 3 * p.w, b = (size_t)p.rows * 3 * p.w;
+	return std::string(picRx->rgb.begin() + a, picRx->rgb.begin() + b);
+}
+
+bool MfskCore::canPicture() const { return (rx_->get_cap() & modem::CAP_IMG) != 0; }
+
+size_t MfskCore::pictureStart(const uint8_t *rgb, int w, int h, bool color, int spp, double hz)
+{
+	picTx_ = newTx(hz);
+	picOut_.clear();
+	picPos_ = 0;
+	picTail_ = false;
+	ShimMfsk *m = static_cast<ShimMfsk *>(picTx_->m.get());
+	if (!(m->get_cap() & modem::CAP_IMG) || w <= 0 || h <= 0 || w > 4095 || h > 4095) {
+		picTx_.reset();
+		if (tx_) active_modem = tx_->m.get();
+		return 0;
+	}
+	// As fldigi's picture window: the picture, the speed, then Send colour or grey.
+	mfskPicSetImage(rgb, w, h);
+	setpicture_link(m);
+	m->setTxSpp(spp == 2 || spp == 4 ? spp : 8);
+	if (color) pic_TxSendColor(); else pic_TxSendGrey();
+	shim::txOut.clear();
+	shim::txTaken.clear();
+	shim::txQueue.clear();
+	shim::txFrequency = hz;
+	shim::txIdle = false;
+	active_modem = m;
+	// The preamble, CR STX CR, the header, the picture, CR EOT CR and the flush.
+	for (int guard = 0; guard < 1000; guard++)
+		if (m->tx_process() < 0) break;
+	// The last 10 ms faded out, as a text over's.
+	size_t n = std::min(shim::txOut.size(), (size_t)(picTx_->rate / 100));
+	double *end = shim::txOut.data() + shim::txOut.size() - n;
+	for (size_t i = 0; i < n; i++) end[i] *= 0.5 * (1 + cos(M_PI * (i + 1) / n));
+	picOut_.assign(shim::txOut.begin(), shim::txOut.end());
+	shim::txOut.clear();
+	shim::txOut.shrink_to_fit();
+	shim::txTaken.clear();
+	setpicture_link(static_cast<mfsk *>(rx_.get()));
+	if (tx_) active_modem = tx_->m.get();
+	return (size_t)ceil(((double)picOut_.size() / picTx_->rate + 2 * Resampler::DELAY_S) * 48000);
+}
+
+std::vector<float> MfskCore::picturePull(size_t max)
+{
+	std::vector<double> y;
+	if (!picTx_ || picTail_) return {};
+	const int rate = picTx_->rate;
+	size_t take = std::min(picOut_.size() - picPos_, (size_t)((double)max * rate / 48000));
+	if (take) {
+		std::vector<double> x(picOut_.begin() + picPos_, picOut_.begin() + picPos_ + take);
+		picTx_->up->push(x.data(), x.size(), y);
+		picPos_ += take;
+	}
+	if (picPos_ >= picOut_.size() && !picTail_) {
+		std::vector<double> zeros((size_t)ceil(2 * Resampler::DELAY_S * rate) + 2, 0.0);
+		picTx_->up->push(zeros.data(), zeros.size(), y);
+		picTail_ = true;
+	}
+	std::vector<float> pcm(y.size());
+	for (size_t i = 0; i < y.size(); i++) pcm[i] = (float)(y[i] * TX_SCALE);
+	return pcm;
+}
+
+void MfskCore::pictureEnd()
+{
+	picTx_.reset();
+	picOut_.clear();
+	picOut_.shrink_to_fit();
+	picPos_ = 0;
+	picTail_ = false;
 }

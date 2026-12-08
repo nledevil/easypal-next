@@ -24,3 +24,14 @@ textarea.kbd-tx { width: 100%; box-sizing: border-box; font: 14px/1.45 ui-monosp
 .kbd-callde { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px) { .kbd-cols { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .kbd-rx { height: 130px; } }
+/* Pictures in MFSK and THOR (pictures.js): received ones in the received pane, small until clicked;
+   the row that picks one to send. */
+.kbd-rx figure.kbd-pic { margin: 4px 0; white-space: normal; }
+.kbd-rx figure.kbd-pic canvas { display: block; max-height: 120px; max-width: 100%; image-rendering: pixelated; cursor: zoom-in; border: 1px solid var(--line); }
+.kbd-rx figure.kbd-pic.big canvas { max-height: none; width: min(100%, 640px); height: auto; cursor: zoom-out; }
+.kbd-rx figure.kbd-pic figcaption { font: 12px/1.3 system-ui, sans-serif; color: var(--muted); }
+.kbd-rx figure.kbd-pic-sent figcaption { color: var(--bad); }
+.kbd-pic-tx { gap: 6px 8px; }
+.kbd-pic-tx input[type=file] { max-width: 210px; }
+.kbd-pic-preview { height: 40px; width: auto; image-rendering: pixelated; border: 1px solid var(--line); }
+.kbd-pic-tx .hint { flex: 1 1 150px; min-width: 130px; }

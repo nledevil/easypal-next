@@ -83,7 +83,10 @@ modem base class and one-line stand-ins for the other headers; `fldigi_shim.h`, 
 Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/mfsk/` (`fldigi/`: the
 modem base class and one-line stand-ins for the other headers, FLTK's among them; `fldigi_shim.h`,
 `fldigi_shim.cpp`). `src/mfsk/mfsk-pic.cxx` (MFSK pictures), which mfsk.cxx includes, is left out:
-`modem/modes/mfsk/fldigi/mfsk-pic.cxx` stands in for it with the few names mfsk.cxx uses, inert.
+`modem/modes/mfsk/fldigi/mfsk-pic.cxx` stands in for it with the names mfsk.cxx uses, written
+afresh without FLTK (2026-12-08): received pictures go into a buffer the page reads row by row, and
+`pic_TxSendColor`/`pic_TxSendGrey` take the picture from the page instead of fldigi's window. The
+shim's `REQ()` calls at once instead of queuing for the GUI thread.
 
 ## THOR (`modem/modes/thor/`)
 
@@ -93,7 +96,7 @@ modem base class and one-line stand-ins for the other headers, FLTK's among them
 - `src/filters/filters.cxx`, `src/include/filters.h` (Hilbert filter, sliding FFT, moving averages), `src/filters/fftfilt.cxx`, `src/include/fftfilt.h`, `src/include/gfft.h`, `src/include/mbuffer.h`, `src/include/complex.h`, `src/misc/misc.cxx`, `src/include/misc.h`, `src/include/globals.h` (the mode numbers)
 - `COPYING`
 
-Not vendored: `src/thor/thor-pic.cxx`, THOR's picture and avatar windows, which `thor.cxx` includes into itself; `modem/modes/thor/fldigi/thor-pic.cxx` stands in for it (THOR pictures are left out).
+Not vendored: `src/thor/thor-pic.cxx`, THOR's picture and avatar windows, which `thor.cxx` includes into itself; `modem/modes/thor/fldigi/thor-pic.cxx` stands in for it, written afresh without FLTK (2026-12-08): received pictures (and avatars) go into a buffer the page reads, lined up on the sync tone automatically where fldigi's window has a hand phase correction, and the page gives the picture to send in place of fldigi's file and size choice. Our own avatar is never sent. The shim's `REQ()` calls at once.
 
 ## DominoEX (`modem/modes/thor/`, with THOR)
 
