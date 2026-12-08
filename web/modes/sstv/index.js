@@ -75,7 +75,7 @@ function onRx(r) {
   }
   if (r.busy && current) {
     shown.lines = r.lines;
-    showRxInfo(`${modeLabel(current.mode)}: ${r.lines} of ${current.height} lines`);
+    showRxInfo(`${modeLabel(current.mode)}: ${r.lines} of ${current.height} lines`, true);
     $('sstv-rx-bar').value = r.lines / current.height;
   }
   for (const d of r.done) {
@@ -104,7 +104,13 @@ function onRx(r) {
   $('sstv-rx-print').disabled = !shown || !shown.lines;
 }
 
-function showRxInfo(text) { $('sstv-rx-info').textContent = text; }
+// A polite live region (index.html): the line count, which changes with each line, is not read out;
+// the picture's start (VIS), end, loss and sender are.
+function showRxInfo(text, counting = false) {
+  const el = $('sstv-rx-info');
+  el.setAttribute('aria-live', counting ? 'off' : 'polite');
+  el.textContent = text;
+}
 
 const pngOf = (canvas) => new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 

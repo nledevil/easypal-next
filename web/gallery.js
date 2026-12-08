@@ -42,7 +42,9 @@ function showInGallery(rec) {
   const time = when.toISOString().slice(0, 16).replace('T', ' ') + 'Z';
   fig.innerHTML = (imgUrl ? `<a class="open" target="_blank"><img alt=""></a>` : '<div class="nofile">file</div>') +
     `<figcaption><b></b><br>de <span></span> · ${time}${rec.freqHz ? ' · ' + formatFrequency(rec.freqHz) : ''}<br>${imgUrl ? '<a class="print" href="#" title="Print this picture, one to a page, with its name, sender, mode, time and frequency">print</a> · ' : ''}<a class="save" download>save</a> · <a class="del" href="#">delete</a></figcaption>`;
-  if (imgUrl) { fig.querySelector('img').src = imgUrl; fig.querySelector('a.open').href = imgUrl; }
+  // alt: the file and its sender, the picture's name for a screen reader (and its link's).
+  if (imgUrl) Object.assign(fig.querySelector('img'), { src: imgUrl, alt: `${rec.name} de ${rec.callsign || '?'}` });
+  if (imgUrl) fig.querySelector('a.open').href = imgUrl;
   fig.querySelector('b').textContent = rec.name;
   fig.querySelector('span').textContent = rec.callsign || '?';
   Object.assign(fig.querySelector('a.save'), { href: url, download: rec.name });

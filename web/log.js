@@ -5,7 +5,7 @@ import { formatFrequency } from './cat.js';
 import { addLog, allLog, clearLog } from './store.js';
 import { toAdif, toCsv } from './log-format.js';
 import { printLog } from './print.js';
-import { $, fmtTime } from './ui.js';
+import { $, fmtTime, disableLink } from './ui.js';
 import { t, plural } from './i18n.js';
 
 export let logEntries = [];
@@ -67,7 +67,7 @@ function renderLog() {
     if (a.href) URL.revokeObjectURL(a.href);
     a.href = URL.createObjectURL(new Blob([text], { type }));
     a.download = file;
-    a.classList.toggle('disabled', !n);
+    disableLink(a, !n);
   };
   link('log-adif', toAdif(logEntries, { myCall: settings.callsign, myGrid: settings.grid }), 'text/plain', `easypal-next-${day}.adi`);
   link('log-csv', toCsv(logEntries), 'text/csv', `easypal-next-${day}.csv`);

@@ -1416,6 +1416,12 @@
   "The beacon picture's size: a bigger picture looks better but takes longer on air": "Размер картинки маяка: бо́льшая картинка выглядит лучше, но дольше идёт в эфире",
   "Picture up to": "Картинка до",
   "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Картинки для маяка, передаются по одной (не более 4; уменьшаются до 320 пикселей)",
-  "Add pictures…": "Добавить картинки…"
+  "Add pictures…": "Добавить картинки…",
+  "Left and right arrows tune by 10 Hz, with Shift by 100 Hz.": "Стрелки влево и вправо перестраивают на 10 Hz, с Shift — на 100 Hz.",
+  "Start tones, seconds": "Стартовые тоны, секунды",
+  "Morse speed, WPM": "Скорость Морзе, WPM",
+  "Waterfall text": "Текст на водопаде",
+  "Beacon every, minutes": "Маяк каждые, минуты",
+  "Beacon preview": "Предпросмотр маяка"
  }
 }

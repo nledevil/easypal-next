@@ -91,7 +91,7 @@ function build() {
     <div class="row"><span class="hint tour-count grow"></span>
     <button type="button" class="secondary tour-back">Back</button>
     <button type="button" class="tour-next">Next</button>
-    <button type="button" class="secondary tour-close" title="End the tour (Esc)">✕</button></div>`;
+    <button type="button" class="secondary tour-close" title="End the tour (Esc)" aria-label="End the tour (Esc)">✕</button></div>`;
   box.querySelector('.tour-back').onclick = () => show(at - 1);
   box.querySelector('.tour-next').onclick = () => (at === steps.length - 1 ? endTour() : show(at + 1));
   box.querySelector('.tour-close').onclick = endTour;

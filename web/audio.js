@@ -16,6 +16,7 @@ export function setAudioMode(m) {
   setWaterfallMarks([]);
   clearRowMarks();
   $('waterfall').parentElement.classList.toggle('clickable', !!m.waterfallClick);
+  showWaterfallKeys();
   if (mic) {
     mic.chan.port1.close();
     mic.chan = new MessageChannel();
@@ -187,7 +188,30 @@ export function setWaterfallMarks(marks) {
   }
 }
 const hzOf = (e) => wfHz(e.offsetX, wf.clientWidth);
-wf.addEventListener('click', (e) => mode?.waterfallClick?.(hzOf(e)));
+wf.addEventListener('click', (e) => { if (!mode?.waterfallClick) return; keyHz = hzOf(e); mode.waterfallClick(keyHz); showWaterfallKeys(); });
+// The keyboard's click: in a mode with waterfallClick the waterfall is a tab stop and a slider (the
+// frequency the mode is tuned to), Left and Right tune by 10 Hz, with Shift by 100 Hz, as a click
+// there would (index.html's #wf-keys says so to a screen reader). It starts from the mode's own
+// frequency (its tuning() hook, as RSID uses), else from where the keys left it.
+let keyHz = 1500;
+function showWaterfallKeys() {
+  const on = !!mode?.waterfallClick;
+  if (!on) { wf.removeAttribute('tabindex'); wf.removeAttribute('role'); ['aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'aria-valuetext'].forEach((a) => wf.removeAttribute(a)); return; }
+  const hz = mode.tuning?.()?.hz;
+  if (Number.isFinite(hz)) keyHz = hz;
+  Object.entries({ tabindex: 0, role: 'slider', 'aria-valuemin': 0, 'aria-valuemax': WF_MAX_HZ, 'aria-valuenow': Math.round(keyHz), 'aria-valuetext': `${Math.round(keyHz)} Hz` })
+    .forEach(([a, v]) => wf.setAttribute(a, v));
+}
+wf.addEventListener('focus', showWaterfallKeys);
+wf.addEventListener('keydown', (e) => {
+  if (!mode?.waterfallClick) return;
+  const step = { ArrowRight: 10, ArrowUp: 10, ArrowLeft: -10, ArrowDown: -10, PageUp: 100, PageDown: -100 }[e.key];
+  if (step === undefined) return;
+  e.preventDefault();
+  keyHz = Math.min(WF_MAX_HZ, Math.max(0, Math.round((keyHz + step * (e.shiftKey && Math.abs(step) === 10 ? 10 : 1)) / 10) * 10));
+  mode.waterfallClick(keyHz);
+  showWaterfallKeys();
+});
 // The tooltip: the frequency, and what a click does in the active mode (waterfallHint).
 wf.addEventListener('mousemove', (e) => {
   wf.title = `${Math.round(hzOf(e))} Hz${mode?.waterfallClick ? `: ${mode.waterfallHint || 'click to tune here'}` : ''}`;
