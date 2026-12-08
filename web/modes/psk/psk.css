@@ -1,4 +1,6 @@
 /* The PSK mode's panel (modes/psk/index.js): received text beside the QSO box, the TX box under it. */
+/* A shorter waterfall and received pane, as CW and RTTY have, so Send is on screen at 1024x768. */
+body[data-active-mode=psk] canvas#waterfall { height: 130px; }
 .psk-idle { color: var(--muted); font-size: 13px; }
 .psk-idle button { margin-left: 4px; }
 .psk-controls { gap: 10px 14px; }
@@ -18,7 +20,7 @@
 .psk-qso { display: flex; flex-direction: column; gap: 10px; }
 .psk-qso .grid { grid-template-columns: 1fr 1fr; }
 .psk-qso input[type=file] { max-width: 100%; }
-.psk-rx { height: 260px; overflow-y: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg);
+.psk-rx { height: 140px; overflow-y: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg);
   font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .psk-rx .psk-seg-tx { color: var(--bad); }
 .psk-rx .psk-call { color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
@@ -27,6 +29,6 @@ textarea.psk-tx { font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; colo
 #psk-macro-call { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px) { .psk-cols { grid-template-columns: 1fr; } }
 @media (max-width: 560px) {
-  .psk-rx { height: 200px; }
+  .psk-rx { height: 130px; }
   .psk-qso .grid { grid-template-columns: 1fr 1fr; }
 }

@@ -263,6 +263,8 @@ table.credits td:last-child { white-space: nowrap; color: var(--muted); }
 .tabs button { background: transparent; color: var(--muted); border: 0; padding: 5px 14px; border-radius: 6px; }
 .tabs button[aria-selected="true"] { background: var(--accent); color: #fff; }
 .tabs button:disabled { opacity: .5; }
+/* Six modes: on a phone the tabs wrap onto a second line rather than push the page sideways. */
+@media (max-width: 560px) { .tabs { flex-wrap: wrap; } .tabs button { padding: 5px 10px; } }
 
 /* ---------------------------------------------------------------- FT8 */
 .ft8-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 16px; }
