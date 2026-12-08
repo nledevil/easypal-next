@@ -6,6 +6,7 @@ import { addLog, allLog, clearLog } from './store.js';
 import { toAdif, toCsv } from './log-format.js';
 import { printLog } from './print.js';
 import { $, fmtTime } from './ui.js';
+import { t } from './i18n.js';
 
 export let logEntries = [];
 const logListeners = new Set();
@@ -77,7 +78,7 @@ function renderLog() {
 $('log-print').onclick = () => printLog(logEntries.slice().reverse().map(logRow), { callsign: settings.callsign });
 
 $('log-clear').onclick = async () => {
-  if (!confirm('Delete the whole station log from this browser? Export it first to keep a copy.')) return;
+  if (!confirm(t('Delete the whole station log from this browser? Export it first to keep a copy.'))) return;
   await clearLog();
   logEntries = [];
   renderLog();

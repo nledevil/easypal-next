@@ -11,6 +11,9 @@ const FILES = [
   'app.js', 'ui.js', 'tour.js', 'audio.js', 'transmit.js', 'log.js', 'gallery.js', 'station.js', 'capture-worklet.js',
   'cat.js', 'forms.js', 'log-format.js', 'ops.js', 'picture.js', 'picture-effects.js', 'ptt.js', 'settings.js', 'store.js',
   'pskreporter.js', 'pskreporter-ui.js', 'relay.js', 'print.js', 'webpage.js', 'webpage-core.js',
+  // the page's languages (i18n.js): the dictionaries are fetched when picked
+  'i18n.js', 'i18n-core.js', 'i18n/zh.json', 'i18n/da.json', 'i18n/nl.json', 'i18n/fr.json', 'i18n/de.json', 'i18n/it.json',
+  'i18n/ja.json', 'i18n/pl.json', 'i18n/pt.json', 'i18n/ru.json', 'i18n/es.json',
   // the EasyPal mode
   'modes/easypal/index.js', 'modes/easypal/defaults.js', 'modes/easypal/modem.js', 'modes/easypal/hybrid.js',
   'modes/easypal/bsr.js', 'modes/easypal/fix-mode.js', 'modes/easypal/hybrid-format.js', 'modes/easypal/resend.js',

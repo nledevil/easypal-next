@@ -4,6 +4,7 @@ import { FORMS, formByKey, formFileName, originTime, emptyValues, encodeForm } f
 import { SAMPLE_RATE } from '../../audio.js';
 import { sendAudio, transmitting } from '../../transmit.js';
 import { $, setStatus, fmtTime, flash } from '../../ui.js';
+import { t } from '../../i18n.js';
 import { encode, txOptions, modeName, state } from './modem.js';
 
 // EasyPal's Send Form (forms.js has the file format). What you type is kept per form in this
@@ -70,7 +71,7 @@ $('form-kind').innerHTML = FORMS.map((f) => `<option value="${f.key}">${f.title}
 $('form-kind').onchange = () => { formState.kind = $('form-kind').value; saveFormState(); renderForm(); };
 $('form-back').onclick = () => { formViewing = null; renderForm(); };
 $('form-clear').onclick = () => {
-  if (!confirm('Clear every box of this form?')) return;
+  if (!confirm(t('Clear every box of this form?'))) return;
   delete formState.drafts[formState.kind];
   saveFormState();
   renderForm();

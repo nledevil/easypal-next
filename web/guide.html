@@ -20,7 +20,7 @@
       <h2>Contents</h2>
       <ol>
         <li><a href="#start">Getting started</a></li>
-        <li><a href="#screen">The screen</a></li>
+        <li><a href="#screen">The screen</a> (and <a href="#language">the language</a>)</li>
         <li><a href="#easypal">EasyPal mode: pictures, files, messages and forms</a></li>
         <li><a href="#sstv">SSTV (analog pictures)</a></li>
         <li><a href="#ft8">FT8 and FT4</a></li>
@@ -85,6 +85,10 @@
         <li><b>TxID</b>: each over starts with the RSID for the mode and submode you are in, at your transmit frequency, so fldigi stations can find you and follow. fldigi has no RSID for a few settings (RTTY at other than 170 Hz shift, MFSK4, Slow Hell, Hell X5 and X9, some Olivia and Contestia pairs): those go out without one.</li>
         <li>RSID is heard down to about -12 dB S/N (in 2500 Hz), a little better than most of the modes it names. Its frequency is good to about 3 Hz, close enough for every mode to copy.</li>
       </ul>
+      <h3 id="language">Language</h3>
+      <p>The page comes in the languages EasyPal had: English, Chinese, Danish, Dutch, French, German, Italian, Japanese, Polish, Portuguese, Russian and Spanish. It starts in your browser's language if it is one of these, else English; pick another under <b>Language</b> at the top of Station setup, and it is remembered. Callsigns, grids, mode names, frequencies, what you receive and your log are never translated. This guide stays in English.</p>
+      <p>The translations are <b>machine drafts</b>, written with an AI model for EasyPal Next (not taken from EasyPal), and have not yet been checked by hams who speak each language. Wording that is wrong or odd on the air is likely: corrections are very welcome (an issue or pull request on GitHub with the file <code>web/i18n/&lt;language&gt;.json</code>).</p>
+      <p><b>Your own language</b>: <b>Export template</b> saves every English string of the page in a JSON file, <code>{"English": "translation"}</code>. Fill in the translations (leave one empty to keep the English; keep <code>{1}</code>, <code>{2}</code>… where the numbers and names go), then <b>Load my own…</b> picks the file. It is kept in this browser and shows as "User-defined" in the list. Loading it again replaces it.</p>
     </section>
 
     <section class="panel wide" id="easypal">

@@ -448,3 +448,8 @@ table.navtex-list tr:hover td, table.navtex-list tr.selected td { background: co
 .rptr-list { display: flex; flex-direction: column; gap: 4px; font-size: 13px; margin-top: 6px; }
 .rptr-row { overflow-wrap: anywhere; }
 .rptr-text { white-space: pre-wrap; font-size: 12px; max-height: 200px; overflow: auto; margin: 0; }
+
+/* Languages (i18n.js sets <html lang>): the CJK system fonts' "normal" line height is taller than the
+   Latin one's, which pushed the keyboard modes' Send below a 768-px screen; keep the Latin height. */
+html:lang(ja) body, html:lang(zh) body { line-height: 1.2; }
+html:lang(ja) :is(input, select, button, .button), html:lang(zh) :is(input, select, button, .button) { line-height: 1.2; }
