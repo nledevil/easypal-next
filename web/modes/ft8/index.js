@@ -272,10 +272,12 @@ tx5Reset.onclick = () => { qso = { ...(qso || newQso()), tx5: '' }; showQso(); }
 // a click on the waterfall moves our TX there (WSJT-X: shift-click), whole signal kept inside 3 kHz.
 function showMarks() {
   if (!active) return;
-  const bw = proto.bandwidthHz;
+  // A frequency is the lowest tone (as WSJT-X), and each tone is one spacing wide centred on its
+  // frequency, so the signal starts half a spacing below it: the box starts there too.
+  const bw = proto.bandwidthHz, below = 0.5 / proto.symbolSec;
   setWaterfallMarks([
-    { hz: settings.ft8TxHz, bw, kind: 'tx', label: `TX ${settings.ft8TxHz}` },
-    ...(qso?.dx && dxHz != null ? [{ hz: dxHz, bw, kind: 'dx', label: qso.dx }] : []),
+    { hz: settings.ft8TxHz - below, bw, kind: 'tx', label: `TX ${settings.ft8TxHz}` },
+    ...(qso?.dx && dxHz != null ? [{ hz: dxHz - below, bw, kind: 'dx', label: qso.dx }] : []),
   ]);
 }
 function waterfallClick(hz) {
