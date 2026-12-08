@@ -4,14 +4,19 @@
 // (EasyPal's "send again" and SSTV's each put the picture in their own transmitter).
 import { formatFrequency } from './cat.js';
 import { addReceived, allReceived, deleteReceived, clearReceived } from './store.js';
+import { printPicture } from './print.js';
 import { $ } from './ui.js';
 
 export const IMAGE_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp' };
 
+const added = new Set();
+// fn(rec): a file was just received and kept (the station's web page uploads it: webpage.js).
+export function onGalleryAdd(fn) { added.add(fn); }
+
 const links = [];   // { test(rec), text, title?, open(rec), mode? (a mode's id) }
 export function addGalleryLink(link) { links.push(link); }
 
-// rec: { name, callsign, time, freqHz, data: Blob, preview: Blob | null }
+// rec: { name, callsign, time, freqHz, data: Blob, preview: Blob | null, mode?, hybrid?, source? }
 export async function addToGallery(rec) {
   try {
     rec.id = await addReceived(rec);
@@ -19,6 +24,7 @@ export async function addToGallery(rec) {
     console.warn('gallery not saved:', err);   // still show it
   }
   showInGallery(rec);
+  for (const fn of added) { try { fn(rec); } catch (err) { console.warn(err); } }
   return rec;
 }
 
@@ -34,11 +40,12 @@ function showInGallery(rec) {
   const when = new Date(rec.time);
   const time = when.toISOString().slice(0, 16).replace('T', ' ') + 'Z';
   fig.innerHTML = (imgUrl ? `<a class="open" target="_blank"><img alt=""></a>` : '<div class="nofile">file</div>') +
-    `<figcaption><b></b><br>de <span></span> · ${time}${rec.freqHz ? ' · ' + formatFrequency(rec.freqHz) : ''}<br><a class="save" download>save</a> · <a class="del" href="#">delete</a></figcaption>`;
+    `<figcaption><b></b><br>de <span></span> · ${time}${rec.freqHz ? ' · ' + formatFrequency(rec.freqHz) : ''}<br>${imgUrl ? '<a class="print" href="#" title="Print this picture, one to a page, with its name, sender, mode, time and frequency">print</a> · ' : ''}<a class="save" download>save</a> · <a class="del" href="#">delete</a></figcaption>`;
   if (imgUrl) { fig.querySelector('img').src = imgUrl; fig.querySelector('a.open').href = imgUrl; }
   fig.querySelector('b').textContent = rec.name;
   fig.querySelector('span').textContent = rec.callsign || '?';
   Object.assign(fig.querySelector('a.save'), { href: url, download: rec.name });
+  if (imgUrl) fig.querySelector('a.print').onclick = (e) => { e.preventDefault(); printPicture(imgUrl, rec); };
   for (const link of links.filter((l) => l.test(rec))) {
     const a = Object.assign(document.createElement('a'), { href: '#', textContent: link.text, title: link.title || '' });
     a.onclick = (e) => { e.preventDefault(); link.open(rec); };
@@ -46,7 +53,7 @@ function showInGallery(rec) {
     const item = document.createElement('span');
     if (link.mode) { item.dataset.mode = link.mode; item.hidden = document.body.dataset.activeMode !== link.mode; }
     item.append(a, ' · ');
-    fig.querySelector('a.save').before(item);
+    (fig.querySelector('a.print') || fig.querySelector('a.save')).before(item);
   }
   fig.querySelector('a.del').onclick = async (e) => {
     e.preventDefault();

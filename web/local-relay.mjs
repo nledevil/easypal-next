@@ -1,4 +1,4 @@
-// The hybrid-mode FTP relay on your own computer, for the page at https://easypal.org/app/
+// The FTP relay (hybrid mode, and the web page of received pictures) on your own computer, for the page at https://easypal.org/app/
 // (or any static copy of it): browsers can't speak FTP, and easypal.org runs no relay.
 //   node local-relay.mjs [port]          (default 8765)
 // It listens on this computer only (127.0.0.1) and answers only EasyPal Next pages from

@@ -48,6 +48,7 @@ import { setTransmitMode, showWfSeconds, onTxChange } from './transmit.js';
 import { addLogLabels, loadLog } from './log.js';
 import { loadGallery } from './gallery.js';
 import { initStation } from './station.js';
+import { initWebPage } from './webpage.js';
 import { initTour, setTourMode } from './tour.js';
 import { initRsid, setRsidMode } from './rsid.js';
 import { $, setStatus, showHeaderState } from './ui.js';
@@ -176,6 +177,7 @@ $('install-app').onclick = async () => {
 
 bindSettings();
 initStation();
+initWebPage();
 showWfSeconds();
 for (const m of MODES) m.init();
 initRsid(MODES, activate);

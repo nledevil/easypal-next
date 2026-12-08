@@ -140,7 +140,7 @@ function onFax(m) {
 
 async function onSaved(m) {
   const freqHz = currentFrequency() || 0;
-  const rec = await addToGallery({ name: m.name, callsign: settings.wefaxStation || 'WEFAX', time: m.time, freqHz,
+  const rec = await addToGallery({ name: m.name, callsign: settings.wefaxStation || 'WEFAX', time: m.time, freqHz, mode: 'Weather fax',
     data: new Blob([m.png], { type: 'image/png' }), preview: null });
   setStatus('wefax-status', `Kept ${rec.name} (${m.width} x ${m.height}) in Received${m.extra === 'gui' ? '' : ` (ended: ${m.extra})`}.`, 'ok');
 }
