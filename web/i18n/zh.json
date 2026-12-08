@@ -1224,6 +1224,7 @@
   "End the tour (Esc)": "结束导览（Esc）",
   "PTT on…": "PTT 开启…",
   "Transmitting {1}: {2} left": "正在发射 {1}：剩余 {2}",
+  "Transmitting {1}: {2} left ({3}% sent)": "正在发射 {1}：剩余 {2}（已发送 {3}%）",
   "Sent {1} ({2}).": "已发送 {1}（{2}）。",
   "Stopped.": "已停止。",
   "Could not release PTT:": "无法释放 PTT：",

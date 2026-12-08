@@ -1224,6 +1224,7 @@
   "End the tour (Esc)": "Zakończ przewodnik (Esc)",
   "PTT on…": "PTT wł.…",
   "Transmitting {1}: {2} left": "Nadawanie {1}: pozostało {2}",
+  "Transmitting {1}: {2} left ({3}% sent)": "Nadawanie {1}: pozostało {2} (wysłano {3}%)",
   "Sent {1} ({2}).": "Wysłano {1} ({2}).",
   "Stopped.": "Zatrzymano.",
   "Could not release PTT:": "Nie można zwolnić PTT:",
