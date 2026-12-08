@@ -12,7 +12,7 @@
 //   {type:'decodeFile', id, samples}         -> result: [{offset (s), list}] for each 2-minute piece of a recording
 // Messages out:
 //   {type:'decoding', slot}                  a slot's decode has started
-//   {type:'decodes', slot, list, ms, audioSeconds}   list: wspr.mjs decode() results
+//   {type:'decodes', slot, list, ms, audioSeconds, dialHz}   list: wspr.mjs decode() results; dialHz: the dial they were decoded with
 //   {type:'result', id, result} | {type:'error', id, message}
 import createWspr from '../../wasm/wspr.mjs';
 import { Decimator, decimate } from './signal.js';
@@ -83,12 +83,13 @@ function tick() {
   postMessage({ type: 'decoding', slot: s });
   const t1 = performance.now();
   let list = [];
+  const dialHz = cfg.dialHz;
   try {
-    list = wspr.decode(out, { dialHz: cfg.dialHz, depth: cfg.depth, time: slotStart(s) });
+    list = wspr.decode(out, { dialHz, depth: cfg.depth, time: slotStart(s) });
   } catch (err) {
     console.warn('WSPR decode failed:', err);
   }
-  postMessage({ type: 'decodes', slot: s, list, ms: Math.round(performance.now() - t1), audioSeconds: Math.round(real) });
+  postMessage({ type: 'decodes', slot: s, list, ms: Math.round(performance.now() - t1), audioSeconds: Math.round(real), dialHz });
   if (txSlots.size > 8) txSlots = new Set([...txSlots].filter((x) => x >= s - 2));
 }
 setInterval(tick, 250);

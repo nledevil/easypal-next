@@ -3,7 +3,9 @@
 // 48 -> 12 kHz decimator, then, if the WSPR modem has been built (modem/build-wasm/wspr.mjs, or
 // the path given), encodes a beacon with it, sends it at 48 kHz through the page's own signal and
 // decimator with noise at -20 dB SNR (in 2500 Hz), a frequency offset and drift, and decodes it
-// with wsprd. Without a build that part is skipped: CI's web tests run before the modems are
+// with wsprd. It also checks the WSPRnet requests against what WSJT-X posts and the upload queue
+// (with a fake fetch: never the network), and band hopping against WSJT-X's schedule and TX tables.
+// Without a build the wsprd part is skipped: CI's web tests run before the modems are
 // built, and its build job runs this file again with them.
 import { existsSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -13,6 +15,10 @@ import {
   standardCall, beaconMessages, nextTxSlot, gridLatLon, gridDistance,
 } from '../modes/wspr/wspr.js';
 import { wsprPcm, Decimator, decimate } from '../modes/wspr/signal.js';
+import {
+  WSPRNET_URL, PAUSE_MS, RETRY_MS, slotDateTime, parseMessage, spotBody, noSpotBody, slotBodies, uploadProblem, retryDelay, SpotUploader,
+} from '../modes/wspr/wsprnet.js';
+import { COORDINATED, coordinatedIndex, coordinatedDial, createTxSchedule, tablePlace, TxTable, BandHopper } from '../modes/wspr/hopping.js';
 import { bandOf } from '../log-format.js';
 
 let failures = 0;
@@ -102,6 +108,178 @@ console.log('Signal and decimator');
   const x = sine(1234, 48000 * 3), whole = decimate(x), dec = new Decimator(), parts = [];
   for (let i = 0; i < x.length; i += 4800 + (i % 7)) parts.push(...dec.push(x.subarray(i, i + 4800 + (i % 7))));
   check(parts.length === whole.length && parts.every((v, i) => Math.abs(v - whole[i]) < 1e-6), 'block by block gives the same as all at once');
+}
+
+console.log('WSPRnet upload (requests as WSJT-X sends them)');
+{
+  // What WSJT-X 2.7 (Network/wsprnet.cpp, built with Qt 6, its URL pointed at a local server)
+  // posted for this wspr_spots.txt, as written by wsprd, received as N0XYZ in EN34 on 20 m
+  // (dial 14.0956 MHz, so rqrg 14.097100), TX at 1600 Hz (tqrg 14.097200), TX 20%, 37 dBm:
+  //   261207 1802   5 -21 -0.3  14.097090  K1ABC FN42 37           0     1    0
+  //   261207 1802   3 -25  1.2  14.097152  PJ4/K1ABC 37           -1     2    0
+  //   261207 1802   7  -8  0.4  14.097031  <PJ4/K1ABC> FK52UD 37   2     1    0
+  //   261207 1802   2 -27  0.1  14.097180  <...> FK52UD 37         0     3    0
+  //   261207 1802   6 -15  0.0   7.040100  W1AW FN31 33            0     1    0
+  // three POSTs (Content-Type application/x-www-form-urlencoded), the last two lines not sent;
+  // and for an empty file, one wsprstat.
+  const WSJTX = [
+    'function=wspr&date=261207&time=1802&sig=-21&dt=-0.3&drift=0&tqrg=14.097090&tcall=K1ABC&tgrid=FN42&dbm=37&version=EasyPal%20Next%20dev&rcall=N0XYZ&rgrid=EN34&rqrg=14.097100&mode=2',
+    'function=wspr&date=261207&time=1802&sig=-25&dt=1.2&drift=-1&tqrg=14.097152&tcall=PJ4/K1ABC&tgrid=&dbm=37&version=EasyPal%20Next%20dev&rcall=N0XYZ&rgrid=EN34&rqrg=14.097100&mode=2',
+    'function=wspr&date=261207&time=1802&sig=-8&dt=0.4&drift=2&tqrg=14.097031&tcall=PJ4/K1ABC&tgrid=FK52UD&dbm=37&version=EasyPal%20Next%20dev&rcall=N0XYZ&rgrid=EN34&rqrg=14.097100&mode=2',
+  ];
+  const WSJTX_NONE = 'function=wsprstat&rcall=N0XYZ&rgrid=EN34&rqrg=14.097100&tpct=20&tqrg=14.097200&dbm=37&version=EasyPal%20Next%20dev&mode=2';
+  const slotMs = Date.UTC(2026, 11, 7, 18, 2);
+  const rx = { call: 'n0xyz', grid: 'EN34', dialHz: 14095600, txHz: 1600, txPct: 20, dbm: 37, version: 'EasyPal Next dev' };
+  // The same lines as wspr.mjs's decode() gives them.
+  const decodes = [
+    { snr: -21, dt: -0.3, freqMHz: 14.09709, drift: 0, msg: 'K1ABC FN42 37' },
+    { snr: -25, dt: 1.2, freqMHz: 14.097152, drift: -1, msg: 'PJ4/K1ABC 37' },
+    { snr: -8, dt: 0.4, freqMHz: 14.097031, drift: 2, msg: '<PJ4/K1ABC> FK52UD 37' },
+    { snr: -27, dt: 0.1, freqMHz: 14.09718, drift: 0, msg: '<...> FK52UD 37' },
+    { snr: -15, dt: 0, freqMHz: 7.0401, drift: 0, msg: 'W1AW FN31 33' },
+  ];
+  const d = slotDateTime(slotMs);
+  check(d.date === '261207' && d.time === '1802', 'the slot as date yymmdd, time hhmm (UTC)');
+  check(parseMessage('K1ABC FN42 37')?.type === 1 && parseMessage('PJ4/K1ABC 37')?.grid === '' && parseMessage('<PJ4/K1ABC> FK52UD 37')?.call === 'PJ4/K1ABC' && parseMessage('<...> FK52UD 37') === null,
+    "WSJT-X's three message patterns; an unresolved hashed call isn't sent");
+  const bodies = slotBodies(slotMs, decodes, rx);
+  check(bodies.length === 3 && bodies.every((b, i) => b === WSJTX[i]), 'a slot\'s spots, byte for byte as WSJT-X posts them (the unresolved hash and the 40 m spot left out)');
+  if (bodies.some((b, i) => b !== WSJTX[i])) console.log(bodies);
+  check(spotBody(decodes[4], slotMs, rx) === null, 'a spot more than 10 kHz from our dial + 1500 Hz is not sent');
+  const none = slotBodies(slotMs, [], rx);
+  check(none.length === 1 && none[0] === WSJTX_NONE && noSpotBody(rx) === WSJTX_NONE, 'a slot with no decodes: one wsprstat, as WSJT-X\'s');
+  check(noSpotBody({ ...rx, txPct: 0 }).includes('&tpct=0&'), 'TX off: tpct 0');
+  check(uploadProblem({ call: '', grid: 'EN34', dialHz: 1 }).includes('callsign') && uploadProblem({ call: 'N0XYZ', grid: '', dialHz: 1 }).includes('grid')
+    && uploadProblem({ call: 'N0XYZ', grid: 'EN34', dialHz: 0 }).includes('band') && uploadProblem(rx) === '', 'needs a callsign, a grid and a band');
+  check(retryDelay(1) === RETRY_MS && retryDelay(2) === 2 * RETRY_MS && retryDelay(20) === 600000, 'retry after 30 s, doubling, at most 10 minutes');
+}
+
+console.log('WSPRnet upload queue (fake fetch, fake clock: no network)');
+{
+  let t = 1e12;
+  const calls = [];
+  let mode = 'opaque';   // what the fake fetch does: 'opaque' | 'offline' | 'added' | 'refused'
+  const fakeFetch = async (url, init) => {
+    calls.push({ url, init, at: t });
+    if (mode === 'offline') throw new TypeError('Failed to fetch');
+    if (mode === 'opaque') return { type: 'opaque', status: 0 };
+    return { type: 'cors', status: 200, text: async () => (mode === 'added' ? '1 spot(s) added' : 'Error: bad call') };
+  };
+  const sleeps = [];
+  const up = new SpotUploader({ fetch: fakeFetch, now: () => t, sleep: async (ms) => { sleeps.push(ms); t += ms; } });
+  const a = ['function=wspr&a=1', 'function=wspr&a=2'], b = ['function=wsprstat&b=1'];
+  up.add(1000, a, 5000);
+  up.add(2000, b, 0);
+  check(!(await up.tick()) && calls.length === 0, 'waits out the random delay (0-20 s) before sending');
+  t += 5000;
+  check(await up.tick(), 'then sends the first slot');
+  check(calls.length === 2 && calls.every((c) => c.url === WSPRNET_URL && c.url === 'https://wsprnet.org/post/'), 'one request per spot, to https://wsprnet.org/post/');
+  const i0 = calls[0].init;
+  check(i0.method === 'POST' && i0.mode === 'no-cors' && i0.headers['Content-Type'] === 'application/x-www-form-urlencoded' && i0.body === a[0] && calls[1].init.body === a[1] && i0.credentials === 'omit',
+    'a form POST in no-cors mode (no cookies), the body as built');
+  check(sleeps.length === 1 && sleeps[0] === PAUSE_MS, '200 ms between a slot\'s requests, as WSJT-X');
+  check(up.state().last.result === 'sent' && up.state().last.spots === 2 && up.state().queued === 1, 'an unreadable (opaque) reply counts as "sent", not "accepted"');
+  mode = 'offline';
+  check(!(await up.tick()) && up.state().failures === 1 && up.state().queued === 1 && up.state().retryAt === t + RETRY_MS, 'offline: the slot stays queued, retried in 30 s');
+  t += 1000;
+  const n = calls.length;
+  check(!(await up.tick()) && calls.length === n, 'not before then');
+  t += RETRY_MS;
+  await up.tick();
+  check(up.state().failures === 2 && up.state().retryAt === t + 2 * RETRY_MS, 'still offline: the wait doubles');
+  mode = 'opaque';
+  t += 2 * RETRY_MS;
+  check(await up.tick() && up.state().queued === 0 && up.state().failures === 0 && up.state().last.stat, 'back online: sent, the wsprstat counted as such');
+  // A slot that half-went resumes where it stopped.
+  calls.length = 0;
+  let k = 0;
+  const flaky = new SpotUploader({ fetch: async (u, init) => { calls.push(init.body); if (++k === 2) throw new TypeError('offline'); return { type: 'opaque' }; }, now: () => t, sleep: async () => {} });
+  flaky.add(0, ['function=wspr&x=1', 'function=wspr&x=2', 'function=wspr&x=3']);
+  await flaky.tick();
+  t += RETRY_MS;
+  await flaky.tick();
+  check(calls.join() === 'function=wspr&x=1,function=wspr&x=2,function=wspr&x=2,function=wspr&x=3', 'a slot cut off part way resumes with the request that failed');
+  // A readable reply is checked as WSJT-X checks it.
+  mode = 'added';
+  up.add(3000, a);
+  await up.tick();
+  check(up.state().last.result === 'accepted', 'a readable "spot(s) added": accepted');
+  mode = 'refused';
+  up.add(4000, a);
+  up.add(5000, b);
+  calls.length = 0;
+  await up.tick();
+  check(up.state().last.result === 'rejected' && up.state().last.reply === 'Error: bad call' && calls.length === 1 && up.state().queued === 1, 'any other reply: that slot is dropped (as WSJT-X), the next goes on');
+  // Offline for long: the oldest slots go.
+  const full = new SpotUploader({ fetch: fakeFetch, now: () => t, maxSlots: 3 });
+  for (let i = 0; i < 5; i++) full.add(i, b);
+  check(full.state().queued === 3 && full.state().dropped === 2 && full.queue[0].slotMs === 2, 'at most an hour of slots kept while offline, the oldest dropped');
+  const off = new SpotUploader({ fetch: fakeFetch, now: () => t, online: () => false });
+  calls.length = 0;
+  off.add(0, b);
+  await off.tick();
+  check(calls.length === 0 && off.state().failures === 1, 'the browser says it is offline: nothing tried, retried later');
+}
+
+console.log('Band hopping (WSJT-X\'s coordinated schedule)');
+{
+  const at = (h, m) => Date.UTC(2026, 11, 7, h, m);
+  const names = (list) => list.map((f) => bandOf(f)).join(' ');
+  const seq = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18].map((m) => coordinatedDial(at(18, m)));
+  check(names(seq) === '160m 80m 60m 40m 30m 20m 17m 15m 12m 10m' && names(COORDINATED) === names(seq), 'each 20 minutes: 160, 80, 60, 40, 30, 20, 17, 15, 12, 10 m, 2 minutes each');
+  check(coordinatedDial(at(18, 20)) === 1836600 && coordinatedDial(at(0, 40)) === 1836600 && coordinatedDial(at(18, 30)) === 14095600 && coordinatedDial(at(23, 58)) === 28124600,
+    'so 160 m at :00, :20, :40; 20 m at 18:30 (14.0956); 10 m at 23:58');
+  check(coordinatedIndex(at(18, 11) + 59000) === 5, 'any time in a slot gives the slot\'s band');
+  // TX tables: WSJT-X's own create_tx_schedule (WSPR/WsprTxScheduler.cpp, compiled natively) with
+  // rand() replaced by this generator (seed 1), against the port.
+  const WSJTX_TABLES = {
+    10: '000000000001000000000010000000000100000000001000000000010000',
+    20: '000000100000100000100000100000100000100001000001000001000010',
+    25: '000001000010000100001000010000100010000100001000100100100010',
+    30: '001010100100010010010010001010010001010000101001001000100000',
+    40: '010101010101010010101001001010010001010000101001001010100101',
+    50: '001010011001010010011011001101100101101101101100001100110110',
+    60: '001110111011100111011101110110011101110111001100111011101011',
+    80: '001110111011100111011101110110011101110111001100111011101011',
+  };
+  const lcg = () => { let seed = 1; return () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed & 0x7fffffff; }; };
+  for (const [pct, want] of Object.entries(WSJTX_TABLES)) {
+    const got = createTxSchedule(Number(pct), lcg()).join('');
+    check(got === want, `${pct}%: the 2-hour TX table is WSJT-X's (${got.split('').filter((x) => x === '1').length} of 60 slots)`);
+  }
+  // The table's promises above 25%, for any random numbers.
+  let ok = true;
+  for (const [pct, lim, min] of [[30, 1, 1], [40, 1, 2], [50, 2, 3], [70, 3, 3]]) {
+    for (let r = 0; r < 50; r++) {
+      const tx = createTxSchedule(pct, () => Math.floor(Math.random() * 2147483648));
+      let run = 0, worst = 0;
+      for (const x of tx) { run = x ? run + 1 : 0; worst = Math.max(worst, run); }
+      const perBand = [...Array(10)].map((_, b) => [0, 1, 2, 3, 4, 5].reduce((s, i) => s + tx[i * 10 + b], 0));
+      if (worst > lim || perBand.some((n) => n < min)) ok = false;
+    }
+  }
+  check(ok, 'above 25%: never more than 1-3 in a row; every band\'s slot transmitted at least 1-3 times in 2 hours (from 60% WSJT-X aims for 4 and doesn\'t always get there)');
+  check(tablePlace(at(18, 0)).index === 0 && tablePlace(at(19, 58)).index === 59 && tablePlace(at(19, 22)).index === 41 && tablePlace(at(20, 0)).block === tablePlace(at(18, 0)).block + 1,
+    'a slot\'s place in its 2-hour table, as next_tx_state() finds it');
+  const table = new TxTable(lcg());
+  const want20 = WSJTX_TABLES[20];
+  const slots = [...Array(60)].map((_, i) => (table.txAt(at(18, 0) + i * 120000, 20) ? '1' : '0')).join('');
+  check(slots === want20, 'TxTable: the slots 18:00-19:58 follow the table');
+  const s0 = slotOf(at(18, 0)), next = table.nextAfter(s0, 20);
+  check(next === s0 + want20.indexOf('1'), `the next TX slot after 18:00: ${utcHm(slotStart(next))}`);
+  table.txAt(at(20, 0), 20);
+  check([...Array(60)].map((_, i) => (table.txAt(at(18, 0) + i * 120000, 20) ? '1' : '0')).join('') === want20, 'looking into the next 2 hours keeps this table');
+  check(table.txAt(at(18, 0), 100) && !table.txAt(at(18, 2), 0), '100%: every slot; 0%: none');
+  // The band: the coordinated one when it's ours, else ours in a shuffled turn.
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const hopper = new BandHopper(rnd);
+  const mine = [7038600, 14095600, 28124600, 50293000];   // 40, 20, 10 and 6 m
+  check(hopper.next(at(18, 6), mine).dial === 7038600 && hopper.next(at(18, 6), mine).coordinated, 'at :06 a 40 m station is on 40 m (coordinated)');
+  check(hopper.next(at(18, 10), mine).dial === 14095600 && hopper.next(at(18, 18), mine).dial === 28124600, ':10 on 20 m, :18 on 10 m');
+  const picks = [0, 2, 4].map((m) => hopper.next(at(19, m), mine));
+  check(picks.every((p) => !p.coordinated && mine.includes(p.dial)) && new Set(picks.map((p) => p.dial)).size === 3, 'not ours (160, 80, 60 m): one of ours at random, each in turn before any again');
+  check(hopper.next(at(18, 0), []) === null, 'no bands: no hop');
 }
 
 const here = dirname(fileURLToPath(import.meta.url));

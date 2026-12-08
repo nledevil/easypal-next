@@ -54,6 +54,7 @@ const WSPR = [
   { sel: '#wspr-plan', title: 'Slots', text: 'WSPR runs in 2-minute slots from each even UTC minute. This line says what this slot and the next are for: receiving or transmitting. Your clock must be right to within about a second.' },
   { sel: '.wspr-list-wrap', title: 'Decodes', text: 'Each slot is decoded as it ends: the stations heard, their signal-to-noise ratio, frequency, drift, grid and power, and how far away they are from your grid square.' },
   { sel: '.wspr-beacon', title: 'Your beacon', text: 'Your callsign, grid and power, sent in about the TX % of slots once you Enable TX (20% is usual; 0 only listens). Transmit next slot sends one now. Set the power to what your transmitter really puts out.' },
+  { sel: '.wspr-net', title: 'WSPRnet and band hopping', text: 'Upload spots sends what you decode, with your callsign and grid, to wsprnet.org after each slot, as WSJT-X does. Band hopping changes band every slot by WSJT-X\'s worldwide schedule; tick your bands under More.' },
   { sel: '#log-panel', title: 'Station log', text: 'Your WSPR transmissions are logged. Decodes are not: WSPR has no QSOs.' },
 ];
 

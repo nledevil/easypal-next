@@ -373,5 +373,10 @@ table.wspr-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, 
 .wspr-beacon .grid { grid-template-columns: minmax(150px, 1.5fr) minmax(90px, 1fr) minmax(80px, 1fr); }
 @media (max-width: 400px) { .wspr-beacon .grid { grid-template-columns: 1fr 1fr; } .wspr-beacon .grid label:first-child { grid-column: 1 / -1; } }
 #wspr-msg.bad { color: var(--bad); }
+.wspr-net { flex-wrap: wrap; row-gap: 4px; }
+.wspr-net details[open] { flex-basis: 100%; }
+.wspr-hop-bands { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.wspr-net-status { margin: 2px 0 0; }
+.wspr-net-status:empty { display: none; }
 /* WSPR's 200 Hz window on the waterfall, under our TX mark. */
 .wf-mark.wspr-window { border-color: rgba(255, 255, 255, 0.35); border-style: dashed; border-left-width: 1px; border-right-width: 1px; background: rgba(255, 255, 255, 0.06); }
