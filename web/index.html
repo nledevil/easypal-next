@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="modes/keyboard/keyboard.css">
   <link rel="stylesheet" href="modes/psk/psk.css">
+  <link rel="stylesheet" href="modes/hell/hell.css">
 </head>
 <body>
   <header>
@@ -142,7 +143,7 @@
       <div class="kbd-controls-slot"></div>
       <div class="kbd-cols">
         <div class="kbd-main">
-          <div class="row"><h3>Received</h3><span class="hint grow">Your own text shows in red as it goes out. Click a callsign to put it in the Call box.</span>
+          <div class="row"><h3>Received</h3><span data-part="rx-hint" class="hint grow">Your own text shows in red as it goes out. Click a callsign to put it in the Call box.</span>
             <button type="button" data-part="rx-clear" class="secondary" title="Empty the received text">Clear</button></div>
           <div data-part="rx" class="kbd-rx" role="log" aria-live="polite" aria-label="Received text" tabindex="0" title="The text decoded at the receive frequency, and what you send, in red. Click a callsign to put it in the Call box."></div>
           <textarea data-part="tx" class="kbd-tx" rows="3" spellcheck="false" autocomplete="off" autocapitalize="characters" aria-label="Text to send" placeholder="Type here, then Send (Ctrl+Enter). Keep typing while it sends." title="Type ahead what you want to send, then Send. While it goes out, what you type goes out in the same over; each word leaves this box as it goes to the transmitter. It ends a few seconds after the box runs empty, or press End."></textarea>
@@ -274,6 +275,34 @@
         <span class="meter" title="Signal: the decoder's S/N, as fldigi's metric (0 while squelched). Noise alone reads 3 to 6, a good signal 20 to 60.">Signal <meter id="mt63-level" class="mt63-level" min="0" max="60" low="7" high="20" optimum="60" value="0"></meter></span>
         <span class="meter" title="Signal to noise, as fldigi's status bar shows it">s/n <b id="mt63-snr">–</b> dB</span>
         <span class="meter" title="How far the signal is from your frequency, as the receiver found it (fldigi's f/o)">Offset <b id="mt63-offset">–</b> Hz</span>
+      </div>
+    </section>
+
+    <!-- The Hell mode's panel (Feld Hell and its relatives): its controls row here, the rest from the kbd-panel template (modes/keyboard/panel.js); the received pane is a picture (modes/hell/raster.js) -->
+    <section id="hell-panel" class="panel wide kbd-panel" data-mode="hell" hidden>
+      <div class="row kbd-controls hell-controls">
+        <label class="inline" title="The mode both stations must share. Feld Hell is the usual one (DARC's Hell contests use it). Slow Hell is very narrow (30 Hz), for weak signals; Hell X5 and X9 are 5 and 9 times as fast and as wide. FSK Hell-245, FSK Hell-105 and Hell 80 shift between two tones instead of keying one on and off.">Mode <select data-setting="hellSubmode"><option value="feld">Feld Hell</option><option value="slow">Slow Hell</option><option value="x5">Hell X5</option><option value="x9">Hell X9</option><option value="fsk245">FSK Hell-245</option><option value="fsk105">FSK Hell-105</option><option value="hell80">Hell 80</option></select></label>
+        <label class="inline" title="The audio frequency you listen and transmit on: the carrier, or the middle of the two FSK tones, as fldigi shows it. Click a signal on the waterfall to set it.">Frequency <span class="inline-input"><input type="number" min="200" max="3000" step="1" data-setting="hellFreq" data-number class="small"> Hz</span></label>
+        <label class="inline" title="The receive filter's bandwidth (fldigi's), kept for each mode">Filter <span class="inline-input"><input id="hell-filter" type="number" step="5" class="small"> Hz</span></label>
+        <button type="button" id="hell-filter-reset" class="secondary hell-reset" title="Back to the mode's own filter (fldigi's default for it)" aria-label="Default filter">↺</button>
+        <label class="inline" id="hell-reverse-label" title="Swap black and white in the FSK modes: try it when the letters come out as white on a black background (a station on LSB, or a radio in reverse)"><input type="checkbox" data-setting="hellReverse"> Reverse</label>
+        <label class="inline" title="Paint only while the signal level in the filter is over the slider (fldigi's squelch, off by default: Hell is meant to be read through the noise)"><input type="checkbox" data-setting="hellSquelch"> Squelch <input type="range" min="0" max="100" step="1" data-setting="hellSquelchLevel" class="hell-sql" title="Squelch level, 0 to 100 (fldigi's slider), against the level meter"></label>
+        <span class="meter" title="The level in the receive filter (fldigi's metric, 0 to 100), which the squelch compares">Level <meter id="hell-level" class="hell-level" min="0" max="100" value="0"></meter></span>
+        <span id="hell-signal" class="lamp" data-state="idle" title="Lit while the level in the filter is well over the noise heard lately (6 dB for a second): a signal there. Transmissions wait while it is lit, when &quot;wait while busy&quot; is on.">Signal</span>
+        <details class="hell-options">
+          <summary title="fldigi's other Hell settings: the transmit font and width, the pulse shape, dots when idle, and how the picture is painted">Options</summary>
+          <div class="row">
+            <label class="inline" title="The font your text is sent in (fldigi's fonts; hell, the default, is Feld Hell's own). The other station sees it as you send it, whatever its own setting.">Font <select data-setting="hellFont" data-number><option value="0">7x7</option><option value="1">7x7n</option><option value="2">Dx</option><option value="3">fat</option><option value="4">hell</option><option value="5">little</option><option value="6">lo8</option><option value="7">low</option><option value="8">modern</option><option value="9">modern8</option><option value="10">narr</option><option value="11">real</option><option value="12">style</option><option value="13">vert</option><option value="14">wide</option></select></label>
+            <label class="inline" title="Send each column 1 to 3 times: wider letters, easier to read through noise, slower">TX width <select data-setting="hellTxWidth" data-number><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+            <label class="inline" title="The edges of each pixel sent (fldigi's pulse shape, AM modes): slower edges keep the signal narrow, hard keying is the sharpest and widest">Pulse <select data-setting="hellPulse" data-number><option value="0">Slow (4 ms)</option><option value="1">Medium (2 ms)</option><option value="2">Fast (1 ms)</option><option value="3">Hard keying</option></select></label>
+            <label class="inline" title="While you are not typing, send dots (fldigi's &quot;transmit periods when idle&quot;) instead of blank columns"><input type="checkbox" data-setting="hellIdleDots"> Dots when idle</label>
+            <label class="inline" title="Pixels in each received column (fldigi's receive height, 14 to 42): taller letters; each line of the picture is twice this">Height <select data-setting="hellRxHeight" data-number><option value="14">14</option><option value="16">16</option><option value="18">18</option><option value="20">20</option><option value="22">22</option><option value="24">24</option><option value="26">26</option><option value="28">28</option><option value="30">30</option><option value="32">32</option><option value="34">34</option><option value="36">36</option><option value="38">38</option><option value="40">40</option><option value="42">42</option></select></label>
+            <label class="inline" title="Paint each received column 1 to 4 times: wider letters">Width <select data-setting="hellRxWidth" data-number><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+            <label class="inline" title="How fast the receiver's gain follows the signal (fldigi's AGC): fast for a fading signal, slow for a steady one">AGC <select data-setting="hellAgc" data-number><option value="1">Slow</option><option value="2">Medium</option><option value="3">Fast</option></select></label>
+            <label class="inline" title="Paint white letters on black (fldigi's reverse video)"><input type="checkbox" data-setting="hellBlackboard"> White on black</label>
+            <label class="inline" title="One long strip that scrolls to the left (fldigi's marquee), instead of lines that fill from the left and move up"><input type="checkbox" data-setting="hellMarquee"> Scrolling strip</label>
+          </div>
+        </details>
       </div>
     </section>
 

@@ -1,0 +1,13 @@
+/* The Hell mode (modes/hell/index.js): its controls row, and the received picture in the
+   keyboard panel's received pane (the rest of the panel is modes/keyboard/keyboard.css). */
+.hell-controls .inline-input input[type=number] { width: 64px; }
+.hell-controls .hell-reset { padding: 2px 8px; margin-left: -8px; }
+.hell-controls .hell-sql { width: 100px; }
+.hell-level { width: 80px; }
+.hell-controls .lamp { font-size: 12px; color: var(--muted); }
+details.hell-options > summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+details.hell-options[open] { flex-basis: 100%; }
+details.hell-options[open] > .row { margin-top: 6px; gap: 8px 14px; }
+/* fldigi's raster: one canvas pixel to a CSS pixel, black on white (or white on black). */
+.kbd-rx.hell-rx { padding: 0; overflow: hidden; background: #fff; }
+.hell-canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }

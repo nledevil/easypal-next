@@ -33,9 +33,16 @@
 //   qso: { entry({ call, name, rstSent, rstRcvd, timeOn, time, dialHz }) -> a log entry,
 //          check(q) -> '' or what is wrong, label?() -> "PSK31" for the status line }
 //   decodeFile               offer "Decode a recording" (default true)
-//   tips: { rx, tx, send, cq, callDe, call, log }   tooltips that differ from the defaults
-//   tour: { controls: { title, text }, idle, logMode }   the guided tour's words for this mode: its
-//                            controls row, what fills a pause in typing, how its QSOs are logged
+//   tips: { rx, rxHint, tx, send, cq, callDe, call, log }   tooltips that differ from the
+//                            defaults (rxHint: the line beside "Received")
+//   tour: { controls: { title, text }, idle, logMode, rx }   the guided tour's words for this mode:
+//                            its controls row, what fills a pause in typing, how its QSOs are
+//                            logged, and (rx) what the received pane shows
+//   rxView(pane)             optional: the mode shows what it receives itself, in the received
+//                            pane (an element, emptied for it), instead of the panel's text (Hell
+//                            paints columns, it has no text). Returns { addText(kind, text),
+//                            clear() }: the panel hands it the echo of what we send ('tx', as each
+//                            character starts going out), the worker's {type:'text'}, and Clear.
 //   init(), activate(), deactivate(), txActive(on), waterfallClick(hz), signalPresent(), and the
 //   optional hooks signalName, waterfallHint and waterfallHelp: passed on to the shell (app.js)
 //
@@ -106,6 +113,7 @@ export function keyboardMode(spec) {
   const setTip = (p, text) => { if (text) part(p).title = text; };
   part('title').textContent = spec.heading || name;
   setTip('rx', tips.rx);
+  if (tips.rxHint) part('rx-hint').textContent = tips.rxHint;
   setTip('tx', tips.tx);
   setTip('send', tips.send);
   setTip('cq', tips.cq);
@@ -134,8 +142,10 @@ export function keyboardMode(spec) {
   // starts and ends on a new line, as fldigi does.
   const pane = part('rx');
   const segments = [];   // { kind: 'rx' | 'tx', text, el }
+  const view = spec.rxView ? spec.rxView(pane) : null;
   function addText(kind, text) {
     if (!text) return;
+    if (view) { view.addText(kind, text); return; }
     const atBottom = pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 30;
     let seg = segments.at(-1);
     if (seg && seg.kind !== kind && seg.text && !seg.text.endsWith('\n')) { seg.text += '\n'; render(seg); }
@@ -166,7 +176,11 @@ export function keyboardMode(spec) {
     const call = e.target.closest?.('.kbd-call')?.dataset.call;
     if (call && call !== (settings.callsign || '').toUpperCase()) setCall(call);
   });
-  part('rx-clear').onclick = () => { segments.length = 0; pane.textContent = ''; };
+  part('rx-clear').onclick = () => {
+    if (view) { view.clear(); return; }
+    segments.length = 0;
+    pane.textContent = '';
+  };
 
   // ---------------------------------------------------------------- the QSO
   let timeOn = null;   // when the station in the Call box was put there
@@ -385,7 +399,7 @@ export function keyboardMode(spec) {
   function tourSteps() {
     const t = spec.tour || {};
     return [
-      { sel: `#${id}-rx`, title: 'Received text', text: `What fldigi's ${name} decoder reads at the frequency marked on the waterfall, and what you send, in red as it goes out. Click a callsign to put it in the Call box.` },
+      { sel: `#${id}-rx`, title: t.rx?.title || 'Received text', text: t.rx?.text || `What fldigi's ${name} decoder reads at the frequency marked on the waterfall, and what you send, in red as it goes out. Click a callsign to put it in the Call box.` },
       ...(t.controls ? [{ sel: `#${id}-panel .kbd-controls`, ...t.controls }] : []),
       { sel: `#${id}-tx`, title: 'Send', text: `Type, then Send (or Ctrl+Enter). Keep typing while it goes out: each word goes in the same over as you type it${t.idle ? `, ${t.idle}` : ''}. It ends ${txSpec.idleHoldMs / 1000} s after the box runs empty, or as soon as it is empty if you press End (Send, while sending). Stop ends at once and puts what hadn't gone out back in the box. CQ and the "call de me" button put the usual text in the box; Tune sends a steady tone to set the TX level.` },
       { sel: `#${id}-panel .kbd-qso`, title: 'Log the QSO', text: `Their call (click it in the received text), name, and the reports both ways (599 unless you change them), then Log QSO: it goes in the station log as ${t.logMode || name}, with the frequency (the dial plus the audio frequency) when the dial is known.${spec.decodeFile === false ? '' : ' Decode a recording runs a WAV file through the same receiver.'}` },

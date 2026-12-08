@@ -5,7 +5,7 @@
 - Licence: GPL-3.0-or-later (`COPYING`), the same as EasyPal Next.
 
 The files below are copied unchanged, at their original paths. Several modes use them (PSK, RTTY,
-CW, Olivia, MFSK), each adding the files it needs; identical copies merge cleanly, so never edit one here.
+CW, Olivia, MFSK, THOR, MT63, Hell), each adding the files it needs; identical copies merge cleanly, so never edit one here.
 Replacements for fldigi's GUI and globals are in modem/modes/<id>/.
 
 ## PSK (modem/modes/psk/)
@@ -103,3 +103,12 @@ Not vendored: `src/thor/thor-pic.cxx`, THOR's picture and avatar windows, which 
 - `COPYING`
 
 Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/thor/` (`fldigi/`: the modem base class, one-line stand-ins for the other headers, FLTK's image header and the `thor-pic.cxx` stand-in; `fldigi_shim.h`, `fldigi_shim.cpp`).
+
+## Hell (`modem/modes/hell/`)
+
+- `src/feld/feld.cxx`, `src/include/feld.h`: the Hell modem (Feld Hell, Slow Hell, Hell X5 and X9, FSK Hell-245 and -105, Hell 80: the receiver that paints columns, the transmitter, the pulse shapes)
+- `src/feld/feldfonts.cxx`, `src/include/fontdef.h`: the fonts' list, and the 15 fonts it includes: `src/feld/Feld7x7-14.cxx`, `Feld7x7n-14.cxx`, `FeldDx-14.cxx`, `FeldFat-14.cxx`, `FeldHell-12.cxx`, `FeldLittle-12.cxx`, `FeldLo8-14.cxx`, `FeldLow-14.cxx`, `FeldModern-14.cxx`, `FeldModern8-14.cxx`, `FeldNarr-14.cxx`, `FeldReal-14.cxx`, `FeldStyl-14.cxx`, `FeldVert-14.cxx`, `FeldWide-14.cxx`
+- and from the lists above: `src/filters/filters.cxx`, `src/include/filters.h` (the Hilbert filter and moving averages), `src/filters/fftfilt.cxx`, `src/include/fftfilt.h`, `src/include/gfft.h`, `src/include/mbuffer.h`, `src/include/complex.h`, `src/misc/misc.cxx`, `src/include/misc.h`, `src/include/globals.h` (the mode numbers)
+- `COPYING`
+
+Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/hell/` (`fldigi/`: the modem base class and one-line stand-ins for the other headers, FLTK's among them; `fldigi_shim.h`, `fldigi_shim.cpp`: the Hell raster's input, `put_rx_data`, collects the columns).
