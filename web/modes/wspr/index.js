@@ -336,6 +336,8 @@ export default {
     worker.postMessage({ type: 'stop' });
   },
   waterfallClick,
+  waterfallHint: 'click in the shaded strip to transmit there',
+  waterfallHelp: 'The radio\'s audio from 0 to 3 kHz; the shaded strip is WSPR\'s 200 Hz window, and the red mark your TX frequency (click in the strip to move it). A WSPR signal is a thin line about 6 Hz wide that lasts nearly 2 minutes; a line with the UTC time marks each slot\'s start.',
   // 200 rows a row each 600 ms: the waterfall holds one whole slot, between two slot lines.
   waterfallRowMs: SLOT_MS / 200,
   attachInput(port) { worker.postMessage({ type: 'rxPort' }, [port]); },

@@ -14,7 +14,10 @@
 <body>
   <header>
     <h1>EasyPal Next <span class="sub" id="mode-sub">HamDRM digital SSTV</span></h1>
-    <div id="mode-tabs" class="tabs" role="tablist" aria-label="Mode"></div>
+    <div id="mode-pick" class="mode-pick">
+      <div id="mode-tabs" class="tabs" role="tablist" aria-label="Mode"></div>
+      <select id="mode-select" class="mode-select" aria-label="Mode" title="The mode: one has the radio at a time"></select>
+    </div>
     <div class="row">
       <button id="station-call" type="button" class="pill" title="Station setup: callsign, grid, audio, radio">No callsign set</button>
       <span id="radio-freq" class="pill" hidden></span>
@@ -413,13 +416,7 @@
         </select>
       </label>
       <details class="more">
-        <summary>Around each transmission: busy channel, CW ID, waterfall text, BSR</summary>
-        <label title="Hold a transmission while another HamDRM signal or a busy channel is heard, then send when it clears" class="inline"><input type="checkbox" data-setting="waitQrm"> Wait while the channel is busy (checked while listening)</label>
-        <label title="Identify in Morse at the end of each transmission" class="inline"><input type="checkbox" data-setting="cwId"> Send my callsign in Morse after each transmission, at
-          <input title="Morse speed, in words per minute" type="number" min="10" max="40" step="1" data-setting="cwWpm" class="small"> WPM</label>
-        <label title="Draw text in other stations&#x27; waterfalls before each transmission, so they see who is sending" class="inline"><input type="checkbox" data-setting="wfId"> Draw
-          <input title="The text drawn in the waterfall (blank: your callsign)" data-setting="wfText" maxlength="16" placeholder="my callsign" class="wf-text" spellcheck="false" autocapitalize="characters">
-          in the waterfall before each transmission <span id="wf-seconds" class="hint"></span></label>
+        <summary>Answering a BSR (a request for missing parts)</summary>
         <label title="The mode to send a FIX in, when a station asks for missing parts" class="inline">Answer a BSR with a FIX in
           <select data-setting="bsrMode">
             <option value="auto">the mode the BSR asks for (recommended)</option>
@@ -467,7 +464,7 @@
 
     <details id="log-panel" class="panel wide">
       <summary><h2>Station log</h2> <span id="log-count" class="hint"></span></summary>
-      <p class="hint">Every transmission and reception, kept in this browser. The ADIF export has the stations heard or that received your pictures, filed as SSTV (ADIF has no HamDRM mode), and FT8 and FT4 QSOs with their reports and grids, for import into a logbook.</p>
+      <p class="hint">Every transmission and reception, kept in this browser. The ADIF export, for import into a logbook, has the QSOs of every mode with their reports, and the HamDRM stations heard or that received your pictures, filed as SSTV (ADIF has no HamDRM mode). WSPR beacons are kept here but not exported: there is no QSO.</p>
       <div class="row">
         <a title="Save the log as ADIF, to import into a logbook program" id="log-adif" class="button secondary" download>Export ADIF</a>
         <a title="Save the log as a spreadsheet (CSV)" id="log-csv" class="button secondary" download>Export CSV</a>
@@ -534,6 +531,15 @@
         <button title="Ask the radio for its frequency, to check radio control works" id="cat-test" class="secondary">Read frequency</button>
         <span id="ptt-status" class="status"></span>
       </div>
+
+      <h3>Around each transmission</h3>
+      <p class="hint">For every mode that waits its turn or adds an ID: not FT8, FT4 and WSPR, which go out on the clock, nor PSK and CW, where you key and identify yourself. Tune waits in every mode. The user guide says what each mode does.</p>
+      <label title="While listening, hold a transmission while a signal of the mode in use, or anything well above the noise, is heard, and send when the channel has been clear for 3 s. &quot;Send now&quot; sends anyway." class="inline"><input type="checkbox" data-setting="waitQrm"> Wait while the channel is busy (checked while listening)</label>
+      <label title="Identify in Morse at the end of each transmission" class="inline"><input type="checkbox" data-setting="cwId"> Send my callsign in Morse after each transmission, at
+          <input title="Morse speed, in words per minute" type="number" min="10" max="40" step="1" data-setting="cwWpm" class="small"> WPM</label>
+      <label title="Draw text in other stations&#x27; waterfalls before each transmission, so they see who is sending" class="inline"><input type="checkbox" data-setting="wfId"> Draw
+          <input title="The text drawn in the waterfall (blank: your callsign)" data-setting="wfText" maxlength="16" placeholder="my callsign" class="wf-text" spellcheck="false" autocapitalize="characters">
+          in the waterfall before each transmission <span id="wf-seconds" class="hint"></span></label>
 
       <div data-mode="easypal">
       <h3>Hybrid mode (FTP)</h3>

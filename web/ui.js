@@ -42,6 +42,7 @@ export function showHeaderState({ blocked, mode, ready, text, active } = {}) {
 let txStatusId = 'tx-status';
 export function setTxStatusTarget(id) { txStatusId = id || 'tx-status'; }
 export const setTxStatus = (text, kind = '') => setStatus(txStatusId, text, kind);
+export const txStatusElement = () => $(txStatusId);
 
 // Station setup is a dialog, opened from the header; focusId: the field to go to (the callsign).
 export function openSetup(focusId) {

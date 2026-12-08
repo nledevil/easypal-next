@@ -106,7 +106,8 @@ export function joinPcm(parts, gapSeconds = 0.5, sampleRate = SAMPLE_RATE) {
 }
 
 // "Wait TX while QRM": is someone already on the channel? Fed every ~100 ms with the in-band audio
-// power (dB) and whether the modem has frame sync. The noise floor is a low percentile of the last
+// power (dB) and whether the active mode's decoder hears its own kind of signal (EasyPal: the
+// modem has frame sync on a HamDRM signal; see signalPresent() in app.js). The noise floor is a low percentile of the last
 // 2 minutes, so it follows band noise and the receiver's gain without a setting, while a station
 // that has been sending for a minute still counts as a signal, not as noise.
 export class ChannelMonitor {
@@ -118,11 +119,12 @@ export class ChannelMonitor {
     this.reason = '';
   }
 
-  // db: in-band power in dB (any reference); sync: the modem is locked to a HamDRM signal.
-  update(t, db, sync) {
+  // db: in-band power in dB (any reference); sync: the mode's decoder hears its own signal, which
+  // the status names as `signal` (signalPhrase(mode): "a HamDRM signal", "an RTTY signal").
+  update(t, db, sync, signal = 'a signal of this mode') {
     if (Number.isFinite(db)) this.samples.push({ t, db });
     while (this.samples.length && this.samples[0].t < t - this.windowMs) this.samples.shift();
-    if (sync) { this.lastSync = t; this.lastBusy = t; this.reason = 'a HamDRM signal'; return; }
+    if (sync) { this.lastSync = t; this.lastBusy = t; this.reason = signal; return; }
     const floor = this.floor();
     if (floor != null && Number.isFinite(db) && db > floor + this.marginDb) {
       this.lastBusy = t;
@@ -142,6 +144,19 @@ export class ChannelMonitor {
   // Forget the level history, e.g. after our own transmission, which the receiver heard too.
   reset() { this.samples = []; this.lastBusy = -Infinity; this.reason = ''; }
 }
+
+// "a" or "an" before a word as it is said: letter by letter for an abbreviation (an FT8, an RTTY,
+// a CW, a PSK), as a word otherwise (an Olivia, a HamDRM).
+export function withArticle(word) {
+  const w = String(word).trim();
+  const spelled = /^[A-Z0-9]{2,}/.test(w);
+  const an = spelled ? /^[AEFHILMNORSX8]/.test(w) : /^[aeiou]/i.test(w);
+  return `${an ? 'an' : 'a'} ${w}`;
+}
+
+// What "wait while busy" calls the active mode's own signal: the mode's signalName (EasyPal: "a
+// HamDRM signal"), or else "a <name> signal" from its tab name ("an RTTY signal").
+export const signalPhrase = (mode) => mode?.signalName || (mode?.name ? withArticle(`${mode.name} signal`) : 'a signal');
 
 // Mean power in dB of the bins between loHz and hiHz of a dBFS spectrum (AnalyserNode output).
 export function bandPowerDb(spectrumDb, hzPerBin, loHz = 300, hiHz = 2700) {

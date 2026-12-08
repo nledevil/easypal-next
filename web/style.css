@@ -81,6 +81,10 @@ button.secondary:disabled { opacity: .45; }
 .summary { font-size: 13px; margin: 0; min-height: 1.2em; }
 .pill.bad { background: transparent; }
 #tx-state.bad { color: #fff; background: var(--bad); border-color: var(--bad); font-weight: 600; }
+/* Waiting for a clear channel (transmit.js): the TX pill says "Wait", and "Send now" follows the
+   mode's transmitter status line, which in most modes is a block of its own. */
+.pill.warn { color: var(--warn); border-color: var(--warn); font-weight: 600; }
+#tx-now { align-self: flex-start; }
 details.panel > summary { cursor: pointer; list-style: none; }
 details.panel > summary h2 { display: inline; }
 details.panel > summary::before { content: '▸ '; color: var(--muted); }
@@ -265,7 +269,14 @@ table.credits td:last-child { white-space: nowrap; color: var(--muted); }
 .tabs button:disabled { opacity: .5; }
 /* Seven modes: tighter tabs below 1280 px keep the header on one line at 1024. */
 @media (max-width: 1280px) { .tabs button { padding: 5px 9px; } header h1 { min-width: 100px; } }
-/* On a phone the tabs wrap onto a second line rather than push the page sideways. */
+/* A header too narrow for the tabs and the pills on one line, and a phone's, has a drop-down instead
+   (fitHeader, app.js). */
+.mode-pick { display: flex; }
+.mode-select { display: none; font-weight: 600; padding-block: 6px; }
+header.compact .tabs { display: none; }
+header.compact .mode-select { display: block; }
+/* On a phone the tabs wrap onto a second line rather than push the page sideways (if the drop-down
+   isn't there: fitHeader puts it there). */
 @media (max-width: 560px) { .tabs { flex-wrap: wrap; } .tabs button { padding: 5px 10px; } }
 
 /* ---------------------------------------------------------------- FT8 */
