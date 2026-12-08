@@ -8,6 +8,7 @@ import { sendAudio, transmitting } from '../../transmit.js';
 import { log } from '../../log.js';
 import { $, setStatus, fmtTime } from '../../ui.js';
 import { request, encode, txOptions, modeName, snrNow } from './modem.js';
+import { repeaterFix } from './repeater.js';
 
 // A BSR (bad segment report) arrives as a small bsr.bin: a station lists the segments it missed
 // of something we sent. We answer with a FIX: the same file and name, only those segments, in the
@@ -52,6 +53,8 @@ export async function onBsrReceived(b) {
       const item = { pcm: fix.pcm, seconds: fix.pcm.length / SAMPLE_RATE, name: `FIX for ${sent.name}`, logName: sent.name, kind: 'fix', mode: modeName(fix.opts) };
       if (await sendAudio(item)) card.remove();
     };
+    // A file our repeater sent: it answers by itself.
+    if (repeaterFix(sent, b.callsign, fixBtn.onclick)) card.firstElementChild.append(' The repeater sends the FIX by itself.');
   } catch (err) {
     hint.textContent = 'Could not prepare the FIX: ' + err.message;
     fixBtn.disabled = true;

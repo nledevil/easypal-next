@@ -439,3 +439,7 @@ table.navtex-list tr:hover td, table.navtex-list tr.selected td { background: co
 .navtex-message:empty { display: none; }
 .navtex-message { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
 .navtex-message pre { margin: 6px 0 0; max-height: 200px; overflow: auto; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* EasyPal's repeater panel */
+.rptr-list { display: flex; flex-direction: column; gap: 4px; font-size: 13px; margin-top: 6px; }
+.rptr-row { overflow-wrap: anywhere; }
+.rptr-text { white-space: pre-wrap; font-size: 12px; max-height: 200px; overflow: auto; margin: 0; }
