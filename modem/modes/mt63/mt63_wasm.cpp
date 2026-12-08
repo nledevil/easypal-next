@@ -4,7 +4,8 @@
 //   const m = await createMt63();
 //   const r = new m.MT63();
 //   r.configure({ bandwidth: 1000, longInterleave: true, eightBit: true, longIntegration: false,
-//                 squelch: true, squelchLevel: 5, startTones: true });
+//                 squelch: true, squelchLevel: 5, startTones: true, upperTone: true,
+//                 toneSeconds: 4 });      // fldigi's start tones: lower, upper, seconds (1-10)
 //   r.setFrequency(1500);            // fldigi's frequency for MT63: the middle of the band, Hz
 //   const bytes = r.push(float32Samples48k);   // Uint8Array: the characters decoded from this audio
 //   const rest = r.flush();          // Uint8Array: what the decoder still holds (before transmitting)
@@ -73,6 +74,8 @@ public:
 		c.squelch = boolOr(o, "squelch", c.squelch);
 		c.squelchLevel = numOr(o, "squelchLevel", c.squelchLevel);
 		c.startTones = boolOr(o, "startTones", c.startTones);
+		c.upperTone = boolOr(o, "upperTone", c.upperTone);
+		c.toneSeconds = (int)numOr(o, "toneSeconds", c.toneSeconds);
 		core_.configure(c);
 	}
 	void setFrequency(double hz) { core_.setFrequency(hz); }

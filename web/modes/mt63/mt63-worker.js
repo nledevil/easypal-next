@@ -4,7 +4,7 @@
 // Messages in:
 //   {type:'rxPort'} + MessagePort transfer   live audio: 48 kHz Float32Array blocks (~100 ms)
 //   {type:'config', cfg}                     {bandwidth, longInterleave, eightBit, longIntegration,
-//                                            squelch, squelchLevel}
+//                                            squelch, squelchLevel, startTones, upperTone, toneSeconds}
 //   {type:'freq', hz}                        decode here (fldigi's frequency for MT63: the middle of the band)
 //   {type:'txActive', on}                    we're transmitting: print what the decoder still holds
 //                                            (as fldigi does), then don't decode our own signal

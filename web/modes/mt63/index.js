@@ -5,14 +5,15 @@
 // MT63-1000. The frequency, as in fldigi, is the middle of the band (MT63-1000 on 1500 Hz fills
 // 1000-2000 Hz); a click on the waterfall sets it. The panel (received text, TX box, macros, QSO
 // box) is the keyboard modes' shared one (../keyboard/panel.js); this file adds the controls row
-// (mode, frequency, 8-bit, integration, squelch, the signal readings), the modem and the log entry.
+// (mode, frequency, 8-bit, integration, start tones, squelch, the signal readings), the modem and
+// the log entry.
 import './defaults.js';
 import { settings, save, onSettingsChange, refreshBound } from '../../settings.js';
 import { SAMPLE_RATE, setWaterfallMarks } from '../../audio.js';
 import { $ } from '../../ui.js';
 import { keyboardMode } from '../keyboard/panel.js';
 import { qsoProblem } from '../keyboard/text.js';
-import { parseSubmode, modeName, timing, band, clampFreq, airtime, sendable, prepare, cqText, callDeText, qsoEntry } from './mt63-core.js';
+import { parseSubmode, modeName, timing, band, clampFreq, clampToneSeconds, airtime, sendable, prepare, cqText, callDeText, qsoEntry } from './mt63-core.js';
 
 const IDLE_SAMPLES = Math.round(0.25 * SAMPLE_RATE);   // idle sent at a time while the box is empty
 const SIGNAL_METRIC = 7;   // the decoder's S/N over this is a signal: noise alone reads 3 to 6
@@ -39,7 +40,7 @@ const kb = keyboardMode({
     },
     prepare: (text) => prepare(text, settings.mt63EightBit),
     note(text) {
-      const c = { ...cfg(), eightBit: settings.mt63EightBit };
+      const c = { ...cfg(), ...startTones(), eightBit: settings.mt63EightBit };
       const { text: t, dropped } = sendable(text, c.eightBit);
       if (!t.trim()) return '';
       const secs = airtime(t, c);
@@ -65,7 +66,7 @@ const kb = keyboardMode({
   waterfallHint: 'click to put MT63\'s band here (the click is its middle)',
   waterfallHelp: 'An MT63 signal is a flat block of noise-like carriers with straight edges: 500, 1000 or 2000 Hz wide, with a steady tone at each edge for a few seconds as it starts. Click its middle (fldigi puts MT63-1000 on 1500 Hz: 1000 to 2000 Hz); the shaded band is where you receive and transmit, and the receiver finds the signal within an eighth of the bandwidth either way (125 Hz at MT63-1000).',
   tour: {
-    controls: { title: 'Mode, frequency, squelch', text: 'The setting both stations must share: MT63-1000L (1000 Hz wide, long interleave) is what most nets use; 500 is slower and narrower, 2000 faster and wider; Long interleave rides out longer fades than Short, at a longer delay. Frequency is the middle of the band, as in fldigi (a click on the waterfall sets it), and the band is shown beside it. 8-bit sends accented letters and symbols; Long integration steadies the sync on weak signals. Squelch keeps noise from printing. Text appears a few seconds after it is sent: each character is spread over the interleave.' },
+    controls: { title: 'Mode, frequency, squelch', text: 'The setting both stations must share: MT63-1000L (1000 Hz wide, long interleave) is what most nets use; 500 is slower and narrower, 2000 faster and wider; Long interleave rides out longer fades than Short, at a longer delay. Frequency is the middle of the band, as in fldigi (a click on the waterfall sets it), and the band is shown beside it. 8-bit sends accented letters and symbols; Long integration steadies the sync on weak signals. Start tones (fldigi\'s: a steady tone at the band\'s bottom, and top, for 4 s) let others tune in and set their levels before the text. Squelch keeps noise from printing. Text appears a few seconds after it is sent: each character is spread over the interleave.' },
     idle: 'with nulls (which print nothing) filling any pause',
     logMode: 'ADIF MODE MT63',
   },
@@ -73,6 +74,7 @@ const kb = keyboardMode({
     sendConfig();
     sendFreq();
     showBand();
+    showTones();
   },
   activate() { showMarks(); },
   deactivate() { kb.worker.post({ type: 'stop' }); },
@@ -82,8 +84,11 @@ const kb = keyboardMode({
 });
 export default kb;
 
-const modemConfig = () => ({ ...cfg(), eightBit: settings.mt63EightBit, longIntegration: settings.mt63LongIntegration,
+// fldigi's start tones: the upper one only goes with the lower (its box is greyed out without it).
+const startTones = () => ({ startTones: settings.mt63StartTones, upperTone: settings.mt63UpperTone, toneSeconds: clampToneSeconds(settings.mt63ToneSeconds) });
+const modemConfig = () => ({ ...cfg(), ...startTones(), eightBit: settings.mt63EightBit, longIntegration: settings.mt63LongIntegration,
   squelch: settings.mt63Squelch, squelchLevel: settings.mt63SquelchLevel });
+const showTones = () => { $('mt63-upper-tone').disabled = !settings.mt63StartTones; $('mt63-tone-seconds').disabled = !settings.mt63StartTones; };
 const sendConfig = () => kb.worker.post({ type: 'config', cfg: modemConfig() });
 const sendFreq = () => kb.worker.post({ type: 'freq', hz: freq() });
 
@@ -122,7 +127,9 @@ function waterfallClick(hz) {
 }
 
 onSettingsChange((c) => {
-  if (['mt63Submode', 'mt63EightBit', 'mt63LongIntegration', 'mt63Squelch', 'mt63SquelchLevel'].some((k) => k in c)) sendConfig();
+  const tones = ['mt63StartTones', 'mt63UpperTone', 'mt63ToneSeconds'];
+  if (['mt63Submode', 'mt63EightBit', 'mt63LongIntegration', 'mt63Squelch', 'mt63SquelchLevel', ...tones].some((k) => k in c)) sendConfig();
+  if (tones.some((k) => k in c)) { showTones(); kb.showTxNote(); }
   // A wider mode may not fit where a narrower one was: it moves in, and the setting with it.
   if ('mt63Submode' in c && freq() !== settings.mt63Freq) { save({ mt63Freq: freq() }); refreshBound('mt63Freq'); }
   if ('mt63Freq' in c || 'mt63Submode' in c) sendFreq();

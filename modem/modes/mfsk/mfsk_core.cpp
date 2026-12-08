@@ -1,7 +1,9 @@
 // See mfsk_core.h. Licence: GPL-3.0-or-later.
 #include "mfsk_core.h"
 
+#include <algorithm>
 #include <cmath>
+#include <complex>
 #include <numeric>
 
 #include "mfsk.h"
@@ -161,6 +163,7 @@ void MfskCore::makeReceiver(double hz)
 	if (!dec_ || dec_->outRate() != s.info.samplerate) dec_.reset(new Resampler(48000, s.info.samplerate));
 	dec_->reset();
 	bufIn_.clear();
+	heard_.clear();
 	wf->setCarrier((int)lround(hz));
 	rx_->init();          // rx_init(), the reverse from the waterfall, and set_freq(wf->Carrier())
 	rx_->set_freq(hz);
@@ -178,11 +181,121 @@ void MfskCore::configure(const MfskConfig &c)
 	else rx_->set_reverse(cfg_.reverse);
 }
 
-void MfskCore::setFrequency(double hz)
+double MfskCore::setFrequency(double hz, bool search)
 {
+	if (search) {
+		Search s = searchNear(hz);
+		if (s.found) hz = s.hz;
+	}
 	wf->setCarrier((int)lround(hz));
 	rx_->set_freq(hz);
 	rx_->set_sigsearch(SIGSEARCH);   // as a click on fldigi's waterfall: the AFC starts again
+	return modem::frequency;
+}
+
+// ---------------------------------------------------------------- the search
+namespace {
+// An in-place radix-2 FFT (n a power of 2).
+void fft(std::vector<std::complex<double>> &a)
+{
+	const size_t n = a.size();
+	for (size_t i = 1, j = 0; i < n; i++) {
+		size_t bit = n >> 1;
+		for (; j & bit; bit >>= 1) j ^= bit;
+		j ^= bit;
+		if (i < j) std::swap(a[i], a[j]);
+	}
+	for (size_t len = 2; len <= n; len <<= 1) {
+		const std::complex<double> w = std::polar(1.0, -2 * M_PI / (double)len);
+		for (size_t i = 0; i < n; i += len) {
+			std::complex<double> wk = 1;
+			for (size_t k = 0; k < len / 2; k++) {
+				std::complex<double> u = a[i + k], v = a[i + k + len / 2] * wk;
+				a[i + k] = u + v;
+				a[i + k + len / 2] = u - v;
+				wk *= w;
+			}
+		}
+	}
+}
+
+// How much audio the search looks back over, at the modem's rate.
+size_t heardSamples(const MfskInfo &in) { return (size_t)std::max(8 * in.samplerate, 48 * in.symlen); }
+}
+
+MfskCore::Search MfskCore::searchNear(double hz) const
+{
+	const MfskInfo in = info();
+	const double sp = in.spacing, bw = (in.tones - 1) * sp, width = in.tones * sp;
+	const size_t N = 4 * (size_t)in.symlen;   // a bin is a quarter of a spacing
+	Search none = { false, hz, 0 };
+	if (heard_.size() < N) return none;
+	// The averaged power spectrum (Welch: Hann windows, half overlapped), newest audio first.
+	const size_t bins = N / 2 + 1;
+	std::vector<double> P(bins, 0.0), win(N);
+	for (size_t i = 0; i < N; i++) win[i] = 0.5 - 0.5 * cos(2 * M_PI * (double)i / (double)N);
+	std::vector<std::complex<double>> a(N);
+	for (size_t end = heard_.size(); end >= N; end -= N / 2) {
+		const double *x = heard_.data() + end - N;
+		for (size_t i = 0; i < N; i++) a[i] = x[i] * win[i];
+		fft(a);
+		for (size_t k = 0; k < bins; k++) P[k] += std::norm(a[k]);
+		if (end < N + N / 2) break;
+	}
+	const double df = (double)in.samplerate / (double)N;
+	const double nyq = in.samplerate / 2.0;
+	auto at = [&](double f) {   // the spectrum at f, between bins
+		double b = f / df;
+		if (b < 0 || b >= bins - 1) return 0.0;
+		size_t i = (size_t)b;
+		double t = b - (double)i;
+		return P[i] * (1 - t) + P[i + 1] * t;
+	};
+	// The noise: the median bin around the search (the signal fills at most a third of it).
+	const double reach = width / 2 + 2 * sp;
+	{
+		size_t a0 = (size_t)std::max(1.0, (hz - reach - width) / df), a1 = (size_t)std::min(bins - 2.0, (hz + reach + width) / df);
+		if (a1 <= a0 + 8) return none;
+		std::vector<double> v(P.begin() + a0, P.begin() + a1 + 1);
+		std::nth_element(v.begin(), v.begin() + v.size() / 2, v.end());
+		none.level = v[v.size() / 2];   // the noise, for now
+	}
+	const double noise = none.level;
+	none.level = 0;
+	if (!(noise > 0)) return none;
+	// The comb of tones, stepped an eighth of a bin at a time; the signal kept within 0..nyquist.
+	auto comb = [&](double c) {
+		double sum = 0;
+		for (int k = 0; k < in.tones; k++) sum += at(c - bw / 2 + k * sp);
+		return sum;
+	};
+	double best = -1, bestHz = hz;
+	const double lo = std::max(hz - reach, bw / 2 + sp), hi = std::min(hz + reach, nyq - bw / 2 - sp);
+	for (double c = lo; c <= hi; c += df / 8) {
+		double sum = comb(c);
+		if (sum > best) { best = sum; bestHz = c; }
+	}
+	if (best < 0) return none;
+	Search s = { false, bestHz, best / in.tones / noise };
+	s.found = s.level > SEARCH_LEVEL;
+	// A signal just out of reach overlaps the comb's end: going on past the reach, the comb would
+	// cover more of it. Only a whole signal counts (the comb at its best over half its width).
+	for (double c = bestHz - width / 2; s.found && c <= bestHz + width / 2; c += df / 2)
+		if (c >= bw / 2 && c <= nyq - bw / 2 && comb(c) > best * 1.02) s.found = false;
+	if (!s.found) {
+		s.hz = hz;
+		return s;
+	}
+	// Until every tone has been sent (a few seconds of MFSK16, longer in the slow modes), the comb
+	// covers the tones heard at several places a spacing apart, all about as good: of those (within
+	// a quarter of a tone's average power), the one nearest the click.
+	const double excess = best - in.tones * noise, tol = 0.05 * excess / in.tones;
+	for (int j = -(in.tones - 1); j < in.tones; j++) {
+		double c = bestHz + j * sp;
+		if (j == 0 || c < lo - df || c > hi + df) continue;
+		if (comb(c) - in.tones * noise >= excess - tol && fabs(c - hz) < fabs(s.hz - hz)) s.hz = c;
+	}
+	return s;
 }
 
 double MfskCore::frequency() const { return modem::frequency; }
@@ -194,7 +307,12 @@ void MfskCore::reset() { makeReceiver(modem::frequency); }
 std::string MfskCore::push(const float *samples, size_t n)
 {
 	const size_t BLOCK = 512;   // fldigi's sound-card block
+	const size_t had = bufIn_.size();
 	dec_->push(samples, n, bufIn_);
+	// Kept for the search, the last few seconds.
+	heard_.insert(heard_.end(), bufIn_.begin() + had, bufIn_.end());
+	const size_t keep = heardSamples(info());
+	if (heard_.size() > keep + keep / 4) heard_.erase(heard_.begin(), heard_.end() - keep);
 	size_t used = 0;
 	while (bufIn_.size() - used >= BLOCK) {
 		rx_->rx_process(bufIn_.data() + used, (int)BLOCK);

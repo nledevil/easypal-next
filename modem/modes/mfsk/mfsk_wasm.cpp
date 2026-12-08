@@ -6,7 +6,12 @@
 //   const r = new m.Mfsk();
 //   r.configure({ submode: 'MFSK16', reverse: false, afc: true, squelch: true, squelchLevel: 5 });
 //   r.info();                        // { samplerate, tones, spacing, symlen, symbits, depth }
-//   r.setFrequency(1500);            // fldigi's frequency for the mode: the middle of the tones, Hz
+//   r.setFrequency(1500, false);     // fldigi's frequency for the mode: the middle of the tones, Hz;
+//                                    // with true (a waterfall click), first look for a signal near
+//                                    // it in the last seconds heard and tune to its middle; returns
+//                                    // the receiver's frequency
+//   r.search(1500);                  // that search alone: { found, hz, level } (level: the tones'
+//                                    // power against the noise's; found over 2)
 //   const bytes = r.push(float32Samples48k);   // Uint8Array: the characters decoded from this audio
 //   r.frequency(); r.metric(); r.snr();
 //                                    // receiver frequency (AFC moves it), signal metric 0..100,
@@ -94,7 +99,16 @@ public:
 		o.set("depth", i.depth);
 		return o;
 	}
-	void setFrequency(double hz) { core_.setFrequency(hz); }
+	double setFrequency(double hz, bool search) { return core_.setFrequency(hz, search); }
+	val search(double hz) const
+	{
+		MfskCore::Search s = core_.searchNear(hz);
+		val o = val::object();
+		o.set("found", s.found);
+		o.set("hz", s.hz);
+		o.set("level", s.level);
+		return o;
+	}
 	double frequency() const { return core_.frequency(); }
 	double metric() const { return core_.metric(); }
 	double snr() const { return core_.snr(); }
@@ -137,6 +151,7 @@ EMSCRIPTEN_BINDINGS(mfsk)
 		.function("configure", &Mfsk::configure)
 		.function("info", &Mfsk::info)
 		.function("setFrequency", &Mfsk::setFrequency)
+		.function("search", &Mfsk::search)
 		.function("frequency", &Mfsk::frequency)
 		.function("metric", &Mfsk::metric)
 		.function("snr", &Mfsk::snr)

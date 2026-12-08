@@ -148,8 +148,15 @@ export class MfskModem {
   info() { return this.r.info(); }
 
   // Where to listen, Hz: fldigi's frequency for the mode, the middle of the tones. As a click on
-  // fldigi's waterfall, it starts the AFC again.
-  setFrequency(hz) { this.r.setFrequency(hz); }
+  // fldigi's waterfall, it starts the AFC again. search (a click on the waterfall): first look for
+  // a signal near hz in the last 8 s heard, and tune to its middle if there is one (fldigi's MFSK
+  // has no search: MFSK16 must be clicked within about 8 Hz). Returns where the receiver is now.
+  setFrequency(hz, search = false) { return this.r.setFrequency(hz, !!search); }
+
+  // That search alone: { found, hz, level }. It looks within half the signal's width and two tone
+  // spacings of hz (MFSK16: 156 Hz) for where the submode's comb of tones holds the most power in
+  // an averaged spectrum; level is that power against the noise's, and over 2 it counts as found.
+  search(hz) { return this.r.search(hz); }
 
   // The receiver's state: its frequency (the AFC moves it), the signal metric 0-100 (the
   // decoder's; the squelch compares it with the level) and fldigi's s/n (dB).

@@ -3,7 +3,7 @@
 // text are sent from here too. Modes hand it their audio with sendAudio().
 import { settings, onSettingsChange } from './settings.js';
 import { setPtt, currentFrequency } from './ptt.js';
-import { tonePcm, morsePcm, joinPcm, waterfallPcm } from './ops.js';
+import { tonePcm, morsePcm, joinPcm, waterfallTextPcm as textInWaterfallPcm } from './ops.js';
 import { SAMPLE_RATE, audioContext, pcmToFloat, ensureAnalyser, channel, setOnAir, isListening } from './audio.js';
 import { log } from './log.js';
 import { $, setTxStatus, setTxStatusTarget, txStatusElement, openSetup, fmtTime, sleep } from './ui.js';
@@ -178,39 +178,15 @@ $('cw-id').onclick = () => {
 };
 
 // ---------------------------------------------------------------- waterfall text
-// The text as a bitmap: one row per 0.2 s, one column per 10 Hz, centred on 1500 Hz. A callsign
-// comes out about 600 Hz wide and 3-4 s long, which reads well on the usual waterfalls.
-const WF_ROWS = 16, WF_COL_HZ = 10, WF_MAX_COLS = 150, WF_ROW_S = 0.2;
+// The text in ops.js's dot-matrix font, centred on 1500 Hz: columns 20 Hz apart (10 Hz ones beat
+// into stripes on our own waterfall), rows 0.45 s. A callsign comes out about 600 Hz wide and
+// 3.15 s long, which reads well on the usual waterfalls.
 const waterfallText = () => (settings.wfText.trim() || settings.callsign || 'N0CALL').toUpperCase();
 let wfCache = { text: '', pcm: null };
 
-function waterfallBitmap(text) {
-  const c = new OffscreenCanvas(WF_MAX_COLS * 4, WF_ROWS);
-  const g = c.getContext('2d');
-  g.font = `bold ${WF_ROWS - 2}px system-ui, -apple-system, "Segoe UI", Arial, sans-serif`;
-  const w = Math.min(WF_MAX_COLS, Math.ceil(g.measureText(text).width) + 2);
-  const textW = g.measureText(text).width;
-  const out = new OffscreenCanvas(w, WF_ROWS);
-  const o = out.getContext('2d');
-  o.font = g.font;
-  o.textBaseline = 'middle';
-  o.fillStyle = '#fff';
-  // Squeeze text that is wider than the band allows.
-  o.setTransform(Math.min(1, (w - 2) / textW), 0, 0, 1, 1, 0);
-  o.fillText(text, 0, WF_ROWS / 2 + 1);
-  const rgba = o.getImageData(0, 0, w, WF_ROWS).data;
-  const data = new Float32Array(w * WF_ROWS);
-  for (let i = 0; i < data.length; i++) data[i] = rgba[i * 4 + 3] / 255;
-  return { width: w, height: WF_ROWS, data };
-}
-
 export function waterfallTextPcm() {
   const text = waterfallText();
-  if (wfCache.text !== text) {
-    const bmp = waterfallBitmap(text);
-    const half = ((bmp.width - 1) * WF_COL_HZ) / 2;
-    wfCache = { text, pcm: waterfallPcm(bmp, { loHz: 1500 - half, hiHz: 1500 + half, rowSeconds: WF_ROW_S }) };
-  }
+  if (wfCache.text !== text) wfCache = { text, pcm: textInWaterfallPcm(text) };
   return wfCache.pcm;
 }
 
