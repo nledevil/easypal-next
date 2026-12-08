@@ -22,6 +22,8 @@ const FILES = [
   'modes/ft8/logentry.js', 'modes/ft8/log-dialog.js', 'modes/ft8/freetext.js', 'modes/ft8/ft8-worker.js', 'modes/ft8/vendor/ft8ts.js',
   // the keyboard modes' shared panel (PSK, RTTY, CW)
   'modes/keyboard/panel.js', 'modes/keyboard/text.js', 'modes/keyboard/stream.js', 'modes/keyboard/keyboard.css',
+  // RSID, fldigi's mode identifier (RxID and TxID)
+  'rsid.js', 'rsid-core.js', 'rsid-worker.js', 'wasm/rsid.mjs', 'wasm/rsid.wasm',
   // the PSK mode
   'modes/psk/index.js', 'modes/psk/defaults.js', 'modes/psk/psk-core.js', 'modes/psk/psk-worker.js', 'modes/psk/psk.css', 'wasm/psk.mjs', 'wasm/psk.wasm',
   // the CW mode

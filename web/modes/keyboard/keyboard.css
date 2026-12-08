@@ -5,6 +5,7 @@ body.keyboard-mode canvas#waterfall { height: 130px; }
 .kbd-idle { color: var(--muted); font-size: 13px; }
 .kbd-idle button { margin-left: 4px; }
 .kbd-controls { gap: 8px 14px; }
+.kbd-rsid { display: inline-flex; gap: 10px; }   /* RxID and TxID (../../rsid.js) */
 .kbd-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr); gap: 16px; }
 .kbd-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .kbd-main h3, .kbd-qso h3 { margin: 0; }

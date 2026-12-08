@@ -74,6 +74,9 @@ const kb = keyboardMode({
   waterfallClick,
   // "Wait while busy": a CW signal at our frequency (fldigi's metric over the squelch, or 50).
   signalPresent: () => performance.now() - heard.time < 1000 && heard.metric > Math.max(50, settings.cwSquelchOn ? Number(settings.cwSquelch) : 0),
+  // RSID (../../rsid.js): what we send, and an RSID heard switching the submode and tuning there
+  tuning: () => ({ submode: null, hz: settings.cwFreq }),
+  tuneTo({ hz }) { if (hz != null) waterfallClick(hz); },
 });
 export default kb;
 

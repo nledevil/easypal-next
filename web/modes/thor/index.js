@@ -78,6 +78,12 @@ const kb = keyboardMode({
   waterfallClick,
   // "Wait while busy": a THOR or DominoEX signal over the squelch for a second, in the last 3 s.
   signalPresent: () => performance.now() - lastSignal < 3000,
+  // RSID (../../rsid.js): what we send, and an RSID heard switching the submode and tuning there
+  tuning: () => ({ submode: settings.thorSubmode, hz: settings.thorFreq, fec: settings.thorFec }),
+  tuneTo({ submode, hz, fec }) {
+    if (submode) { save({ thorSubmode: submode, ...(fec == null ? {} : { thorFec: fec }) }); refreshBound('thorSubmode'); refreshBound('thorFec'); }
+    if (hz != null) waterfallClick(hz);
+  },
 });
 export default kb;
 

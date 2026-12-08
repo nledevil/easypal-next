@@ -89,6 +89,12 @@ const kb = keyboardMode({
   // "Wait while busy": a Hell signal (the level in the filter well over the noise floor) for a
   // second in the last 3 s.
   signalPresent: () => busy.heard(performance.now()),
+  // RSID (../../rsid.js): what we send, and an RSID heard switching the submode and tuning there
+  tuning: () => ({ submode: settings.hellSubmode, hz: settings.hellFreq }),
+  tuneTo({ submode, hz }) {
+    if (submode) { save({ hellSubmode: submode }); refreshBound('hellSubmode'); }
+    if (hz != null) waterfallClick(hz);
+  },
 });
 export default kb;
 

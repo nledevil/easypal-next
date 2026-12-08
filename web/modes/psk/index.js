@@ -6,7 +6,7 @@
 // frequency. The panel (received text, TX box, macros, QSO box) is the keyboard modes' shared one
 // (../keyboard/panel.js); this file adds PSK's controls row, its modem and its log entry.
 import './defaults.js';
-import { settings, save, onSettingsChange } from '../../settings.js';
+import { settings, save, onSettingsChange, refreshBound } from '../../settings.js';
 import { SAMPLE_RATE, setWaterfallMarks } from '../../audio.js';
 import { $ } from '../../ui.js';
 import { keyboardMode } from '../keyboard/panel.js';
@@ -74,6 +74,12 @@ const kb = keyboardMode({
   },
   waterfallClick,
   signalPresent: () => dcd,
+  // RSID (../../rsid.js): an RSID heard switches the submode and tunes there, searching as a click does
+  tuning: () => ({ submode: sub().id, hz: txHz() }),
+  tuneTo({ submode, hz }) {
+    if (submode && submode !== settings.pskSubmode) { save({ pskSubmode: submode }); refreshBound('pskSubmode'); }
+    if (hz != null) waterfallClick(hz);
+  },
 });
 export default kb;
 

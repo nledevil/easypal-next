@@ -8,17 +8,22 @@ class CaptureProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.out = null;                       // MessagePort to the modem worker
+    this.taps = [];                        // ports that get a copy (audio.js addInputTap)
     this.buf = new Float32Array(CHUNK);
     this.fill = 0;
     this.step = sampleRate / TARGET_RATE;  // input samples per output sample
     this.pos = 0;                          // fractional read position into the current block
     this.prev = 0;                         // last sample of the previous block, for interpolation
-    this.port.onmessage = (e) => { if (e.data === 'port') this.out = e.ports[0]; };
+    this.port.onmessage = (e) => {
+      if (e.data === 'port') this.out = e.ports[0];
+      if (e.data === 'tap') this.taps.push(e.ports[0]);
+    };
   }
 
   emit(v) {
     this.buf[this.fill++] = v;
     if (this.fill === CHUNK) {
+      for (const t of this.taps) t.postMessage(this.buf.slice());
       if (this.out) this.out.postMessage(this.buf, [this.buf.buffer]);
       this.buf = new Float32Array(CHUNK);
       this.fill = 0;

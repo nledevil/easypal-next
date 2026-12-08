@@ -258,6 +258,19 @@ navigator.mediaDevices?.addEventListener?.('devicechange', listDevices);
 let mic = null;
 export const isListening = () => !!mic;
 
+// Listeners to the live input besides the active mode (the shell's RSID detector, rsid.js): each
+// connect(port) gets a new MessagePort with a copy of the same audio whenever listening starts.
+const taps = new Set();
+export function addInputTap(connect) {
+  taps.add(connect);
+  if (mic) tapInput(mic.node, connect);
+}
+function tapInput(node, connect) {
+  const c = new MessageChannel();
+  node.port.postMessage('tap', [c.port1]);
+  connect(c.port2);
+}
+
 // getUserMedia's errors ("Requested device not found") don't say what to do: say it.
 function micError(err) {
   const msg = {
@@ -298,6 +311,7 @@ export async function startListening() {
   const chan = new MessageChannel();
   node.port.postMessage('port', [chan.port1]);
   mode?.attachInput(chan.port2);   // 48 kHz Float32Array blocks, about 100 ms each
+  for (const t of taps) tapInput(node, t);
   src.connect(node);
   src.connect(ensureAnalyser());
   mic = { stream, src, node, chan };

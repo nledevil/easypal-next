@@ -43,6 +43,8 @@
 //                            paints columns, it has no text). Returns { addText(kind, text),
 //                            clear() }: the panel hands it the echo of what we send ('tx', as each
 //                            character starts going out), the worker's {type:'text'}, and Clear.
+//   tuning(), tuneTo(to)     what the mode is set to, { submode, hz } (fec: DominoEX's), and switching it there
+//                            (an RSID heard, ../../rsid.js); with TxID on, an over starts with tuning()'s RSID
 //   init(), activate(), deactivate(), txActive(on), waterfallClick(hz), signalPresent(), and the
 //   optional hooks signalName, waterfallHint and waterfallHelp: passed on to the shell (app.js)
 //
@@ -57,6 +59,8 @@ import { sendAudio, sendTune, transmitting, stopTransmitting, onTxChange, waterf
 import { morsePcm, joinPcm } from '../../ops.js';
 import { log } from '../../log.js';
 import { $, setStatus as setStatusOf, showHeaderState, openSetup } from '../../ui.js';
+import { rsidAhead } from '../../rsid.js';
+import { withRsid } from '../../rsid-core.js';
 import { splitCalls, takePiece, insertAt, qsoProblem } from './text.js';
 import { TxFeeder } from './stream.js';
 import { keyboardSpotter } from '../../pskreporter-ui.js';
@@ -271,9 +275,21 @@ export function keyboardMode(spec) {
     }
   }
 
-  // The mode's transmission, with the shell's waterfall text first and CW ID last when the mode
-  // wants them (sendAudio leaves them off a transmission with more).
+  // The mode's transmission, with the RSID first when TxID is on (fldigi sends it before anything).
   function encoder(tx) {
+    const enc = idEncoder(tx);
+    let first = true;
+    return async (text, opts) => {
+      const r = await enc(text, opts);
+      if (!first || !r) return r;
+      first = false;
+      return withRsid(await rsidAhead(id, spec.tuning?.()), r);
+    };
+  }
+
+  // ... with the shell's waterfall text first and CW ID last when the mode wants them (sendAudio
+  // leaves them off a transmission with more).
+  function idEncoder(tx) {
     if (!txSpec.withId) return tx.encode;
     let first = true;
     return async (text, opts) => {
@@ -462,7 +478,7 @@ export function keyboardMode(spec) {
       spec.txActive?.(on);
     },
     ...(spec.waterfallClick ? { waterfallClick: spec.waterfallClick } : {}),
-    ...Object.fromEntries(['signalName', 'waterfallHint', 'waterfallHelp'].filter((k) => spec[k]).map((k) => [k, spec[k]])),
+    ...Object.fromEntries(['signalName', 'waterfallHint', 'waterfallHelp', 'tuning', 'tuneTo'].filter((k) => spec[k]).map((k) => [k, spec[k]])),
     tourSteps: tourSteps(),
   };
   return Object.assign(mode, {
