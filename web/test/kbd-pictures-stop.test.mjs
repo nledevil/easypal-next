@@ -32,6 +32,8 @@ class El {
     this.hidden = false;
     this.disabled = false;
     this._text = '';
+    // Attributes, so the status line's aria-live (polite, muted during a countdown) behaves as on the page.
+    this._attrs = new Map(id === 'tx-status' ? [['aria-live', 'polite']] : []);
     const cls = new Set();
     this.classList = { contains: (c) => cls.has(c), add: (c) => cls.add(c), remove: (c) => cls.delete(c), toggle: (c, on) => ((on ?? !cls.has(c)) ? cls.add(c) : cls.delete(c)) };
   }
@@ -42,8 +44,10 @@ class El {
   }
   replaceChildren(...nodes) { this.textContent = nodes.map((n) => n.textContent ?? String(n)).join(''); }
   addEventListener() {}
-  removeAttribute() {}
-  setAttribute() {}
+  hasAttribute(n) { return this._attrs.has(n); }
+  getAttribute(n) { return this._attrs.get(n) ?? null; }
+  removeAttribute(n) { this._attrs.delete(n); }
+  setAttribute(n, v) { this._attrs.set(n, String(v)); }
   append() {}
   after() {}
   before() {}
@@ -176,6 +180,7 @@ console.log('Stop part way through a picture over');
   const lastText = statusLog.at(-1)[1], count = statusLog.length;
   await sleep(1500);   // three ticks' time: nothing writes over it
   check(statusLog.length === count && document.getElementById('tx-status').textContent === lastText, 'no countdown after Stop (the status stays "Stopped." 1.5 s later)');
+  check(document.getElementById('tx-status').getAttribute('aria-live') === 'polite', 'the status line is announced again after Stop (aria-live back to polite)');
   check(audio.started.length >= 2 && audio.stopped >= 1, `audio: ${audio.started.length} pieces scheduled, the one playing stopped (${audio.stopped} stopped)`);
   check(audio.playedAfterStop === 0, 'no piece played after Stop');
   check(!transmitting() && document.getElementById('tx-state').textContent === 'RX', 'back to receive: transmitting() false, the header says RX');
