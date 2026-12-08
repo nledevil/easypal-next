@@ -118,7 +118,9 @@ function heard(h) {
     title: `fldigi's RSID ${h.name}, heard ${time} UTC`,
     button: here ? null : {
       label: m === active && sameTuning(m, { ...h, hz: null }) ? 'Tune' : 'Switch',   // the submode as it is: only the frequency moves
-      title: `${m === active ? '' : `Switch to ${m.name}, `}${h.label}${h.hz == null ? '' : `, tuned to ${h.hz} Hz`}`,
+      // Whole sentences: switch to another mode or not, a frequency or not.
+      title: m === active ? (h.hz == null ? h.label : `${h.label}, tuned to ${h.hz} Hz`)
+        : h.hz == null ? `Switch to ${m.name}, ${h.label}` : `Switch to ${m.name}, ${h.label}, tuned to ${h.hz} Hz`,
       go: () => { switchTo(m, h); show(null); },
     },
   });

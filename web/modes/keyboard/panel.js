@@ -228,7 +228,8 @@ export function keyboardMode(spec) {
     if (wrong) { setTxStatus(wrong, 'bad'); return; }
     const e = spec.qso.entry({ ...q, timeOn, time: Date.now(), dialHz: currentFrequency() || 0 });
     log(e);
-    setTxStatus(`Logged the ${spec.qso.label?.() || name} QSO with ${e.callsign}${e.freqHz ? ` on ${formatFrequency(e.freqHz)}` : ''}.`, 'ok');
+    const qsoMode = spec.qso.label?.() || name;
+    setTxStatus(e.freqHz ? `Logged the ${qsoMode} QSO with ${e.callsign} on ${formatFrequency(e.freqHz)}.` : `Logged the ${qsoMode} QSO with ${e.callsign}.`, 'ok');
     part('call').value = part('name').value = '';
     part('rst-sent').value = part('rst-rcvd').value = '599';
     timeOn = null;

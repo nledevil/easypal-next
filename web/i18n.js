@@ -7,7 +7,9 @@
 // aria-label for the dictionary's, and remember the English, so going back to English is exact.
 // Received text, logs and decodes (CONTENT below) are never translated, and neither are
 // callsigns, grids, mode names or frequencies, which no dictionary has. Strings that never reach
-// the page (confirm(), prompt(), the window's title) go through t(). A line put together from
+// the page (confirm(), prompt(), the window's title, the printed pages) go through t(), and so do
+// tooltips of several lines (the Setups line's), set again when the language changes and marked
+// with asShown() so the translator leaves them alone. A line put together from
 // several sentences is set as one text node each (setText in ui.js), so each is found on its own.
 //
 // Dictionaries: i18n/<code>.json, fetched when picked (and kept offline by sw.js). "User-defined"
@@ -24,7 +26,15 @@ const USER_KEY = 'easypal-next.i18n.user';
 const CONTENT = ['.kbd-rx', '#ft8-list tbody', '#ft8-conv', '#ft8-msgs', '#wspr-list tbody', '#navtex-text', '#navtex-list tbody',
   '#navtex-message', '#log tbody', '#messages', '#gallery figcaption b', '#gallery figcaption span', '#rx-now-info', '#bsr-list b', '[contenteditable]'].join(', ');
 
-const tr = createTranslator({ contentSelector: CONTENT });
+// Texts a script made in the language shown with t() and put on the page itself (a tooltip of
+// several translated lines): asShown(text) marks one, so the translator leaves it alone.
+const made = new Set();
+export function asShown(text) {
+  if (made.size > 200) made.clear();
+  made.add(normalize(text));
+  return text;
+}
+const tr = createTranslator({ contentSelector: CONTENT, shown: (n) => made.has(n) });
 let current = 'en', observer = null, userMeta = null;
 const changeListeners = new Set();
 
@@ -139,7 +149,7 @@ async function exportTemplate() {
   a.download = 'easypal-next-language.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  showLanguageStatus(t('Saved {1} strings to fill in.', [strings.size]));
+  showLanguageStatus(t(plural(strings.size, 'Saved {1} string to fill in.', 'Saved {1} strings to fill in.')));
 }
 
 async function loadUserFile(file) {
@@ -152,7 +162,7 @@ async function loadUserFile(file) {
     save({ language: 'user' });
     fillPicker();
     await setLanguage('user');
-    showLanguageStatus(t('Loaded {1} translations from {2}.', [n, file.name]), 'ok');
+    showLanguageStatus(t(plural(n, 'Loaded {1} translation from {2}.', 'Loaded {1} translations from {2}.', [n, file.name])), 'ok');
   } catch (err) {
     showLanguageStatus(t('Could not use that file: {1}', [err.message]), 'bad');
   }

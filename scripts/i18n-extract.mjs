@@ -10,7 +10,8 @@
 // templates) and from the scripts: t('…'), setStatus(id, '…'), setText(el, '…' or [sentences]),
 // plural(n, 'one form', 'other form'), setTxStatus('…'), .textContent /
 // .title / .placeholder = '…', object properties title/text/label/textContent/placeholder/
-// waterfallHelp/waterfallHint: '…', confirm/alert/prompt('…'), new Option('…'), and HTML built
+// waterfallHelp/waterfallHint: '…', confirm/alert/prompt('…'), new Option('…'), sentences returned
+// (return 'Whole sentence.', or a choice of them, or a list of them for setText), and HTML built
 // in innerHTML / insertAdjacentHTML templates. `${...}` in a template becomes a numbered place,
 // {1}, {2}, which the page matches against anything (i18n-core.js). It is a heuristic: a string
 // made up some other way (joined with +, or kept in a variable first) is not found, and is then
@@ -194,6 +195,12 @@ export function extractJs(raw, add) {
     const at = m.index + m[0].length, close = skipExpr(src, at + 1, ']');
     if (/^\s*(?:\.\w+\([^()]*\)\s*)*\.join\(/.test(src.slice(close + 1, close + 80))) continue;
     for (const s of literalsIn(src, at, ',')) add(s, true);
+  }
+  // A sentence returned for the page: return 'Whole sentence.' or a choice of them (a tooltip, a
+  // reason shown in a status line); only literals that read as one (a capital first, a space in
+  // it), not ids or keys.
+  for (const m of matches(/\breturn\s+(?=[`'"(]|[\w.!]+\s*\?)/g)) {
+    for (const s of literalsIn(src, m.index + m[0].length, ',')) if (/^[A-Z][^]* /.test(s.trim()) && !/^(CQ |EasyPal Next \{)/.test(s.trim())) add(s, true);   // not a CQ call sent on the air, nor the program's name
   }
   for (const m of matches(HTML_SINKS)) {
     for (const s of literalsIn(src, m.index + m[0].length, ',')) extractHtml(s, (x) => add(x, false));

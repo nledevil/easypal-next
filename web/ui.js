@@ -15,7 +15,9 @@ export function setStatus(id, text, kind = '') {
   $(id).className = 'status ' + kind + ($(id).classList.contains('grow') ? ' grow' : '');
 }
 
-export const fmtTime = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${s.toFixed(1)} s`);
+// A duration, "3.2 s" or "2 min 5 s": English here; the page's translator shows it in the language's
+// own units wherever it appears (localizeDuration in i18n-core.js).
+export { englishDuration as fmtTime } from './i18n-core.js';
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

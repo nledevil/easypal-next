@@ -13,11 +13,11 @@ const pickMode = (o) => Object.fromEntries(MODE_KEYS.map((k) => [k, Number(o?.[k
 // numbers it asks for still mean the same bytes.
 export function fixMode(bsrMode, requested, sent, mine, segmentSize = 0) {
   const asked = pickMode(requested || sent);
-  let mode = asked, note = '';
+  let mode = asked, note = '', qams = null;
   if (bsrMode === 'user') {
     const own = pickMode(mine);
-    if (own.qam > asked.qam) note = `${[4, 16, 64][own.qam]}-QAM is higher than the BSR's ${[4, 16, 64][asked.qam]}-QAM, so the FIX goes in the BSR's mode`;
+    if (own.qam > asked.qam) note = `${[4, 16, 64][own.qam]}-QAM is higher than the BSR's ${[4, 16, 64][asked.qam]}-QAM, so the FIX goes in the BSR's mode`, qams = [[4, 16, 64][own.qam], [4, 16, 64][asked.qam]];
     else mode = own;
   }
-  return { opts: { ...sent, ...mode, ...(segmentSize > 0 ? { segmentSize } : {}) }, note };
+  return { opts: { ...sent, ...mode, ...(segmentSize > 0 ? { segmentSize } : {}) }, note, qams };
 }

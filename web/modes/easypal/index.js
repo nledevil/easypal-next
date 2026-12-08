@@ -232,11 +232,11 @@ async function prepareTx() {
     $('fx-open').hidden = !pic.width;   // effects: pictures that are scaled and compressed, not files sent as they are
     const dims = pic.width ? `${pic.width}×${pic.height}, ` : '';
     $('tx-summary').innerHTML = '';
-    const rs = opts.reedSolomon ? `, RS${opts.reedSolomon}` : '';
+    const sentAs = modeName(opts) + (opts.reedSolomon ? `, RS${opts.reedSolomon}` : '');   // one value: no English in it
     // Phrases, one text node each, so each is found in the dictionaries.
     setText($('tx-summary'), [`${name}: ${dims}${(pic.bytes.length / 1024).toFixed(1)} KB `, hybrid && `by FTP to ${hybridServer().host}, `, '→ ']);
     const tail = document.createElement('span');
-    setText(tail, [hybrid ? ' on air for the announcement (mode E, 4-QAM)' : ` on air in ${modeName(opts)}${rs}`, ...wfPictureExtra(prepared), ...idExtras(opts.callsign)]);
+    setText(tail, [hybrid ? ' on air for the announcement (mode E, 4-QAM)' : ` on air in ${sentAs}`, ...wfPictureExtra(prepared), ...idExtras(opts.callsign)]);
     $('tx-summary').append(Object.assign(document.createElement('b'), { textContent: fmtTime(prepared.seconds) }), tail);
     if (prepared.seconds > 300) {
       $('tx-summary').append(Object.assign(document.createElement('span'), {

@@ -18,7 +18,7 @@ import { SAMPLE_RATE } from '../../audio.js';
 import { sendAudio, transmitting, stopTransmitting, onTxChange, waterfallTextPcm } from '../../transmit.js';
 import { morsePcm, joinPcm } from '../../ops.js';
 import { log } from '../../log.js';
-import { fmtTime, openSetup, flash } from '../../ui.js';
+import { fmtTime, openSetup, flash, setText } from '../../ui.js';
 import { rsidAhead } from '../../rsid.js';
 import { withRsid } from '../../rsid-core.js';
 import { addToGallery, addGalleryLink, IMAGE_TYPES } from '../../gallery.js';
@@ -35,6 +35,18 @@ export function keyboardPictures(kb, spec) {
   // ---------------------------------------------------------------- receiving
   let rx = null;   // { serial, w, h, canvas, ctx, caption, avatar, time, saved }
   function heard(text) { if (text) heardText = (heardText + text).slice(-400); }
+  // A caption's first phrase, whole for each case (colour or grey, a picture or their avatar). The
+  // captions are our words in the received pane, so they are marked translate="yes" (i18n-core.js).
+  function what(pic, avatar) {
+    const size = sizeLabel(pic), mode = spec.label();
+    return [avatar ? (pic.color ? `Their avatar ${size} in ${mode}` : `Their avatar ${size} grey in ${mode}`)
+      : pic.color ? `Picture ${size} in ${mode}` : `Picture ${size} grey in ${mode}`];
+  }
+
+  // The received caption's phrases so far: what it is, from whom, and whether it was cut short.
+  function captionHead(pic, avatar, call) {
+    return [...what(pic, avatar), call && ` de ${call}`, !pic.done && `, cut short at ${pic.rows} of ${pic.h} lines`];
+  }
 
   function show(pic) {
     if (!pic) return;
@@ -43,7 +55,7 @@ export function keyboardPictures(kb, spec) {
       fig.className = 'kbd-pic';
       const canvas = Object.assign(document.createElement('canvas'), { width: pic.w, height: pic.h, title: 'Click to see it larger' });
       canvas.onclick = () => fig.classList.toggle('big');
-      const caption = document.createElement('figcaption');
+      const caption = Object.assign(document.createElement('figcaption'), { translate: true });
       fig.append(canvas, caption);
       kb.addBlock(fig);
       rx = { serial: pic.serial, w: pic.w, h: pic.h, canvas, ctx: canvas.getContext('2d'), caption, avatar: pic.avatar, color: pic.color, time: Date.now(), saved: false, rows: 0 };
@@ -62,26 +74,27 @@ export function keyboardPictures(kb, spec) {
       rx.ctx.putImageData(img, 0, pic.from);
     }
     rx.rows = pic.rows;
-    const what = `${rx.avatar ? 'Their avatar' : 'Picture'} ${sizeLabel(pic)}${pic.color ? '' : ' grey'} in ${spec.label()}`;
-    if (pic.active) rx.caption.textContent = `${what}: receiving, ${pic.rows} of ${pic.h} lines`;
-    else if ((pic.done || pic.cut) && !rx.saved) finish(pic, what);
+    if (pic.active) setText(rx.caption, [...what(pic, rx.avatar), `: receiving, ${pic.rows} of ${pic.h} lines`]);
+    else if ((pic.done || pic.cut) && !rx.saved) finish(pic);
   }
 
-  async function finish(pic, what) {
+  async function finish(pic) {
     rx.saved = true;
     const r = rx;
-    if (!pic.rows) { r.caption.textContent = `${what}: cut short before any of it came`; return; }
+    if (!pic.rows) { setText(r.caption, [...what(pic, r.avatar), ': cut short before any of it came']); return; }
     const call = senderCall(heardText, kb.callIn());
-    const part = pic.done ? '' : `, cut short at ${pic.rows} of ${pic.h} lines`;
-    if (r.avatar) { r.caption.textContent = `${what}${call ? ` de ${call}` : ''}${part}`; return; }
+    // Phrases, one text node each (setText), as several are optional.
+    const part = pic.done ? '' : `, cut short at ${pic.rows} of ${pic.h} lines`;   // also the log's note
+    const head = captionHead(pic, r.avatar, call);
+    if (r.avatar) { setText(r.caption, head); return; }
     const time = r.time, mode = spec.label();
     const name = pictureName(mode, time);
     const freqHz = currentFrequency() || null;
     const data = await new Promise((ok) => r.canvas.toBlob(ok, 'image/png'));
     if (data) await addToGallery({ name, callsign: call, time, freqHz, mode, data, preview: null });
-    r.caption.textContent = `${what}${call ? ` de ${call}` : ''}${part}: ${data ? `saved as ${name} in Received` : 'not saved'}`;
+    setText(r.caption, [...head, data ? `: saved as ${name} in Received` : ': not saved']);
     log({ dir: 'rx', kind: id, name, mode, callsign: call, freqHz, ...(part ? { note: part.slice(2) } : {}) });
-    kb.setStatus(`Received a picture in ${mode}${call ? ` from ${call}` : ''}: ${name}.`, 'ok');
+    kb.setStatus(call ? `Received a picture in ${mode} from ${call}: ${name}.` : `Received a picture in ${mode}: ${name}.`, 'ok');
   }
 
   // ---------------------------------------------------------------- the send row
@@ -144,7 +157,8 @@ export function keyboardPictures(kb, spec) {
     else if (!bitmap) note.textContent = 'Pick a picture.';
     else {
       const s = spec.airtime(c);
-      note.textContent = `${sizeLabel(c)}${c.color ? '' : ' grey'}: about ${fmtTime(Math.round(s))} in ${spec.label()}`;
+      const size = sizeLabel(c), secs = fmtTime(Math.round(s));
+      note.textContent = c.color ? `${size}: about ${secs} in ${spec.label()}` : `${size} grey: about ${secs} in ${spec.label()}`;
     }
     showState();
   }
@@ -230,13 +244,15 @@ export function keyboardPictures(kb, spec) {
       const shown = Object.assign(document.createElement('canvas'), { width: c.w, height: c.h, title: 'Click to see it larger' });
       shown.getContext('2d').drawImage(preview, 0, 0);
       shown.onclick = () => fig.classList.toggle('big');
-      const caption = document.createElement('figcaption');
-      caption.textContent = `Sending ${sizeLabel(c)}${c.color ? '' : ' grey'} in ${mode}…`;
+      const caption = Object.assign(document.createElement('figcaption'), { translate: true });   // our words: translated (see what())
+      const size = sizeLabel(c);
+      caption.textContent = c.color ? `Sending ${size} in ${mode}…` : `Sending ${size} grey in ${mode}…`;
       fig.append(shown, caption);
       kb.addBlock(fig);
       const name = `picture ${sizeLabel(c)}${c.color ? '' : ' grey'} in ${mode}`;
       ok = await sendAudio({ name, mode, pcm: first, seconds: first.length / SAMPLE_RATE, total: seconds, kind: id, more, noId: true, noLog: true });
-      caption.textContent = `${ok ? 'Sent' : 'Stopped sending'} ${sizeLabel(c)}${c.color ? '' : ' grey'} in ${mode}${sourceName ? ` (${sourceName})` : ''}`;
+      setText(caption, [ok ? (c.color ? `Sent ${size} in ${mode}` : `Sent ${size} grey in ${mode}`)
+        : c.color ? `Stopped sending ${size} in ${mode}` : `Stopped sending ${size} grey in ${mode}`, sourceName && ` (${sourceName})`]);
       if (ok) log({ dir: 'tx', kind: id, name: sourceName || name, mode, text: name, seconds: Math.round(total / SAMPLE_RATE * 10) / 10, freqHz: currentFrequency() || null });
     } catch (err) {
       kb.setTxStatus(`Could not send the picture: ${err.message}`, 'bad');

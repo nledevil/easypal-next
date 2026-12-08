@@ -9,7 +9,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extractAll, report, extractHtml, extractJs } from '../../scripts/i18n-extract.mjs';
-import { LANGUAGES, compile, dictStrings, lookup, translate, createTranslator, browserLanguage, isTranslatable, plural, places } from '../i18n-core.js';
+import { LANGUAGES, compile, dictStrings, lookup, translate, createTranslator, browserLanguage, isTranslatable, plural, places, englishDuration, formatDuration, localizeDuration } from '../i18n-core.js';
+import { txSummaryParts, txDescription } from '../modes/easypal/setups.js';
 
 const web = join(dirname(fileURLToPath(import.meta.url)), '..');
 let failures = 0;
@@ -42,6 +43,18 @@ console.log('Extractor');
     'The stations heard last are at DT {1} s on the median: this clock looks {2} s fast.', 'Uploaded: {1} pictures on {2}.', '{1} stations waiting.'])
     check(strings.has(s), `has "${s}"`);
   check(![...strings.keys()].some((s) => /^(Could not [^{]*:)$| (file|entr|period|slot|message|QSO|spot|station|picture)\{\d\}/.test(s)), 'no joined pieces or plural endings as places ("file{2}", "Could not …:")');
+  // The optional clauses split into whole sentences, the Setups words, the printed pages (later 2026-12-08).
+  for (const s of ['Logged the {1} QSO with {2} on {3}.', 'Logged the {1} QSO with {2}.', '({1} Hz, {2} lines, {3}, before each picture)',
+    "{1} on air in {2} ({3}-QAM is higher than the BSR's {4}-QAM, so the FIX goes in the BSR's mode)", 'Sends "{1}" and "{2}" ({3}) at {4} Hz audio, in turn.',
+    'Sends "{1}" ({2}) at {3} Hz audio.', 'Switch to {1}, {2}, tuned to {3} Hz', '{1}, tuned to {2} Hz', 'Picture {1} grey in {2}', 'Their avatar {1} in {2}',
+    '{1} grey: about {2} in {3}', 'full size', 'no RS', 'with text', 'Hybrid (by FTP)', 'Largest side: full size', 'Interleave: short', 'Error correction: off',
+    'Saved {1} string to fill in.', 'Saved {1} strings to fill in.', 'Station log · {1} · printed {2}', 'Station log · printed {1}', 'Station', 'What', 'Frequency',
+    'Worked before on {1} in FT8 or FT4 (from your station log)'])
+    check(strings.has(s), `has "${s}"`);
+  check(![...strings.keys()].some((s) => /\{\d\}\{\d\}|^\{1\} \{2\}\{3\}|^\d+ px$|^CQ CQ/.test(s)), 'no two places in a row (an optional clause), no bare "640 px", no CQ calls sent on the air');
+  const rjs = [];
+  extractJs("function f(a) {\n  if (a) return 'A whole sentence here.';\n  return a ? `Worked on ${b}` : 'rx-status';\n}", (s, strict) => { if (isTranslatable(s, strict)) rjs.push(s); });
+  check(rjs.includes('A whole sentence here.') && rjs.includes('Worked on {1}') && !rjs.includes('rx-status'), 'scripts: sentences returned, not ids');
 
   const r = report(strings);
   for (const { code } of LANGUAGES.filter((l) => l.code !== 'en')) {
@@ -57,9 +70,9 @@ for (const f of readdirSync(join(web, 'i18n')).filter((f) => f.endsWith('.json')
   check(/machine-drafted/i.test(json._meta?.status || '') && /review/i.test(json._meta.status), `${f}: marked as a machine draft needing review`);
   const bad = Object.entries(json.strings).filter(([k, v]) => {
     const kp = k.match(/\{\d+\}/g) || [];
-    return typeof v !== 'string' || !v.trim() || places(v).some((p) => !kp.includes(p));
+    return typeof v !== 'string' || !v.trim() || places(v).some((p) => !kp.includes(p)) || /\{\d+\|[^}]*\{/.test(v);   // no place inside a {1|…} choice
   });
-  check(bad.length === 0, `${f}: every translation non-empty, with only the English's places${bad.length ? ` (${bad.slice(0, 3).map(([k]) => k).join(' | ')})` : ''}`);
+  check(bad.length === 0, `${f}: every translation non-empty, with only the English's places (none inside a choice)${bad.length ? ` (${bad.slice(0, 3).map(([k]) => k).join(' | ')})` : ''}`);
 }
 
 console.log('Lookups');
@@ -105,6 +118,56 @@ console.log('Plurals');
   }
 }
 
+console.log('Durations');
+{
+  check(englishDuration(3.25) === '3.3 s' && englishDuration(125) === '2 min 5 s', 'English: fmtTime as it was');
+  const want = {
+    de: ['3,2 Sek.', '2 Min. 5 Sek.', '45 Sek.', '3 Min.'], ru: ['3,2 с', '2 мин 5 с', '45 с', '3 мин'], ja: ['3.2 秒', '2 分 5 秒', '45 秒', '3 分'],
+    fr: ['3,2 s', '2 min 5 s', '45 s', '3 min'], es: ['3,2 s', '2 min 5 s', '45 s', '3 min'], it: ['3,2 s', '2 min 5 s', '45 s', '3 min'],
+    pt: ['3,2 s', '2 min 5 s', '45 s', '3 min'], nl: ['3,2 sec', '2 min 5 sec', '45 sec', '3 min'], da: ['3,2 sek.', '2 min. 5 sek.', '45 sek.', '3 min.'],
+    pl: ['3,2 sek.', '2 min 5 sek.', '45 sek.', '3 min'], zh: ['3.2秒', '2分钟 5秒', '45秒', '3分钟'],
+  };
+  const sp = (s) => s.replace(/[\u00a0\u202f]/g, ' ');
+  for (const { code } of LANGUAGES.filter((l) => l.code !== 'en')) {
+    const got = [formatDuration(3.2, code), formatDuration(125, code), localizeDuration('45 s', code), localizeDuration('3 min', code)].map(sp);
+    check(got.join('|') === want[code].join('|'), `${code}: ${got.join(', ')}`);
+  }
+  check(localizeDuration('(12.0 s)', 'de').replace(/\s/g, ' ') === '(12,0 Sek.)' && localizeDuration('1 min 5 s', 'en') === null, 'in brackets; English left as it is');
+  check(localizeDuration('5 files', 'de') === null && localizeDuration('(3.2 s', 'de') === null, 'only a whole duration');
+  const de = compile({ 'Sent {1} ({2}).': '{1} gesendet ({2}).' }, 'de');
+  check(sp(lookup(de, 'Sent pic.jpg (1 min 12 s).')) === 'pic.jpg gesendet (1 Min. 12 Sek.).', 'a duration as a value in a sentence');
+  check(sp(lookup(de, '12.3 s')) === '12,3 Sek.' && sp(translate(de, 'Sent {1} ({2}).', ['a', '4.0 s'])) === 'a gesendet (4,0 Sek.).', 'a duration on its own, and through t()');
+  check(lookup(compile({}, 'ja'), '45 s') === '45 秒', 'with no other entry');
+}
+
+console.log('Whole sentences in the real dictionaries');
+for (const code of ['de', 'ru', 'ja']) {
+  const d = compile(dictStrings(JSON.parse(readFileSync(join(web, 'i18n', `${code}.json`), 'utf8'))), code);
+  const cases = [
+    'Logged the RTTY QSO with K1ABC on 14.080 MHz.', 'Logged the RTTY QSO with K1ABC.', '(1200 Hz, 64 lines, 12.0 s, before each picture)',
+    'Sends "K1ABC FN42 37" and "K1ABC/P 37" (5 W) at 1500 Hz audio, in turn.', 'Picture 320×240 grey in MFSK16', ': not saved', 'full size', 'no RS',
+    'Switch to Olivia, Olivia 8/500, tuned to 1500 Hz', 'Station log · printed 2026-12-08 10:00:00 UTC',
+  ];
+  const got = cases.map((c) => lookup(d, c));
+  check(got.every((g, i) => g && g !== cases[i] && !/\{\d/.test(g)), `${code}: ${got.join(' | ')}`);
+  const saved = [1, 2, 5, 21].map((n) => lookup(d, plural(n, 'Saved {1} string to fill in.', 'Saved {1} strings to fill in.')));
+  check(saved.every(Boolean), `${code}: ${saved.join(' | ')}`);
+  if (code === 'ru') check(saved.join('|') === ['Сохранена 1 строка', 'Сохранены 2 строки', 'Сохранено 5 строк', 'Сохранена 21 строка'].map((x) => `${x} для перевода.`).join('|'), 'ru: 1/2/5/21 strings');
+  const dur = lookup(d, '3 min 4 s');
+  check(dur && dur !== '3 min 4 s', `${code}: the duration "3 min 4 s" is ${dur}`);
+}
+
+console.log('The Setups line and tooltip');
+{
+  const s = { picFormat: 'jpeg', picMaxSide: 0, picTargetKb: 15, mode: 1, qam: 1, bandwidth: 1, interleave: 1, reedSolomon: 0, overlayOn: true, txHybrid: false };
+  const parts = txSummaryParts(s);
+  check(parts.join(' · ') === 'JPEG · full size · 15 KB · with text · B · 16-QAM · 2.5 kHz · Short · no RS', `parts: ${parts.join(' | ')}`);
+  check(txSummaryParts({ ...s, txHybrid: true })[0] === 'Hybrid (by FTP)', 'hybrid first');
+  const de = compile(dictStrings(JSON.parse(readFileSync(join(web, 'i18n', 'de.json'), 'utf8'))), 'de');
+  const tip = txDescription(s, (en, v) => translate(de, en, v)).split('\n');
+  check(tip.length === 7 && tip.every((l, i) => l !== txDescription(s).split('\n')[i] || /^Format|^Modus/.test(l)) && tip.includes('Längste Seite: volle Größe'), `de tooltip: ${tip.join(' / ')}`);
+}
+
 console.log('Translating a page (no DOM)');
 {
   // Just enough of the DOM: elements and text nodes.
@@ -141,12 +204,29 @@ console.log('Translating a page (no DOM)');
   tr.translateNode(label);
   check(label.data === '  Empfang starten ', 'translating again changes nothing');
 
+  // Our own caption in received text, marked translate="yes": translated, its received neighbours not.
+  const cap = text('Send'), capEl = el('FIGCAPTION', { translate: 'yes' }, [cap]);
+  capEl.parentNode = rxBox; rxBox.childNodes.push(capEl);
+  tr.translateNode(capEl);
+  check(cap.data === 'Senden' && rx.data === 'Send', 'translate="yes" inside received text: translated');
+  cap.data = 'Send it'; tr.translateNode(cap);
+  check(cap.data === 'Senden', 'and changed later');
+
+  // A text a script made in the language shown (t(), marked): left alone, though an English pattern would match it.
+  const made = new Set(['Format: JPEG Längste Seite: volle Größe']);
+  const tr2 = createTranslator({ shown: (n) => made.has(n) });
+  tr2.setDictionary(compile({ 'Format: {1}': 'Formát: {1}' }, 'de'));
+  const tip = el('SUMMARY', { title: 'Format: JPEG\nLängste Seite: volle Größe' }), tip2 = el('SUMMARY', { title: 'Format: JPEG' });
+  tr2.translateTree(el('DIV', {}, [tip, tip2]));
+  check(tip.attrs.title === 'Format: JPEG\nLängste Seite: volle Größe' && tip2.attrs.title === 'Formát: JPEG', 'a text marked as already shown: left alone');
+
   // Another language, then English: the English comes back exactly.
   tr.setDictionary(compile({ 'Start listening': 'Начать приём' }));
   tr.translateTree(root);
   check(label.data === '  Начать приём ' && button.attrs.title === 'Something new', 'switching language starts from the English');
   tr.setDictionary(null);
   tr.translateTree(root);
+  check(cap.data === 'Send it', 'the caption back to English too');
   check(label.data === '  Start listening ' && status.data === 'Decoded 5 files in 9 s' && rxBox.attrs.title === 'Received text'
     && root.childNodes[4].attrs.placeholder === 'Send it', 'back to English: every original restored');
 }

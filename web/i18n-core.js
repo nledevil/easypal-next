@@ -52,7 +52,7 @@ export const KEEP = new Set(['EasyPal', 'EasyPal Next', 'HamDRM', 'QSSTV', 'fldi
 export function isTranslatable(s, strict = false) {
   const n = normalize(s);
   if (!n || KEEP.has(n)) return false;
-  const bare = n.replace(/\{\d+\}/g, ' ');
+  const bare = n.replace(/\{\d+\}/g, ' ').replace(/\b(?:px|KB|kB|Hz|kHz|MHz|dB|ms|wpm|de)\b/g, ' ');   // a value and its unit, "de CALL": nothing to translate
   if (!/[a-z]{2}/.test(bare)) return false;
   if (strict) {
     if (!/\s/.test(n) && !/^[A-Z]/.test(n)) return false;          // 'rx-status', 'pskSubmode'
@@ -81,6 +81,47 @@ export function dictStrings(json) {
 }
 
 const escapeRe = (s) => s.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
+
+// ------------------------------------------------------------ durations
+// The page writes durations in English, "3.2 s", "45 s", "3 min", "2 min 5 s" (fmtTime in ui.js is
+// englishDuration). Where one is a whole text, or a value in a sentence the dictionary has, it is
+// shown in the language's own units and decimal mark (Intl.NumberFormat), so no dictionary needs
+// entries for "s" and "min", and English stays exactly as the script wrote it.
+export const englishDuration = (s) => (s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${s.toFixed(1)} s`);
+
+const DURATION = /^(\(?)(?:(\d+) min(?: (\d+) s)?|(\d+(?:\.(\d+))?) s)(\)?)$/;
+const unitFormats = new Map();
+function unit(lang, name, digits) {
+  const key = `${lang}|${name}|${digits}`;
+  if (!unitFormats.has(key)) {
+    let f;
+    try { f = new Intl.NumberFormat(lang, { style: 'unit', unit: name, unitDisplay: 'short', minimumFractionDigits: digits, maximumFractionDigits: digits }); }
+    catch { f = new Intl.NumberFormat('en', { style: 'unit', unit: name, unitDisplay: 'short', minimumFractionDigits: digits, maximumFractionDigits: digits }); }
+    unitFormats.set(key, f);
+  }
+  return unitFormats.get(key).format;
+}
+
+// A duration in seconds, in a language: formatDuration(125, 'de') is "2 Min. 5 Sek.". English
+// (or no language) is fmtTime's own.
+export function formatDuration(seconds, lang = 'en') {
+  if (!lang || lang === 'en') return englishDuration(seconds);
+  if (seconds >= 60) return `${unit(lang, 'minute', 0)(Math.floor(seconds / 60))} ${unit(lang, 'second', 0)(Math.round(seconds % 60))}`;
+  return unit(lang, 'second', 1)(Number(seconds.toFixed(1)));
+}
+
+// An English duration as the page wrote it (also in brackets, "(3.2 s)"), in a language; or null if
+// the text isn't one. The digits are kept as written ("45 s" stays whole, "3.0 s" keeps its tenth).
+export function localizeDuration(text, lang) {
+  if (!lang || lang === 'en' || typeof text !== 'string') return null;
+  const m = DURATION.exec(text);
+  if (!m || (m[1] === '(') !== (m[6] === ')')) return null;
+  const [, open, min, sec, s, tenths, close] = m;
+  const out = s != null ? unit(lang, 'second', tenths ? tenths.length : 0)(Number(s))
+    : sec != null ? `${unit(lang, 'minute', 0)(Number(min))} ${unit(lang, 'second', 0)(Number(sec))}`
+      : unit(lang, 'minute', 0)(Number(min));
+  return open + out + close;
+}
 
 // The English form for a count: plural(n, '{1} file', '{1} files'), with n in {1}, or other values
 // for the places: plural(n, '{2}: {1} file', '{2}: {1} files', [n, name]). English has one and other.
@@ -141,7 +182,7 @@ export function compile(strings, lang = 'en') {
   const byLength = (a, b) => b.re.source.length - a.re.source.length;
   for (const list of buckets.values()) list.sort(byLength);
   loose.sort(byLength);
-  return { exact, buckets, loose, rules: pluralRules(lang) };
+  return { exact, buckets, loose, rules: pluralRules(lang), lang };
 }
 
 // The translation of an English text (normalized), or null.
@@ -149,11 +190,13 @@ export function lookup(dict, text) {
   if (!dict || !text) return null;
   const hit = dict.exact.get(text);
   if (hit !== undefined) return hit;
+  const dur = localizeDuration(text, dict.lang);
+  if (dur != null) return dur;
   for (const e of [...(dict.buckets.get(text.slice(0, 3)) || []), ...dict.loose]) {
     const m = e.re.exec(text);
     if (!m) continue;
     const values = {};
-    e.names.forEach((name, i) => { values[name] = m[i + 1]; });
+    e.names.forEach((name, i) => { values[name] = localizeDuration(m[i + 1], dict.lang) ?? m[i + 1]; });
     return fill(e.to, (i) => values[`{${i}}`], dict.rules);
   }
   return null;
@@ -163,7 +206,8 @@ export function lookup(dict, text) {
 // the places in order). With no dictionary, or none for this string, the English.
 export function translate(dict, english, values) {
   const s = lookup(dict, normalize(english)) ?? english;
-  return values ? fill(s, (i) => values[i - 1], dict?.rules) : s;
+  const value = (i) => { const v = values[i - 1]; return dict ? localizeDuration(String(v ?? ''), dict.lang) ?? v : v; };
+  return values ? fill(s, value, dict?.rules) : s;
 }
 
 // ------------------------------------------------------------ the DOM walk
@@ -174,14 +218,18 @@ const SKIP_ALL = new Set(['SCRIPT', 'STYLE', 'CODE', 'KBD', 'SVG', 'svg', 'CANVA
 const SKIP_TEXT = new Set(['TEXTAREA', 'PRE']);
 
 // contentSelector: containers of received text, logs and the like (the user's or the band's words):
-// their text is never translated, though tooltips on and in them are.
-export function createTranslator({ contentSelector = '' } = {}) {
+// their text is never translated, though tooltips on and in them are; except in an element marked
+// translate="yes" inside one (the page's own caption on a picture in the received text).
+// shown(text): true for a text a script already made in the language shown (t()), which is left
+// as it is (a German tooltip could otherwise match an English pattern such as "Format: {1}").
+export function createTranslator({ contentSelector = '', shown: madeShown = () => false } = {}) {
   const textMemo = new WeakMap();   // text node -> { orig, shown }
   const attrMemo = new WeakMap();   // element -> { [attr]: { orig, shown } }
   let dict = null;
 
   // translate="no", a script or style: nothing in it. A content container, a textarea: not its text.
   const skipsAll = (el) => SKIP_ALL.has(el.tagName) || el.getAttribute?.('translate') === 'no';
+  const rescues = (el) => el.getAttribute?.('translate') === 'yes';
   const skipsText = (el) => SKIP_TEXT.has(el.tagName) || el.isContentEditable === true
     || (!!contentSelector && typeof el.matches === 'function' && el.matches(contentSelector));
 
@@ -189,7 +237,7 @@ export function createTranslator({ contentSelector = '' } = {}) {
   function next(memo, cur) {
     const orig = memo && cur === memo.shown ? memo.orig : cur;
     const n = normalize(orig);
-    const tr = n ? lookup(dict, n) : null;
+    const tr = n && !madeShown(n) ? lookup(dict, n) : null;
     let shown = orig;
     if (tr != null) {
       const lead = orig.match(/^\s*/)[0], trail = orig.match(/\s*$/)[0];
@@ -230,18 +278,19 @@ export function createTranslator({ contentSelector = '' } = {}) {
     if (node.nodeType === 1) {
       if (skipsAll(node)) return;
       attrs(node);
-      textOff = textOff || skipsText(node);
+      textOff = rescues(node) ? false : textOff || skipsText(node);
     }
     for (const c of Array.from(node.childNodes || [])) walk(c, textOff);
   }
 
   // Where a node changed later: what its ancestors allow. 'none', 'attrs' or 'all'.
   function allowed(node) {
-    let textOff = false;
+    let textOff = false, rescued = false;
     for (let el = node.nodeType === 1 ? node : node.parentNode; el; el = el.parentNode) {
       if (el.nodeType !== 1) continue;
       if (skipsAll(el)) return 'none';
-      if (el !== node && skipsText(el)) textOff = true;
+      if (rescues(el)) rescued = true;
+      if (el !== node && !rescued && skipsText(el)) textOff = true;
     }
     return textOff ? 'attrs' : 'all';
   }

@@ -55,10 +55,9 @@ export function workedStatus(index, call, band = '') {
 
 // The row's tooltip for each status.
 export function workedTitle(status, band = '') {
-  const on = band ? ` on ${band}` : '';
-  return {
-    new: 'New: never worked in FT8 or FT4 (from your station log)',
-    worked: `Worked before${on} in FT8 or FT4 (from your station log)`,
-    other: `Worked before in FT8 or FT4, but no QSO logged${on}: new on this band`,
-  }[status] || '';
+  // Whole sentences, with a band or without.
+  if (status === 'new') return 'New: never worked in FT8 or FT4 (from your station log)';
+  if (status === 'worked') return band ? `Worked before on ${band} in FT8 or FT4 (from your station log)` : 'Worked before in FT8 or FT4 (from your station log)';
+  if (status === 'other') return band ? `Worked before in FT8 or FT4, but no QSO logged on ${band}: new on this band` : 'Worked before in FT8 or FT4, but no QSO logged: new on this band';
+  return '';
 }
