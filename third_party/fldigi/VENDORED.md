@@ -5,7 +5,7 @@
 - Licence: GPL-3.0-or-later (`COPYING`), the same as EasyPal Next.
 
 The files below are copied unchanged, at their original paths. Several modes use them (PSK, RTTY,
-CW, Olivia, MFSK, THOR, MT63, Hell), each adding the files it needs; identical copies merge cleanly, so never edit one here.
+CW, Olivia, MFSK, THOR, MT63, Hell, FSQ), each adding the files it needs; identical copies merge cleanly, so never edit one here.
 Replacements for fldigi's GUI and globals are in modem/modes/<id>/.
 
 ## PSK (modem/modes/psk/)
@@ -129,3 +129,15 @@ Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/wefax/`
 - `COPYING`
 
 Unchanged; replacements for fldigi's GUI, globals and libsamplerate are in `modem/modes/rsid/` (`shim/`: `rsid_shim.h`, `samplerate.h` and one-line stand-ins for the other headers; `rsid_shim.cpp`).
+
+## FSQ and IFKP (`modem/modes/fsq/`)
+
+- `src/fsq/fsq.cxx`, `src/include/fsq.h`: the FSQ modem (IFK+ on 33 tones at 2, 3, 4.5 or 6 baud, the squelch and S/N, and FSQCALL: the directed-message parser, its triggers and answers, the heard list's calls)
+- `src/fsq/fsq_varicode.cxx`: FSQ's varicode, which `fsq.cxx` includes into itself
+- `src/ifkp/ifkp.cxx`, `src/include/ifkp.h`: the IFKP modem (IFK+ on 33 tones at 16 kHz, 0.5, 1 or 2 times its speed)
+- `src/ifkp/ifkp_varicode.cxx`: IFKP's varicode, which `ifkp.cxx` includes into itself
+- `src/include/crc8.h`: the CRC of FSQCALL's header
+- and from THOR's list: `src/filters/filters.cxx`, `src/include/filters.h`, `src/include/gfft.h`, `src/include/complex.h`, `src/misc/misc.cxx`, `src/include/misc.h`, `src/include/globals.h`
+- `COPYING`
+
+Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/fsq/` (`fldigi/`: the modem base class, one-line stand-ins for the other headers, FLTK's among them; `fldigi_shim.h`, `fldigi_shim.cpp`: the FSQ monitor and directed text, the heard list, the transmit queue and the `#` files go to the page). Not vendored: `src/fsq/fsq-pic.cxx`, `src/fsq/bitmaps.cxx` and `src/ifkp/ifkp-pic.cxx`, which the modems include into themselves (pictures, avatars and the S/N meter's bitmaps; `fldigi/` has empty stand-ins of the same names, so pictures are left out), and `src/fsq/fsq_monitor.cxx`, `src/ifkp/ifkp_bitmaps.cxx` and `src/ifkp/tux.cxx` (FLTK windows and images).

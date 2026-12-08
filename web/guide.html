@@ -32,13 +32,14 @@
         <li><a href="#thor">THOR and DominoEX</a></li>
         <li><a href="#mt63">MT63</a></li>
         <li><a href="#hell">Hell (Feld Hell)</a></li>
+        <li><a href="#fsq">FSQ and IFKP</a></li>
         <li><a href="#cw">CW (Morse)</a></li>
         <li><a href="#wefax">Weather fax and NAVTEX</a></li>
         <li><a href="#log">The station log</a></li>
         <li><a href="#offline">Offline use and installing</a></li>
         <li><a href="#trouble">Troubleshooting</a></li>
       </ol>
-      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=sstv">SSTV</a>, <a href="./?tour=ft8">FT8</a>, <a href="./?tour=ft4">FT4</a>, <a href="./?tour=wspr">WSPR</a>, <a href="./?tour=psk">PSK</a>, <a href="./?tour=rtty">RTTY</a>, <a href="./?tour=mfsk">MFSK</a>, <a href="./?tour=olivia">Olivia</a>, <a href="./?tour=thor">THOR</a>, <a href="./?tour=mt63">MT63</a>, <a href="./?tour=hell">Hell</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
+      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=sstv">SSTV</a>, <a href="./?tour=ft8">FT8</a>, <a href="./?tour=ft4">FT4</a>, <a href="./?tour=wspr">WSPR</a>, <a href="./?tour=psk">PSK</a>, <a href="./?tour=rtty">RTTY</a>, <a href="./?tour=mfsk">MFSK</a>, <a href="./?tour=olivia">Olivia</a>, <a href="./?tour=thor">THOR</a>, <a href="./?tour=mt63">MT63</a>, <a href="./?tour=hell">Hell</a>, <a href="./?tour=fsq">FSQ</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
     </nav>
 
     <section class="panel wide" id="start">
@@ -454,8 +455,36 @@
       </ul>
     </section>
 
+    <section class="panel wide" id="fsq">
+      <h2>14. FSQ and IFKP</h2>
+      <p>FSQ (Fast Simple QSO) is a slow, steady keyboard mode for near-vertical skywave (NVIS) and weak, fading HF paths: 33 tones, one on at a time, the text in the step from one tone to the next, so it needs no exact tuning and shrugs off drift. FSQCALL, built in, addresses an over to one station, asks it for your signal report or its location, or leaves it a message, and keeps a list of the stations heard. IFKP is fldigi's wider relative at 16 kHz, without FSQCALL. The modems are fldigi's, so they work with fldigi and the other FSQ programs.</p>
+      <h3>Receiving</h3>
+      <ol>
+        <li>Set the radio to USB (or USB-D / DATA) with a filter of about 3 kHz, and press <b>Start listening</b>.</li>
+        <li>Pick the <b>Mode</b> the other stations use: <b>FSQ 2</b>, <b>3</b>, <b>4.5</b> or <b>6</b> (baud, fldigi's speeds; 3 and 4.5 are usual on HF, 2 for the weakest signals) or <b>IFKP 0.5</b>, <b>1.0</b> or <b>2.0</b>.</li>
+        <li>On the waterfall an FSQ signal is a slow staircase of single tones, 290 Hz wide (IFKP 386 Hz). <b>Click its middle</b>: the shaded band is where you receive and send, and the <b>Frequency</b> is its middle, as fldigi shows it. Within about 60 Hz (IFKP 100 Hz) of the middle it copies. IFKP stays on 1500 Hz while <b>1500 Hz</b> is ticked, as fldigi does by default.</li>
+      </ol>
+      <p>The received pane shows all that is heard, as fldigi's monitor: each FSQ over starts with the sender's call, a colon and two check characters. An over addressed to you (it starts with your call, exactly as you send it) is repeated after <b>»</b>. <b>Squelch</b> keeps noise from printing between overs; the <b>Signal</b> meter is fldigi's signal metric, which the squelch level is compared with (noise alone reads up to about 18 for FSQ, 25 for IFKP), and <b>s/n</b> is fldigi's estimate. For the weakest signals turn the level down, or the squelch off.</p>
+      <h3>FSQCALL</h3>
+      <p><b>Heard</b>, beside the QSO fields, lists the stations heard, latest first, with the time (UTC) and fldigi's S/N. Click one to put its call in the Call box and at the start of the TX box; then type a message (<code>k1abc hello</code>) or use the buttons: <b>S/N ?</b> asks the station for your signal report, <b>QTH @</b> for its location, and <b>Save #</b> leaves it a message to save (<code>k1abc#[notes] meet at 5</code> saves as notes.txt). An over that names no one is for everyone, and prints as plain text.</p>
+      <p>FSQ matches calls exactly, capitals and all: send your call as the others address you. <b>Lower-case call</b> sends it in lower case (fldigi's option). Lower case is quicker anyway: a capital takes two symbols.</p>
+      <p>When a station asks you something, the status line says what fldigi would answer. With <b>Answer ? @ #</b> ticked (off by default), the page answers by itself, as fldigi does: <code>?</code> with the S/N it heard, <code>@</code> with <code>QTH</code> and your grid square (only when one is set in Station setup), and a <code>#</code> message for you with <code>ack</code>. A <code>#</code> message is never written anywhere by itself: it is offered under <b>Saved messages</b> as a file to download. The page never answers the other FSQCALL commands (<code>&amp;</code> <code>$</code> <code>^</code> <code>!</code> <code>~</code> <code>*</code> <code>&gt;</code> <code>&lt;</code> <code>;</code> <code>|</code> <code>[</code> <code>%</code> <code>+</code>): a request to relay, change speed, send pictures, files or lists is shown, never carried out, and your speed stays the one you chose.</p>
+      <h3>Sending</h3>
+      <ol>
+        <li>Type in the TX box, or press <b>CQ</b> or <b>K1ABC de N0XYZ</b>, then <b>Send</b> (or Ctrl+Enter). FSQ and IFKP send printable ASCII, a new line and £ ° ± × ÷; anything else is left out (the note under the box says what, and how long the text takes).</li>
+        <li>FSQ puts your call, a colon and its check characters before the text (<code>n0xyz:1f</code>). Your text then goes out as you type it; a pause sends FSQ's idle, which prints nothing, and the over ends 3 seconds after the box runs empty, or as soon as it is empty after <b>End</b>. <b>Stop</b> (or Esc) ends at once.</li>
+      </ol>
+      <h3>Logging</h3>
+      <p><b>Log QSO</b> logs the call, name, both reports, the time and the frequency (the dial plus the audio frequency, when the dial is known). FSQ is ADIF mode MFSK with submode FSQCALL; IFKP, which ADIF 3.1.6 has no name for, is logged as MFSK, its family, with no submode (fldigi writes "IFKP", which other loggers reject).</p>
+      <h3>Tips</h3>
+      <ul>
+        <li>Transmissions (and the page's answers) wait for a clear channel when "wait while busy" is on in Station setup, and get the waterfall text before and your callsign in Morse after when those are on (not on an automatic answer).</li>
+        <li>FSQ pictures, the sounder and fldigi's relaying are not in the page.</li>
+      </ul>
+    </section>
+
     <section class="panel wide" id="cw">
-      <h2>14. CW (Morse)</h2>
+      <h2>15. CW (Morse)</h2>
       <p>Morse code, read and sent with the CW decoder and keyer of fldigi, the popular digital-modes program. You read what it prints, type your side of the QSO, and log it.</p>
       <h3>Receiving</h3>
       <ol>
@@ -477,7 +506,7 @@
     </section>
 
     <section class="panel wide" id="wefax">
-      <h2>15. Weather fax and NAVTEX</h2>
+      <h2>16. Weather fax and NAVTEX</h2>
       <p>Receive only: the <b>Fax &amp; NAVTEX</b> tab decodes broadcasts that anyone may listen to, with the weather fax and NAVTEX receivers of fldigi. Nothing is sent in this tab: it has no Send and no Tune, and the Transmit panel is hidden. Pick what to receive under <b>Receive</b>.</p>
       <h3>Weather fax</h3>
       <p>Coast guard and navy stations (NMF Boston, NOJ Kodiak, DDK Hamburg, JMH Tokyo and many more) send weather charts as HF fax: a picture sent a line at a time, the shade of each point a frequency between black (1500 Hz in the audio) and white (2300 Hz).</p>
@@ -494,18 +523,18 @@
     </section>
 
     <section class="panel wide" id="log">
-      <h2>16. The station log</h2>
+      <h2>17. The station log</h2>
       <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4 (WSPR beacons are kept in the log but not in the ADIF, since there is no QSO), PSK ones as PSK / PSK31 (or PSK63, PSK125), RTTY ones as RTTY, MFSK ones as MFSK with the submode (MFSK16 and so on), Olivia ones as OLIVIA with the submode (OLIVIA 8/250 and so on), Contestia ones as CONTESTI, THOR ones as THOR and DominoEX ones as DOMINO (each with its submode), MT63 ones as MT63, Hell ones as HELL with the submode (SLOWHELL, HELLX5, HELLX9, FSKH245, FSKH105 or HELL80; Feld Hell has none), CW ones as CW, SSTV ones as SSTV (with RSV reports), with the RST reports, with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
       <p>The log, received files and settings live in this browser on this computer. Clearing the browser's site data removes them, so export the log now and then.</p>
     </section>
 
     <section class="panel wide" id="offline">
-      <h2>17. Offline use and installing</h2>
+      <h2>18. Offline use and installing</h2>
       <p>After the first visit the page keeps a copy of itself, so it opens without an internet connection: useful in the field or during an emergency net. Everything works offline except hybrid mode. In Chrome and Edge, <b>Install app</b> in the header puts it on your computer like any other program; in Safari use Share → Add to Dock (or Add to Home Screen).</p>
     </section>
 
     <section class="panel wide" id="trouble">
-      <h2>18. Troubleshooting</h2>
+      <h2>19. Troubleshooting</h2>
       <dl class="faq">
         <dt>The sound card list only says "Default"</dt>
         <dd>The browser shows device names only after you allow the microphone: press Start listening and allow it. If the radio's audio device is missing, check it is plugged in; the list updates by itself.</dd>

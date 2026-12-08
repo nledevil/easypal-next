@@ -60,12 +60,13 @@ import mfsk from './modes/mfsk/index.js';
 import olivia from './modes/olivia/index.js';
 import mt63 from './modes/mt63/index.js';
 import hell from './modes/hell/index.js';
+import fsq from './modes/fsq/index.js';
 import thor from './modes/thor/index.js';
 import cw from './modes/cw/index.js';
 import wspr from './modes/wspr/index.js';
 import wefax from './modes/wefax/index.js';
 
-const MODES = [easypal, sstv, ft8, ft4, wspr, psk, rtty, mfsk, olivia, thor, mt63, hell, cw, wefax];
+const MODES = [easypal, sstv, ft8, ft4, wspr, psk, rtty, mfsk, olivia, thor, mt63, hell, fsq, cw, wefax];
 for (const m of MODES) addLogLabels(m.logLabels);
 let mode = null;
 

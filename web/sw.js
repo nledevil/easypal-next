@@ -40,6 +40,8 @@ const FILES = [
   'modes/mt63/index.js', 'modes/mt63/defaults.js', 'modes/mt63/mt63-core.js', 'modes/mt63/mt63-worker.js', 'wasm/mt63.mjs', 'wasm/mt63.wasm',
   // the Hell mode (Feld Hell and its relatives)
   'modes/hell/index.js', 'modes/hell/defaults.js', 'modes/hell/hell-core.js', 'modes/hell/raster.js', 'modes/hell/hell-worker.js', 'modes/hell/hell.css', 'wasm/hell.mjs', 'wasm/hell.wasm',
+  // the FSQ mode (FSQ and IFKP)
+  'modes/fsq/index.js', 'modes/fsq/defaults.js', 'modes/fsq/fsq-core.js', 'modes/fsq/fsq-modes.js', 'modes/fsq/fsqcall.js', 'modes/fsq/fsq-worker.js', 'modes/fsq/fsq.css', 'wasm/fsq.mjs', 'wasm/fsq.wasm',
   // the SSTV mode
   'modes/sstv/index.js', 'modes/sstv/defaults.js', 'modes/sstv/sstv-core.js', 'modes/sstv/sstv-worker.js', 'modes/sstv/sstv.css', 'wasm/sstv.mjs', 'wasm/sstv.wasm',
   // the WSPR mode

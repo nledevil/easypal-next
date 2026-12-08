@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="modes/keyboard/keyboard.css">
   <link rel="stylesheet" href="modes/psk/psk.css">
   <link rel="stylesheet" href="modes/hell/hell.css">
+  <link rel="stylesheet" href="modes/fsq/fsq.css">
   <link rel="stylesheet" href="modes/sstv/sstv.css">
 </head>
 <body>
@@ -306,6 +307,30 @@
             <label class="inline" title="One long strip that scrolls to the left (fldigi's marquee), instead of lines that fill from the left and move up"><input type="checkbox" data-setting="hellMarquee"> Scrolling strip</label>
           </div>
         </details>
+      </div>
+    </section>
+
+    <!-- The FSQ mode's panel (FSQ and IFKP): its controls row here, the rest from the kbd-panel template (modes/keyboard/panel.js); the heard list (fsq-side) moves into the QSO column -->
+    <section id="fsq-panel" class="panel wide kbd-panel" data-mode="fsq" hidden>
+      <div class="row kbd-controls fsq-controls">
+        <label class="inline" title="The mode and speed, which both stations must share. FSQ (FSQCALL) at 2, 3, 4.5 or 6 baud, fldigi's speeds: 3 and 4.5 are usual on HF, 2 for the weakest signals, 6 for good paths. IFKP is fldigi's wider variant, at half, normal or twice its speed.">Mode <select data-setting="fsqSubmode"><optgroup label="FSQ"><option value="fsq-2">FSQ 2</option><option value="fsq-3">FSQ 3</option><option value="fsq-4.5">FSQ 4.5</option><option value="fsq-6">FSQ 6</option></optgroup><optgroup label="IFKP"><option value="ifkp-0.5">IFKP 0.5</option><option value="ifkp-1.0">IFKP 1.0</option><option value="ifkp-2.0">IFKP 2.0</option></optgroup></select></label>
+        <label class="inline" title="The audio frequency you listen and transmit on, the middle of the tones (as fldigi shows it). Click a signal on the waterfall to set it; a signal within about 60 Hz of it copies (IFKP: 100 Hz).">Frequency <span class="inline-input"><input type="number" min="350" max="2850" step="1" data-setting="fsqFreq" data-number class="small"> Hz</span></label>
+        <label class="inline" id="fsq-lock-label" title="IFKP always on 1500 Hz, as fldigi does by default (&quot;lock WF at 1500 Hz&quot;): untick to use the frequency above" hidden><input type="checkbox" data-setting="ifkpFreqLock"> 1500 Hz</label>
+        <label class="inline" title="Print only while the signal is over the level, so noise doesn't print junk between overs (FSQ then prints a whole over from its start). Turn it down (or off) for the weakest signals."><input type="checkbox" data-setting="fsqSquelch"> Squelch <input type="range" min="0" max="100" step="1" data-setting="fsqSquelchLevel" id="fsq-sql-fsq" class="fsq-sql" title="FSQ's squelch level, 0 to 100 (fldigi's slider), against the signal metric: noise alone reads up to about 18"><input type="range" min="0" max="100" step="1" data-setting="ifkpSquelchLevel" id="fsq-sql-ifkp" class="fsq-sql" title="IFKP's squelch level, 0 to 100 (fldigi's slider), against the signal metric: noise alone reads up to about 25" hidden></label>
+        <span class="meter" title="Signal metric, 0 to 100: fldigi's measure of the signal over the noise, which the squelch compares">Signal <meter id="fsq-level" class="fsq-level" min="0" max="100" low="30" high="50" optimum="100" value="0"></meter></span>
+        <span class="meter" title="Signal to noise, fldigi's estimate">s/n <b id="fsq-snr">–</b> dB</span>
+        <label class="inline" id="fsq-auto-label" title="FSQCALL: answer a station that asks your S/N (?) or your QTH (@, your grid square), and acknowledge a message it sends you to save (#), by yourself, as fldigi does. Off (the default), you see what fldigi would answer and nothing is sent. Other queries are never answered by the page."><input type="checkbox" data-setting="fsqAutoReply"> Answer ? @ #</label>
+        <label class="inline" id="fsq-lower-label" title="Send your call in lower case and answer to it only in lower case (fldigi's option, off by default). FSQ matches calls exactly: stations must address you as you send your call."><input type="checkbox" data-setting="fsqLowercase"> Lower-case call</label>
+      </div>
+      <div id="fsq-side" class="fsq-side" hidden>
+        <div class="row"><h3>Heard <span id="fsq-heard-count" class="hint"></span></h3><span class="grow"></span><button type="button" id="fsq-heard-clear" class="secondary small-btn" title="Empty the heard list">Clear</button></div>
+        <ul id="fsq-heard" class="fsq-heard" aria-label="Stations heard" title="Stations heard (fldigi's heard list): the time last heard (UTC) and fldigi's S/N. Click one to call it."></ul>
+        <p id="fsq-heard-empty" class="hint">No one heard yet. FSQ stations show here as each over ends; IFKP ones when they send "de" and their call.</p>
+        <div id="fsq-ask" class="row"><span class="hint">Ask the Call box:</span>
+          <button type="button" class="secondary small-btn" data-trigger="?" title="Put &quot;call?&quot; in the TX box: asks the station for your S/N">S/N ?</button>
+          <button type="button" class="secondary small-btn" data-trigger="@" title="Put &quot;call@&quot; in the TX box: asks the station where it is">QTH @</button>
+          <button type="button" class="secondary small-btn" data-trigger="#" title="Put &quot;call#&quot; in the TX box: what you type after it is saved to a file at the station (fldigi: call#[name] text saves as name.txt)">Save #</button></div>
+        <p id="fsq-files" class="hint fsq-files" hidden>Saved messages (#): <span id="fsq-file-list"></span></p>
       </div>
     </section>
 
