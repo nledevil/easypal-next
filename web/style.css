@@ -315,8 +315,9 @@ header.compact .mode-select { display: block; }
 .ft8-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 16px; }
 @media (max-width: 900px) { .ft8-cols { grid-template-columns: 1fr; } }
 #ft8-slot { width: 90px; }
-/* The waterfall is a guide in FT8 and FT4 (the decodes are the band activity list): shorter, so the QSO box fits. */
-body[data-active-mode=ft8] canvas#waterfall, body[data-active-mode=ft4] canvas#waterfall { height: 150px; }
+/* The waterfall is a guide in FT8, FT4, JT65 and JT9 (the decodes are the band activity list): shorter, so the QSO box fits. */
+body[data-active-mode=ft8] canvas#waterfall, body[data-active-mode=ft4] canvas#waterfall,
+body[data-active-mode=jt65] canvas#waterfall, body[data-active-mode=jt9] canvas#waterfall { height: 150px; }
 /* The clock runs without audio; dimmed until the sound card is open, with a note why. */
 #ft8-panel.idle #ft8-slot, #ft8-panel.idle #ft8-clock { opacity: 0.4; }
 .ft8-idle { color: var(--muted); font-size: 13px; }
