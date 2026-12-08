@@ -291,6 +291,18 @@ table.ft8-list tr.cq.worked-other td:last-child::after { content: 'new band'; bo
 table.ft8-list tr.to-me td { background: color-mix(in srgb, var(--bad) 18%, transparent); }
 table.ft8-list tr.mine td { color: var(--muted); font-style: italic; }
 table.ft8-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+/* The QSO in progress (modes/ft8/conversation.js): ours as band activity marks them (grey, italic), calls to us red. */
+/* Room for it at 1024x768: the four QSO fields go on one line where the column is wide enough. */
+@media (min-width: 1000px) { .ft8-qso .grid { grid-template-columns: 1.2fr 0.9fr 1fr 1.2fr; gap: 8px; } .ft8-qso .grid label { white-space: nowrap; } .ft8-qso .grid input { min-width: 0; } }
+.ft8-conv { list-style: none; margin: 4px 0 8px; padding: 2px 0; max-height: 110px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; }
+.ft8-conv li { display: flex; gap: 8px; padding: 0 6px; white-space: nowrap; }
+.ft8-conv li span:nth-child(2) { min-width: 3ch; text-align: right; }
+.ft8-conv li span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.ft8-conv li.mine { color: var(--muted); font-style: italic; }
+.ft8-conv li.to-me { background: color-mix(in srgb, var(--bad) 18%, transparent); }
+.ft8-conv li.old { opacity: 0.5; }
+.ft8-conv li.sep { border-top: 1px dashed var(--line); margin: 3px 0; padding: 0; }
+.ft8-conv li.none { color: var(--muted); font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; white-space: normal; padding: 2px 6px; }
 .ft8-msgs { display: grid; gap: 3px; margin: 8px 0; }
 .ft8-msgs label { display: flex; flex-direction: row; justify-content: flex-start; gap: 6px; align-items: center; margin: 0; font: 13px ui-monospace, Menlo, Consolas, monospace; cursor: pointer; }
 .ft8-msgs label.next { font-weight: 700; }
