@@ -94,7 +94,7 @@ async function sendForm() {
     $('form-summary').textContent = `${name}: ${fmtTime(pcm.length / SAMPLE_RATE)} on air in ${modeName(opts)}`;
     await sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name, logName: name, kind: 'form', mode: modeName(opts), text: formSummary(form, values) });
   } catch (err) {
-    setStatus('tx-status', 'Could not send the form: ' + err.message, 'bad');
+    setStatus('tx-status', `Could not send the form: ${err.message}`, 'bad');
   }
 }
 $('form-send').onclick = sendForm;

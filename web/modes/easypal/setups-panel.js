@@ -3,6 +3,7 @@
 // what they are set to, and clicking it opens them.
 import { settings, save, onSettingsChange, refreshBound } from '../../settings.js';
 import { $ } from '../../ui.js';
+import { t } from '../../i18n.js';
 import { SETUP_KEYS, SLOTS, txSummary, txDescription, takeSetup, setupChanges, slotLabel, isCurrent, withSlot } from './setups.js';
 
 const SHOWN = [...SETUP_KEYS, 'txHybrid', 'txSetups'];   // the settings the line and buttons show
@@ -33,11 +34,13 @@ function load(i) {
 // "Setup n". Cancel saves nothing.
 function saveTo(i) {
   const old = settings.txSetups?.[i];
-  const name = window.prompt(
-    `Save the current settings as setup ${i + 1}${old ? `, replacing ${slotLabel(old, i)}` : ''}.\nA short name for it (optional):`,
-    old?.name || `Setup ${i + 1}`);
+  const unnamed = t('Setup {1}', [i + 1]);   // the default name, in the language shown
+  const ask = old ? t('Save the current settings as setup {1}, replacing {2}.', [i + 1, old.name || unnamed])
+    : t('Save the current settings as setup {1}.', [i + 1]);
+  const label = t('A short name for it (optional):');
+  const name = window.prompt(`${ask}\n${label}`, old?.name || unnamed);
   if (name === null) return;
-  const slot = takeSetup(settings, name === `Setup ${i + 1}` ? '' : name);
+  const slot = takeSetup(settings, name === unnamed || name === `Setup ${i + 1}` ? '' : name);
   save({ txSetups: withSlot(settings.txSetups, i, slot) });
 }
 

@@ -9,6 +9,7 @@ import { onGalleryAdd } from './gallery.js';
 import { relay, toBase64, resetRelay } from './relay.js';
 import { pickPictures, webFileName, buildIndex, webShowable, isHybridPicture, fitsRelay, fitPicture } from './webpage-core.js';
 import { $, setStatus } from './ui.js';
+import { plural } from './i18n.js';
 
 addDefaults({
   webUpload: false,       // upload each received picture
@@ -104,9 +105,6 @@ async function publish(only = null) {
 let queue = Promise.resolve();
 const enqueue = (fn) => (queue = queue.then(fn, fn));
 
-const shown = (r) => `${r.count} picture${r.count === 1 ? '' : 's'} on ${r.host}${r.removed ? `, ${r.removed} older removed` : ''}`;
-const notUploaded = (r) => (r.failed.length ? ` Not uploaded: ${r.failed.join('; ')}.` : '');
-
 onGalleryAdd((rec) => {
   if (!settings.webUpload || rec.source === 'selftest' || !webShowable(rec)) return;
   if (settings.webSkipHybrid && isHybridPicture(rec)) return;
@@ -114,8 +112,11 @@ onGalleryAdd((rec) => {
     try {
       setStatus('web-status', `Uploading ${rec.name} to my web page…`);
       const r = await publish(rec);
-      if (r.failed.length) setStatus('web-status', `Web page updated without ${rec.name}: ${shown(r)}.${notUploaded(r)}`, 'bad');
-      else setStatus('web-status', `Web page updated with ${rec.name}: ${shown(r)}.`, 'ok');
+      const bad = r.failed.length > 0;
+      const line = bad
+        ? plural(r.count, 'Web page updated without {3}: {1} picture on {2}.', 'Web page updated without {3}: {1} pictures on {2}.', [r.count, r.host, rec.name])
+        : plural(r.count, 'Web page updated with {3}: {1} picture on {2}.', 'Web page updated with {3}: {1} pictures on {2}.', [r.count, r.host, rec.name]);
+      setStatus('web-status', [line, r.removed && ` ${r.removed} older removed.`, r.failed.length > 0 && ` Not uploaded: ${r.failed.join('; ')}.`], bad ? 'bad' : 'ok');
     } catch (err) {
       setStatus('web-status', `Web page not updated: ${err.message}`, 'bad');
     }
@@ -129,7 +130,7 @@ $('web-upload-now').onclick = () => {
   enqueue(async () => {
     try {
       const r = await publish();
-      setStatus('web-status', `Uploaded: ${shown(r)}.${notUploaded(r)}`, r.failed.length ? 'bad' : 'ok');
+      setStatus('web-status', [plural(r.count, 'Uploaded: {1} picture on {2}.', 'Uploaded: {1} pictures on {2}.', [r.count, r.host]), r.removed && ` ${r.removed} older removed.`, r.failed.length > 0 && ` Not uploaded: ${r.failed.join('; ')}.`], r.failed.length ? 'bad' : 'ok');
     } catch (err) {
       setStatus('web-status', err.message, 'bad');
     } finally {

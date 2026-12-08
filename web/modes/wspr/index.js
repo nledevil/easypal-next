@@ -14,7 +14,8 @@ import { bandOf } from '../../log-format.js';
 import { SAMPLE_RATE, decodeAudioFile, isListening, setWaterfallMarks, markWaterfallRow } from '../../audio.js';
 import { sendAudio, sendTune, transmitting, stopTransmitting, onTxChange } from '../../transmit.js';
 import { tonePcm } from '../../ops.js';
-import { $, setStatus, showHeaderState, openSetup } from '../../ui.js';
+import { $, setStatus, setText, showHeaderState, openSetup } from '../../ui.js';
+import { plural } from '../../i18n.js';
 import {
   SLOT_MS, LATE_MS, TX_MIN_HZ, TX_MAX_HZ, BANDWIDTH_HZ, DIALS, POWERS, slotOf, slotStart, txStartOf, utcHm,
   dbmLabel, beaconMessages, nextTxSlot, gridDistance,
@@ -137,12 +138,14 @@ function showPlan() {
   const now = correctedNow(), s = slotOf(now);
   const thisSlot = transmitting() && scheduled?.slot === s ? 'transmitting' : (isListening() ? 'receiving' : 'not listening');
   const next = nextTx === s + 1 ? 'transmit' : 'receive';
-  let later = '';
-  if (nextTx != null && nextTx > s + 1) later = ` Next transmission at ${utcHm(slotStart(nextTx))}.`;
-  else if (!txEnabled && nextTx == null) later = txPct() ? ' TX is off.' : ' Receive only (TX 0%).';
   const h = hopping() ? hopFor(s + 1) : null;
-  const on = h ? ` on ${bandOf(h.dial)}` : '';
-  $('wspr-plan').textContent = `This slot (${utcHm(slotStart(s))}): ${thisSlot}. Next (${utcHm(slotStart(s + 1))}): ${next}${on}.${later}`;
+  const now1 = utcHm(slotStart(s)), next1 = utcHm(slotStart(s + 1)), band = h && bandOf(h.dial);
+  // Whole sentences, each in the dictionaries (setText shows them as one line).
+  setText($('wspr-plan'), [
+    thisSlot === 'transmitting' ? `This slot (${now1}): transmitting.` : thisSlot === 'receiving' ? `This slot (${now1}): receiving.` : `This slot (${now1}): not listening.`,
+    next === 'transmit' ? (h ? ` Next (${next1}): transmit on ${band}.` : ` Next (${next1}): transmit.`) : (h ? ` Next (${next1}): receive on ${band}.` : ` Next (${next1}): receive.`),
+    nextTx != null && nextTx > s + 1 ? ` Next transmission at ${utcHm(slotStart(nextTx))}.` : !txEnabled && nextTx == null ? (txPct() ? ' TX is off.' : ' Receive only (TX 0%).') : '',
+  ]);
 }
 
 $('wspr-enable').onclick = () => enableTx(!txEnabled);
@@ -248,25 +251,25 @@ function queueUpload(slot, list, dialHz) {
 
 function showNet() {
   const el = $('wspr-net-status');
-  const parts = [];
-  if (settings.wsprUpload) {
-    const st = uploader.state();
-    const problem = uploadProblem({ call: settings.callsign, grid: settings.grid, dialHz: currentFrequency() });
-    let t = 'WSPRnet: ';
-    if (problem) t += `to upload, ${problem}.`;
-    else if (st.busy) t += `sending ${utcHm(st.next.slotMs)}…`;
-    else if (st.failures) t += `could not send (${st.error}); trying again at ${new Date(st.retryAt).toISOString().slice(11, 19)}.`;
-    else if (st.last) {
-      const what = st.last.stat ? 'no decodes, listening report' : `${st.last.spots} spot${st.last.spots === 1 ? '' : 's'}`;
-      t += st.last.result === 'rejected' ? `${utcHm(st.last.slotMs)} refused: ${st.last.reply}.` : `${utcHm(st.last.slotMs)} ${what} ${st.last.result}.`;
-    } else t += 'each slot is sent once it is decoded.';
-    if (st.queued && !st.busy) t += ` ${st.queued} slot${st.queued === 1 ? '' : 's'} waiting.`;
-    if (st.dropped) t += ` ${st.dropped} dropped while offline.`;
-    if (netNote) t += ` ${netNote}`;
-    parts.push(t);
-  }
-  if (settings.wsprHop && !hopBands().length) parts.push('Band hopping: pick the bands under More.');
-  el.textContent = parts.join(' ');
+  const st = settings.wsprUpload ? uploader.state() : null;
+  const problem = st && uploadProblem({ call: settings.callsign, grid: settings.grid, dialHz: currentFrequency() });
+  const last = st?.last, when = last && utcHm(last.slotMs);
+  const how = { sent: 'sent', accepted: 'accepted', rejected: 'refused' }[last?.result];
+  // Whole sentences, each in the dictionaries (setText shows them as one line).
+  setText(el, [
+    !st ? '' : problem ? `WSPRnet: to upload, ${problem}.`
+      : st.busy ? `WSPRnet: sending ${utcHm(st.next.slotMs)}…`
+        : st.failures ? `WSPRnet: could not send (${st.error}); trying again at ${new Date(st.retryAt).toISOString().slice(11, 19)}.`
+          : !last ? 'WSPRnet: each slot is sent once it is decoded.'
+            : last.result === 'rejected' ? `WSPRnet: ${when} refused: ${last.reply}.`
+              : last.stat ? (how === 'accepted' ? `WSPRnet: ${when} no decodes, listening report accepted.` : `WSPRnet: ${when} no decodes, listening report sent.`)
+                : how === 'accepted' ? plural(last.spots, 'WSPRnet: {2} {1} spot accepted.', 'WSPRnet: {2} {1} spots accepted.', [last.spots, when])
+                  : plural(last.spots, 'WSPRnet: {2} {1} spot sent.', 'WSPRnet: {2} {1} spots sent.', [last.spots, when]),
+    st?.queued && !st.busy && plural(st.queued, ' {1} slot waiting.', ' {1} slots waiting.'),
+    st?.dropped && ` ${st.dropped} dropped while offline.`,
+    st && netNote && ` ${netNote}`,
+    settings.wsprHop && !hopBands().length && ' Band hopping: pick the bands under More.',
+  ]);
   el.title = settings.wsprUpload ? 'Sent: the request left this browser for wsprnet.org. The site doesn\'t let web pages read its answer, so whether it took the spots isn\'t known here; look yourself up on wsprnet.org to see them.' : '';
 }
 setInterval(() => { if (settings.wsprUpload && active) showNet(); }, 1000);
@@ -296,7 +299,6 @@ async function hop(slot) {
   const h = hopFor(slot);
   if (!h) return;
   const at = utcHm(slotStart(slot)), where = `${bandOf(h.dial)} (${formatFrequency(h.dial)})`;
-  const why = h.coordinated ? '' : ` (the schedule's ${bandOf(coordinatedDial(slotStart(slot)))} isn't one of yours: picked at random)`;
   if (currentFrequency() === h.dial) return;
   if (!canTune()) {
     setStatus('wspr-status', `Band hopping: set the radio to ${where} USB for the ${at} slot, then pick it under Band.`, 'bad');
@@ -305,7 +307,7 @@ async function hop(slot) {
   try {
     const got = await tuneTo(h.dial);
     if (got !== h.dial) { setStatus('wspr-status', `Band hopping: the radio went to ${formatFrequency(got)}, not ${formatFrequency(h.dial)}.`, 'bad'); return; }
-    setStatus('wspr-status', `Hopped to ${where} for ${at}${why}.`, 'ok');
+    setStatus('wspr-status', [`Hopped to ${where} for ${at}.`, !h.coordinated && ` The schedule's ${bandOf(coordinatedDial(slotStart(slot)))} isn't one of yours: picked at random.`], 'ok');
     if (settings.wsprHopTune && txEnabled && !transmitting()) {
       const pcm = tonePcm({ seconds: TUNE_SECONDS });
       sendAudio({ pcm, seconds: TUNE_SECONDS, name: 'tune-up after a hop', logName: '', kind: 'tune', noId: true, noWait: true, mode: '1500 Hz' });
@@ -406,7 +408,7 @@ $('wspr-file').onchange = async (e) => {
       for (const d of list.sort((a, b) => a.freqMHz - b.freqMHz)) decodeRow(d, `${file.name.replace(/\.[^.]*$/, '').slice(0, 14)} +${offset}s`);
       n += list.length;
     }
-    setStatus('wspr-status', `${file.name}: ${n} decoded in ${pieces.length} slot${pieces.length === 1 ? '' : 's'}.`, n ? 'ok' : '');
+    setStatus('wspr-status', plural(pieces.length, '{2}: {3} decoded in {1} slot.', '{2}: {3} decoded in {1} slots.', [pieces.length, file.name, n]), n ? 'ok' : '');
   } catch (err) {
     setStatus('wspr-status', `${file.name}: ${err.message}`, 'bad');
   }

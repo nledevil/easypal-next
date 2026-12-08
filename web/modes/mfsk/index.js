@@ -11,6 +11,7 @@ import './defaults.js';
 import { settings, save, onSettingsChange, refreshBound } from '../../settings.js';
 import { SAMPLE_RATE, setWaterfallMarks } from '../../audio.js';
 import { $ } from '../../ui.js';
+import { plural } from '../../i18n.js';
 import { withArticle } from '../../ops.js';
 import { keyboardMode } from '../keyboard/panel.js';
 import { qsoProblem } from '../keyboard/text.js';
@@ -44,7 +45,8 @@ const kb = keyboardMode({
       const t = sendable(text).text;
       if (!t.trim()) return '';
       const secs = airtime(t, sub());
-      return `${t.length} characters, about ${secs < 90 ? `${Math.round(secs)} s` : `${Math.round(secs / 60)} min`} in ${sub()}`;
+      const dur = secs < 90 ? `${Math.round(secs)} s` : `${Math.round(secs / 60)} min`;
+      return plural(t.length, '{1} character, about {2} in {3}.', '{1} characters, about {2} in {3}.', [t.length, dur, sub()]);
     },
     // It waits for a clear channel ("wait while busy") and gets the CW ID and waterfall text.
     item: () => ({ name: `${sub()} at ${settings.mfskFreq} Hz`, mode: sub() }),

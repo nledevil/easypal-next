@@ -9,6 +9,7 @@ import { settings, save, onSettingsChange, refreshBound } from '../../settings.j
 import { SAMPLE_RATE, setWaterfallMarks } from '../../audio.js';
 import { sendAudio, transmitting, stopTransmitting } from '../../transmit.js';
 import { $ } from '../../ui.js';
+import { plural } from '../../i18n.js';
 import { keyboardMode } from '../keyboard/panel.js';
 import { qsoProblem } from '../keyboard/text.js';
 import { modeName, isIfkp, timing, airtime, cqText, callDeText, qsoEntry } from './fsq-modes.js';
@@ -47,9 +48,12 @@ const kb = keyboardMode({
       const { text: t, dropped } = sendable(text);
       if (!t.trim()) return '';
       const secs = airtime(t, { submode: sub(), myCall: myCall() }).seconds;
-      return `${t.length} characters, about ${secs < 90 ? `${Math.round(secs)} s` : `${Math.round(secs / 60)} min`} in ${modeName(sub())}` +
-        (ifkp() ? '' : `, after "${header(myCall())}"`) +
-        (dropped.length ? `. ${ifkp() ? 'IFKP' : 'FSQ'} can't send ${dropped.join(' ')}: left out.` : '');
+      const dur = secs < 90 ? `${Math.round(secs)} s` : `${Math.round(secs / 60)} min`;
+      // Whole sentences (each in the dictionaries), shown as one line by setText.
+      const values = [t.length, dur, modeName(sub()), header(myCall())];
+      return [ifkp() ? plural(t.length, '{1} character, about {2} in {3}.', '{1} characters, about {2} in {3}.', values)
+        : plural(t.length, '{1} character, about {2} in {3}, after "{4}".', '{1} characters, about {2} in {3}, after "{4}".', values),
+      dropped.length && ` ${ifkp() ? 'IFKP' : 'FSQ'} can't send ${dropped.join(' ')}: left out.`];
     },
     item: () => ({ name: `${modeName(sub())} at ${freq()} Hz`, mode: modeName(sub()) }),
     withId: true,

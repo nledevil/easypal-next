@@ -9,6 +9,7 @@ import './defaults.js';
 import { settings, save, onSettingsChange, refreshBound } from '../../settings.js';
 import { SAMPLE_RATE, setWaterfallMarks } from '../../audio.js';
 import { $ } from '../../ui.js';
+import { plural } from '../../i18n.js';
 import { keyboardMode } from '../keyboard/panel.js';
 import { qsoProblem } from '../keyboard/text.js';
 import { keyboardPictures } from '../keyboard/pictures.js';
@@ -42,8 +43,9 @@ const kb = keyboardMode({
       const { text: t, dropped } = sendable(text, txCfg());
       if (!t.trim()) return '';
       const secs = airtime(t, txCfg()).seconds;
-      return `${t.length} characters, about ${secs < 90 ? `${Math.round(secs)} s` : `${Math.round(secs / 60)} min`} in ${modeName(sub())}` +
-        (dropped.length ? `. DominoEX's FEC can't send ${dropped.map((ch) => (ch === '\t' ? 'tab' : ch)).join(' ')}: left out.` : '');
+      const dur = secs < 90 ? `${Math.round(secs)} s` : `${Math.round(secs / 60)} min`;
+      return [plural(t.length, '{1} character, about {2} in {3}.', '{1} characters, about {2} in {3}.', [t.length, dur, modeName(sub())]),
+        dropped.length && ` DominoEX's FEC can't send ${dropped.map((ch) => (ch === '\t' ? 'tab' : ch)).join(' ')}: left out.`];
     },
     // It waits for a clear channel ("wait while busy") and gets the CW ID and waterfall text.
     item: () => ({ name: `${modeName(sub())} at ${settings.thorFreq} Hz`, mode: modeName(sub()) }),

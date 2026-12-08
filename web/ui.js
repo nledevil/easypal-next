@@ -1,8 +1,17 @@
 // Small page helpers shared by the shell and the modes.
 export const $ = (id) => document.getElementById(id);
 
+// Set an element's text. parts: a string, or an array of whole sentences or phrases, each put in
+// its own text node so the page's translator (i18n.js) finds each in its dictionary, rather than one
+// long string made of pieces it has no entry for. Anything in the array that isn't a non-empty
+// string (false, 0, '' from `cond && '…'`) is left out.
+export function setText(el, parts) {
+  if (!Array.isArray(parts)) { el.textContent = parts; return; }
+  el.replaceChildren(...parts.filter((p) => typeof p === 'string' && p).map((p) => document.createTextNode(p)));
+}
+
 export function setStatus(id, text, kind = '') {
-  $(id).textContent = text;
+  setText($(id), text);
   $(id).className = 'status ' + kind + ($(id).classList.contains('grow') ? ' grow' : '');
 }
 

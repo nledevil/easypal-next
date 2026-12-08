@@ -40,8 +40,10 @@ export async function wfPictureBefore(pic) {
   if (!settings.wfPicBefore || !pic?.width || pic.hybrid || !pic.previewBlob) return null;
   return wfPicturePcm(pic.previewBlob);
 }
-export const wfPictureExtra = (pic) => (settings.wfPicBefore && pic?.width && !pic.hybrid
-  ? `, after ${fmtTime(GAP + wfPictureSeconds())} of waterfall picture` : '');
+// The seconds it adds, for the Transmit panel's summary: a phrase in a list (for setText).
+export function wfPictureExtra(pic) {
+  return [settings.wfPicBefore && pic?.width && !pic.hybrid ? `, after ${fmtTime(GAP + wfPictureSeconds())} of waterfall picture` : ''];
+}
 export const WF_PIC_GAP = GAP;
 
 const source = () => ($('wfpic-source').value === 'file' ? $('wfpic-file').files[0] || null : txPicture());

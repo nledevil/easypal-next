@@ -65,7 +65,7 @@ function watchReceipts(server, name) {
         log({ dir: 'rx', kind: 'receipt', callsign: r.callsign, name, snr: r.snr });
       }
       if (receipts.length) {
-        setStatus('tx-status', `${name} received by ` + receipts.map((r) => r.snr == null ? r.callsign : `${r.callsign} (${r.snr} dB)`).join(', '), 'ok');
+        setStatus('tx-status', `${name} received by ${receipts.map((r) => (r.snr == null ? r.callsign : `${r.callsign} (${r.snr} dB)`)).join(', ')}`, 'ok');
       }
     } catch { /* try again */ }
     if (Date.now() < until) receiptsTimer = setTimeout(check, 20000);

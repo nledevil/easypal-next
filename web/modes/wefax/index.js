@@ -14,6 +14,7 @@ import { formatFrequency } from '../../cat.js';
 import { decodeAudioFile, isListening, setWaterfallMarks } from '../../audio.js';
 import { addToGallery } from '../../gallery.js';
 import { $, setStatus, showHeaderState } from '../../ui.js';
+import { plural } from '../../i18n.js';
 import {
   FAX_CENTER, FAX_SHIFT, faxStateText, faxReceiving, NAVTEX_STATES, NAVTEX_FREQS, navtexHeader,
   navtexBand, clampNavtexFreq, faxWidth,
@@ -198,7 +199,7 @@ function addMessage(msg) {
   tr.onclick = open;
   tr.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
   while (tbody.rows.length > MAX_MESSAGES) tbody.deleteRow(-1);
-  $('navtex-count').textContent = `${messages.length} message${messages.length === 1 ? '' : 's'}`;
+  $('navtex-count').textContent = plural(messages.length, '{1} message', '{1} messages');
   if (!$('navtex-message').dataset.pinned) showMessage(msg, tr);
 }
 

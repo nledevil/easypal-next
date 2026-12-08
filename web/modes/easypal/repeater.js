@@ -13,7 +13,8 @@ import { allReceived, addSent } from '../../store.js';
 import { SAMPLE_RATE, channel, isListening } from '../../audio.js';
 import { sendAudio, transmitting, onTxChange } from '../../transmit.js';
 import { log, addLogLabels } from '../../log.js';
-import { $, setStatus, sleep } from '../../ui.js';
+import { $, setStatus, setText, sleep } from '../../ui.js';
+import { plural } from '../../i18n.js';
 import { encode, txOptions, modeName, state } from './modem.js';
 import {
   COMMANDS, encodeRequest, parseRepeaterFile, isRepeaterName, keepForRepeater, beaconMinutes, exclusive, refusal,
@@ -106,9 +107,13 @@ function renderHeard() {
     const use = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary small-btn', textContent: 'Use', title: `Ask ${h.from} from now on` });
     use.onclick = () => { save({ rptrTarget: h.from }); refreshBound('rptrTarget'); };
     const s = h.status;
-    row.append(Object.assign(document.createElement('b'), { textContent: h.from }),
-      ` ${utc(h.time)}: ${s.state}, ${s.files} file${s.files === 1 ? '' : 's'}${s.beaconMin ? `, beacon ${s.beaconMin} min` : ''}${s.mode ? `, sends in ${s.mode}` : ''}` +
-      `${s.to && s.to !== '*' ? ` (for ${s.to}${s.snr != null ? `, heard at ${s.snr} dB` : ''})` : ' (beacon)'}${s.info ? `. ${s.info}` : ''} `, use);
+    // Phrases, one text node each, so each is found in the dictionaries; the station's own info as sent.
+    const line = document.createElement('span');
+    setText(line, [plural(s.files, ' {2}: {3}, {1} file', ' {2}: {3}, {1} files', [s.files, utc(h.time), s.state]),
+      s.beaconMin && `, beacon ${s.beaconMin} min`, s.mode && `, sends in ${s.mode}`,
+      !s.to || s.to === '*' ? ' (beacon)' : s.snr != null ? ` (for ${s.to}, heard at ${s.snr} dB)` : ` (for ${s.to})`,
+      s.info && `. ${s.info}`, ' ']);
+    row.append(Object.assign(document.createElement('b'), { textContent: h.from }), line, use);
     box.append(row);
   }
 }
@@ -118,7 +123,9 @@ function renderDirectory() {
   box.innerHTML = '';
   const d = settings.rptrLastDir;
   if (!d) return;
-  box.append(Object.assign(document.createElement('div'), { className: 'hint', textContent: `Directory of ${d.from || '?'}, ${new Date(d.time).toISOString().slice(0, 16).replace('T', ' ')}Z${d.foreign ? ' (an older repeater\'s format, shown as sent)' : `: ${d.files.length} file${d.files.length === 1 ? '' : 's'}`}` }));
+  const from = d.from || '?', when = new Date(d.time).toISOString().slice(0, 16).replace('T', ' ');
+  box.append(Object.assign(document.createElement('div'), { className: 'hint', textContent: d.foreign ? `Directory of ${from}, ${when}Z (an older repeater's format, shown as sent)`
+      : plural(d.files.length, 'Directory of {2}, {3}Z: {1} file', 'Directory of {2}, {3}Z: {1} files', [d.files.length, from, when]) }));
   if (d.foreign) {
     box.append(Object.assign(document.createElement('pre'), { className: 'rptr-text', textContent: d.text }));
     return;
@@ -166,12 +173,19 @@ async function showOwn() {
     own = { files: files.length, bytes: files.reduce((n, f) => n + f.size, 0) };
   } catch { /* the store is busy: next time */ }
   const on = settings.rptrOn;
-  const why = !on ? '' : !settings.callsign ? ' Set your callsign in Station setup: the repeater answers nothing without it.'
-    : !isListening() ? ' Start listening, or it hears no requests.' : '';
-  setStatus('rptr-own', on ? `On${core.paused ? ', paused by remote control' : ''}: offering ${own.files} file${own.files === 1 ? '' : 's'} (${kb(own.bytes)})` +
-    `${settings.rptrBeacon ? `, beacon every ${beaconMinutes(settings.rptrBeaconMin)} min` : ''}.${why}` : 'Off.', on && why ? 'bad' : on ? 'ok' : '');
-  $('rptr-summary').textContent = on ? `Repeater ON: ${own.files} file${own.files === 1 ? '' : 's'} offered${core.paused ? ', paused' : ''}.`
-    : 'EasyPal\'s digital repeater: a station that keeps pictures and files and sends them on request.';
+  const why = on && (!settings.callsign || !isListening());
+  // Whole phrases, each in the dictionaries (setStatus shows them as one line).
+  const n = own.files, size = kb(own.bytes);
+  setStatus('rptr-own', !on ? 'Off.' : [
+    core.paused ? plural(n, 'On, paused by remote control: offering {1} file ({2})', 'On, paused by remote control: offering {1} files ({2})', [n, size])
+      : plural(n, 'On: offering {1} file ({2})', 'On: offering {1} files ({2})', [n, size]),
+    settings.rptrBeacon && `, beacon every ${beaconMinutes(settings.rptrBeaconMin)} min`, '.',
+    !settings.callsign ? ' Set your callsign in Station setup: the repeater answers nothing without it.'
+      : !isListening() ? ' Start listening, or it hears no requests.' : '',
+  ], why ? 'bad' : on ? 'ok' : '');
+  $('rptr-summary').textContent = !on ? 'EasyPal\'s digital repeater: a station that keeps pictures and files and sends them on request.'
+    : core.paused ? plural(n, 'Repeater ON: {1} file offered, paused.', 'Repeater ON: {1} files offered, paused.')
+      : plural(n, 'Repeater ON: {1} file offered.', 'Repeater ON: {1} files offered.');
   $('rptr-summary').classList.toggle('ok', on);
 }
 
