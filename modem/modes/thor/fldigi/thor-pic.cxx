@@ -8,7 +8,10 @@
 // Sending: the core gives the picture (thorPicSetImage(), instead of fldigi's file and size
 // choice) and calls thor::thor_send_image() with the header, as fldigi's Xmt button does; the
 // transmit window counts as shown until the picture has gone, so send_image() sends it, reading
-// its pixels with thorpic_TxGetPixel(). Our own avatar is never sent (none is loaded).
+// its pixels with thorpic_TxGetPixel(). Our own avatar: the core gives it (thorPicSetAvatar(),
+// instead of fldigi's file in its avatars folder) and sets thor::avatarheader, as fldigi's avatar
+// box does on a right click (cb_thor_send_avatar); thor.cxx's transmitter then sends the header
+// and send_avatar() the 59 x 74 pixels, read with thor_get_avatar_pixel().
 //
 // Licence: GPL-3.0-or-later, as fldigi. Names and types follow fldigi 4.2.13's thor-pic.cxx
 // (Dave Freese, W1HKJ).
@@ -219,8 +222,16 @@ std::string thor::imageheader;
 std::string thor::avatarheader;
 int thor::IMAGEspp = THOR_IMAGESPP;
 
-// ---------------------------------------------------------------- the avatar we send (none)
+// ---------------------------------------------------------------- the avatar we send
+// thor.cxx's m_thor_send_avatar() (fldigi's ^A in the transmit text) loads a file; there are no
+// files here (my_avatar_img stays empty, so it sends nothing): the core gives the avatar instead.
 static Fl_Shared_Image *my_avatar_img = (Fl_Shared_Image *)0;
 static unsigned char avatar[59 * 74 * 3];
 static int thor_get_avatar_pixel(int pos, int color) { return avatar[3 * pos + color]; }
 static void activate_thor_image_item(bool) {}
+
+void thorPicSetAvatar(const unsigned char *rgb)
+{
+	memcpy(avatar, rgb, sizeof(avatar));
+	thor::avatarheader = "\npic%A";
+}

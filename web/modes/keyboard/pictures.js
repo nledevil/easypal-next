@@ -10,9 +10,11 @@
 //   speeds           MFSK's speeds (pictures-core.js MFSK_SPEEDS), or none
 //   airtime({ w, h, color, spp })   seconds on the air
 //   hz()             the audio frequency to send on; tuning() the RSID's (as the panel's)
+//   avatars          THOR: fldigi's avatars (59 x 74, "pic%A"): ours set and sent from the Picture
+//                    row (a button, as fldigi's avatar box on a right click), theirs kept by call
+//                    (pictures-core.js AvatarStore) and shown beside the Call box, as fldigi does
 // Returns { heard(text), show(pic), refresh(), stop() }: the text heard (for the sender's call), a
 // picture's new rows from the worker (PictureFeed), the submode changed, and the mode left.
-import { settings } from '../../settings.js';
 import { currentFrequency } from '../../ptt.js';
 import { SAMPLE_RATE } from '../../audio.js';
 import { sendAudio, transmitting, stopTransmitting, onTxChange, waterfallTextPcm } from '../../transmit.js';
@@ -23,7 +25,8 @@ import { rsidAhead } from '../../rsid.js';
 import { withRsid } from '../../rsid-core.js';
 import { addToGallery, addGalleryLink, IMAGE_TYPES } from '../../gallery.js';
 import { fileFromReceived } from '../easypal/resend.js';
-import { PICTURE_SIZES, sizeLabel, rgbOf, pictureName, senderCall } from './pictures-core.js';
+import { PICTURE_SIZES, sizeLabel, rgbOf, pictureName, senderCall, AVATAR_SIZE, AvatarStore } from './pictures-core.js';
+import { settings, save, onSettingsChange } from '../../settings.js';
 
 const ID_GAP = 0.5;            // seconds between the waterfall text or CW ID and the picture
 const PIECE = 60 * SAMPLE_RATE;   // audio asked of the worker at a time while it goes out
@@ -86,7 +89,7 @@ export function keyboardPictures(kb, spec) {
     // Phrases, one text node each (setText), as several are optional.
     const part = pic.done ? '' : `, cut short at ${pic.rows} of ${pic.h} lines`;   // also the log's note
     const head = captionHead(pic, r.avatar, call);
-    if (r.avatar) { setText(r.caption, head); return; }
+    if (r.avatar) { theirAvatarIn(r, pic, call, head); return; }
     const time = r.time, mode = spec.label();
     const name = pictureName(mode, time);
     const freqHz = currentFrequency() || null;
@@ -166,6 +169,7 @@ export function keyboardPictures(kb, spec) {
     const on = transmitting();
     sendBtn.disabled = on || !bitmap || !spec.canSend();
     sendBtn.textContent = sending ? 'Sending…' : 'Send picture';
+    showMine();
   }
   async function useFile(f, msg) {
     try {
@@ -180,8 +184,8 @@ export function keyboardPictures(kb, spec) {
       kb.setTxStatus(`${f.name}: not a picture this browser can read.`, 'bad');
     }
   }
-  open.onclick = () => { row.hidden = !row.hidden; if (!row.hidden) refresh(); };
-  closeBtn.onclick = () => { row.hidden = true; };
+  open.onclick = () => { row.hidden = !row.hidden; if (mine) mine.row.hidden = row.hidden; if (!row.hidden) refresh(); };
+  closeBtn.onclick = () => { row.hidden = true; if (mine) mine.row.hidden = true; };
   file.onchange = () => { if (file.files[0]) useFile(file.files[0]); };
   for (const s of [sizeSel, colorSel, speedSel]) s.onchange = () => { draw(); refresh(); };
   sendBtn.onclick = () => sendPicture();
@@ -202,24 +206,141 @@ export function keyboardPictures(kb, spec) {
     },
   });
 
+  // ---------------------------------------------------------------- avatars (THOR)
+  // Theirs: kept by the sender's call when one is known and it came whole, and shown beside the
+  // Call box while that call is in it (fldigi shows the one in its avatars folder for the call in
+  // its Call box). Not in the Received gallery: an avatar is who a station is, not a file it
+  // sent, and one comes with many overs; fldigi keeps them apart from its pictures too.
+  const avatars = spec.avatars ? new AvatarStore(globalThis.localStorage) : null;
+  let theirs = null;   // the figure beside the Call box
+  if (avatars) {
+    theirs = document.createElement('figure');
+    theirs.className = 'kbd-avatar';
+    theirs.hidden = true;
+    const c = Object.assign(document.createElement('canvas'), { width: AVATAR_SIZE.w, height: AVATAR_SIZE.h });
+    theirs.append(c);
+    kb.part('log').after(theirs);
+    kb.onCall(showTheirs);
+  }
+  function showTheirs() {
+    const a = avatars?.get(kb.callIn());
+    theirs.hidden = !a;
+    if (!a) return;
+    theirs.title = a.mode ? `${kb.callIn()}'s avatar, received in ${a.mode}` : `${kb.callIn()}'s avatar`;
+    const img = new Image();
+    img.onload = () => theirs.firstChild.getContext('2d').drawImage(img, 0, 0, AVATAR_SIZE.w, AVATAR_SIZE.h);
+    img.src = a.url;
+  }
+  // One received: kept under the call it came from (from "de CALL", else the Call box's). With no
+  // call, a button keeps it under the Call box's call once that is filled in (fldigi's left click
+  // on its avatar box).
+  function theirAvatarIn(r, pic, call, head) {
+    const mode = spec.label();
+    const keep = (c) => avatars.put(c, r.canvas.toDataURL('image/png'), { time: r.time, mode });
+    if (!pic.done) { setText(r.caption, [...head, ': not kept']); return; }
+    const kept = call && keep(call);
+    if (kept) {
+      setText(r.caption, [...head, `: kept as ${kept}'s avatar`]);
+      showTheirs();
+      return;
+    }
+    setText(r.caption, [...head, ': no callsign heard']);
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary small-btn', textContent: 'Keep for the Call box\'s call',
+      title: 'Keep this avatar for the station in the Call box, and show it there' });
+    b.onclick = () => {
+      const c = keep(kb.callIn());
+      if (!c) { kb.setStatus('Put their call in the Call box first.', 'bad'); return; }
+      b.remove();
+      setText(r.caption, [...captionHead(pic, true, c), `: kept as ${c}'s avatar`]);
+      showTheirs();
+    };
+    r.caption.after(b);
+  }
+
+  // Ours: off until one is picked (Picture… → My avatar), kept in the settings as a 59 x 74 PNG,
+  // and sent only with Send avatar (fldigi sends it only when asked: its avatar box's right click
+  // or ^A in its transmit text; nothing in the protocol asks the other station for one).
+  let mine = null;   // { row, canvas, note, send }
+  if (avatars) {
+    const r = document.createElement('div');
+    r.className = 'row kbd-pic-tx kbd-avatar-tx';
+    r.hidden = true;
+    r.innerHTML = `
+      <span>My avatar</span>
+      <canvas class="kbd-pic-preview" width="59" height="74" title="Your avatar as it will be sent, 59×74"></canvas>
+      <input type="file" accept="image/*" aria-label="My avatar" title="A picture of you or your station: cropped to fldigi's avatar size, 59×74, and kept in this browser">
+      <button type="button" class="secondary" title="Forget your avatar">Clear</button>
+      <span class="hint grow"></span>
+      <button type="button" class="needs-tx" title="Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call">Send avatar</button>`;
+    const [clear, send] = r.querySelectorAll('button');
+    mine = { row: r, canvas: r.querySelector('canvas'), note: r.querySelector('.hint'), send, file: r.querySelector('input') };
+    mine.file.onchange = async () => {
+      const f = mine.file.files[0];
+      mine.file.value = '';
+      if (!f) return;
+      try {
+        const bmp = await createImageBitmap(f);
+        const c = Object.assign(document.createElement('canvas'), AVATAR_SIZE);
+        const k = Math.max(c.width / bmp.width, c.height / bmp.height);   // cropped, its middle kept
+        c.getContext('2d').drawImage(bmp, (c.width - bmp.width * k) / 2, (c.height - bmp.height * k) / 2, bmp.width * k, bmp.height * k);
+        save({ thorAvatar: c.toDataURL('image/png') });
+      } catch {
+        kb.setTxStatus(`${f.name}: not a picture this browser can read.`, 'bad');
+      }
+    };
+    clear.onclick = () => save({ thorAvatar: '' });
+    send.onclick = () => sendAvatar();
+    onSettingsChange((ch) => { if ('thorAvatar' in ch) showMine(); });
+  }
+  function showMine() {
+    if (!mine) return;
+    const ctx = mine.canvas.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, AVATAR_SIZE.w, AVATAR_SIZE.h);
+    const url = settings.thorAvatar;
+    if (url) {
+      const img = new Image();
+      img.onload = () => ctx.drawImage(img, 0, 0, AVATAR_SIZE.w, AVATAR_SIZE.h);
+      img.src = url;
+    }
+    if (!spec.canSend()) mine.note.textContent = spec.whyNot();
+    else if (!url) mine.note.textContent = 'None: pick one to send it. Nothing is sent unless you press Send avatar.';
+    else mine.note.textContent = `About ${fmtTime(Math.round(spec.airtime({ ...AVATAR_SIZE, color: true, avatar: true })))} in ${spec.label()}`;
+    mine.send.disabled = transmitting() || !url || !spec.canSend();
+  }
+  async function sendAvatar() {
+    if (!settings.thorAvatar) return;
+    const img = new Image();
+    img.src = settings.thorAvatar;
+    await img.decode();
+    const c = Object.assign(document.createElement('canvas'), AVATAR_SIZE);
+    c.getContext('2d').drawImage(img, 0, 0, AVATAR_SIZE.w, AVATAR_SIZE.h);
+    await sendOver({ ...AVATAR_SIZE, color: true, spp: 8, avatar: true }, c, '');
+  }
+
   // ---------------------------------------------------------------- sending
   // The worker makes the whole over (fldigi's header, then the picture) and hands it over a piece
   // at a time while it plays, as the text's TX does: the RSID and the waterfall text before it and
   // the CW ID after it when they are on. It waits for a clear channel as the text does; Stop (the
   // panel's) ends it.
   async function sendPicture() {
-    if (sending || transmitting() || !bitmap) return;
+    if (!bitmap) return;
+    draw();
+    await sendOver(choice(), preview, sourceName);
+  }
+
+  // A picture over, or our avatar (c.avatar): the picture on `from` (a canvas at its size).
+  async function sendOver(c, from, source) {
+    if (sending || transmitting()) return;
     if (!settings.callsign) { kb.setTxStatus('Set your callsign in Station setup before transmitting.', 'bad'); openSetup('callsign'); return; }
     if (!spec.canSend()) { kb.setTxStatus(spec.whyNot(), 'bad'); return; }
-    const c = choice();
     const mode = spec.label();
-    draw();
-    const rgb = rgbOf(preview.getContext('2d').getImageData(0, 0, c.w, c.h).data);
+    const rgb = rgbOf(from.getContext('2d').getImageData(0, 0, c.w, c.h).data);
     sending = true;
     showState();
     let ok = false, total = 0;
     try {
-      total = await kb.worker.request({ type: 'picTx', rgb, w: c.w, h: c.h, color: c.color, spp: c.spp, hz: spec.hz() }, [rgb.buffer]);
+      total = await kb.worker.request({ type: 'picTx', rgb, w: c.w, h: c.h, color: c.color, spp: c.spp, hz: spec.hz(), avatar: !!c.avatar }, [rgb.buffer]);
       if (!total) throw new Error(`${mode} does not send a ${sizeLabel(c)} picture.`);
       const pull = async () => (await kb.worker.request({ type: 'picPull', max: PIECE })).pcm;
       let first = await pull();
@@ -242,18 +363,21 @@ export function keyboardPictures(kb, spec) {
       const fig = document.createElement('figure');
       fig.className = 'kbd-pic kbd-pic-sent';
       const shown = Object.assign(document.createElement('canvas'), { width: c.w, height: c.h, title: 'Click to see it larger' });
-      shown.getContext('2d').drawImage(preview, 0, 0);
+      shown.getContext('2d').drawImage(from, 0, 0);
       shown.onclick = () => fig.classList.toggle('big');
       const caption = Object.assign(document.createElement('figcaption'), { translate: true });   // our words: translated (see what())
       const size = sizeLabel(c);
-      caption.textContent = c.color ? `Sending ${size} in ${mode}…` : `Sending ${size} grey in ${mode}…`;
+      caption.textContent = c.avatar ? `Sending my avatar in ${mode}…` : c.color ? `Sending ${size} in ${mode}…` : `Sending ${size} grey in ${mode}…`;
       fig.append(shown, caption);
       kb.addBlock(fig);
-      const name = `picture ${sizeLabel(c)}${c.color ? '' : ' grey'} in ${mode}`;
+      const name = c.avatar ? `my avatar in ${mode}` : `picture ${sizeLabel(c)}${c.color ? '' : ' grey'} in ${mode}`;
       ok = await sendAudio({ name, mode, pcm: first, seconds: first.length / SAMPLE_RATE, total: seconds, kind: id, more, noId: true, noLog: true });
-      setText(caption, [ok ? (c.color ? `Sent ${size} in ${mode}` : `Sent ${size} grey in ${mode}`)
-        : c.color ? `Stopped sending ${size} in ${mode}` : `Stopped sending ${size} grey in ${mode}`, sourceName && ` (${sourceName})`]);
-      if (ok) log({ dir: 'tx', kind: id, name: sourceName || name, mode, text: name, seconds: Math.round(total / SAMPLE_RATE * 10) / 10, freqHz: currentFrequency() || null });
+      if (c.avatar) setText(caption, [ok ? `Sent my avatar in ${mode}` : `Stopped sending my avatar in ${mode}`]);
+      else {
+        setText(caption, [ok ? (c.color ? `Sent ${size} in ${mode}` : `Sent ${size} grey in ${mode}`)
+          : c.color ? `Stopped sending ${size} in ${mode}` : `Stopped sending ${size} grey in ${mode}`, source && ` (${source})`]);
+      }
+      if (ok) log({ dir: 'tx', kind: id, name: source || name, mode, text: name, seconds: Math.round(total / SAMPLE_RATE * 10) / 10, freqHz: currentFrequency() || null });
     } catch (err) {
       kb.setTxStatus(`Could not send the picture: ${err.message}`, 'bad');
     } finally {
@@ -265,6 +389,8 @@ export function keyboardPictures(kb, spec) {
 
   function stop() { if (sending && transmitting()) stopTransmitting(); }
 
+  if (mine) row.after(mine.row);
   refresh();
+  if (theirs) showTheirs();
   return { heard, show, refresh, stop };
 }

@@ -1,18 +1,20 @@
 // Pictures in MFSK and THOR:  node web/test/kbd-pictures.test.mjs [--long] [path/to/mfsk.mjs] [path/to/thor.mjs]
-// Checks the helpers (fldigi's sizes and headers, the airtime, who sent it, the file name), then,
+// Checks the helpers (fldigi's sizes and headers, the airtime, who sent it, the file name, THOR
+// avatars kept by call), then,
 // if the modems have been built (modem/build-wasm/mfsk.mjs and thor.mjs, or the paths given),
 // sends pictures (fldigi's 59x74, 120x150 and 320x240, colour and grey, in every submode that
 // sends them, MFSK at X1, X2 and X4; --long: every combination) through fldigi's MFSK and THOR picture code (modes/mfsk/mfsk-core.js and
 // modes/thor/thor-core.js, as the workers run them), adds white noise at a moderate S/N, decodes it
 // in 100 ms blocks and compares the pixels (PSNR); and that the rows the page gets as they come
-// (PictureFeed) add up to the picture. Without a build that part is skipped (CI's web tests run
+// (PictureFeed) add up to the picture; and THOR avatars (fldigi's "pic%A", 59x74 colour) sent and
+// received as avatars in each submode (fldigi's MFSK has none). Without a build that part is skipped (CI's web tests run
 // before the modems are built; its build job runs this file again with them).
 import { existsSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { PICTURE_SIZES, sizeIndex, rgbOf, greyMfsk, greyThor, pictureName, senderCall, psnr } from '../modes/keyboard/pictures-core.js';
+import { PICTURE_SIZES, sizeIndex, rgbOf, greyMfsk, greyThor, pictureName, senderCall, psnr, avatarCall, AvatarStore } from '../modes/keyboard/pictures-core.js';
 import { MfskModem, PICTURE_SUBMODES as MFSK_PICS, pictureHeader as mfskHeader, pictureAirtime as mfskAirtime, canSendPicture as mfskCan } from '../modes/mfsk/mfsk-core.js';
-import { ThorModem, PICTURE_SUBMODES as THOR_PICS, pictureHeader as thorHeader, pictureAirtime as thorAirtime, canSendPicture as thorCan } from '../modes/thor/thor-core.js';
+import { ThorModem, AVATAR, AVATAR_HEADER, PICTURE_SUBMODES as THOR_PICS, pictureHeader as thorHeader, pictureAirtime as thorAirtime, canSendPicture as thorCan } from '../modes/thor/thor-core.js';
 
 let failures = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };
@@ -31,6 +33,35 @@ console.log('Helpers');
   check(pictureName('MFSK16', Date.UTC(2026, 11, 8, 15, 4, 5)) === 'MFSK16_20261208_150405Z.png' && pictureName('THOR 16', 0).startsWith('THOR16_'), 'file names as SSTV\'s');
   check(rgbOf(Uint8ClampedArray.of(1, 2, 3, 255, 4, 5, 6, 0)).join() === '1,2,3,4,5,6', 'RGBA to RGB');
   check(greyMfsk(255, 255, 255) === 255 && greyThor(100, 0, 0) === 30, 'grey as each modem mixes it');
+}
+
+console.log('Avatars kept by call');
+{
+  check(avatarCall('k1abc') === 'K1ABC' && avatarCall('K1ABC/P') === 'K1ABC' && avatarCall('VE3/K1ABC') === 'K1ABC' && avatarCall('n0xyz/qrp') === 'N0XYZ' && avatarCall('') === '',
+    'the call an avatar is kept under: upper case, without a prefix or suffix');
+  // A Storage of our own (localStorage's getItem/setItem), with a size limit to fill.
+  const storage = (limit = Infinity) => {
+    const m = new Map();
+    return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { if (v.length > limit) throw new Error('QuotaExceededError'); m.set(k, v); }, m };
+  };
+  const st = storage();
+  const a = new AvatarStore(st);
+  check(a.get('K1ABC') === null && Object.keys(a.all()).length === 0, 'none at first');
+  check(a.put('k1abc/p', 'data:image/png;base64,AAA', { time: 1, mode: 'THOR 16' }) === 'K1ABC' && a.put('N0XYZ', 'data:image/png;base64,BBB', { time: 2 }) === 'N0XYZ', 'kept under each call');
+  check(a.get('K1ABC')?.url.endsWith('AAA') && a.get('K1ABC/M').mode === 'THOR 16' && a.get('n0xyz').url.endsWith('BBB') && a.get('W1AW') === null, 'found by call, a portable call too; another call has none');
+  a.put('K1ABC', 'data:image/png;base64,CCC', { time: 3 });
+  check(new AvatarStore(st).get('K1ABC').url.endsWith('CCC') && Object.keys(new AvatarStore(st).all()).length === 2, 'a new one replaces the old; kept across a reload (the same storage)');
+  check(a.put('', 'x') === '' && a.put('K1ABC', '') === '', 'no call, or no picture: not kept');
+  a.remove('k1abc');
+  check(a.get('K1ABC') === null && a.get('N0XYZ'), 'removed by call, the others stay');
+  const few = new AvatarStore(storage(), { keep: 3 });
+  ['K1ABC', 'N0XYZ', 'W1AW', 'K2ABC'].forEach((c, i) => few.put(c, `u${i}`, { time: i }));
+  check(Object.keys(few.all()).sort().join() === 'K2ABC,N0XYZ,W1AW', 'the newest kept (oldest goes first)');
+  const full = new AvatarStore(storage(130));
+  ['K1ABC', 'N0XYZ', 'W1AW'].forEach((c, i) => full.put(c, 'x'.repeat(30), { time: i }));
+  check(full.get('W1AW') && !full.get('K1ABC'), `storage full: older ones go to make room (${Object.keys(full.all()).join(', ')})`);
+  check(new AvatarStore(storage(10)).put('K1ABC', 'x'.repeat(30)) === '', 'one that can\'t fit at all: not kept, says so');
+  check(new AvatarStore(null).put('K1ABC', 'x') === '' && new AvatarStore({ getItem: () => '{oops' }).get('K1ABC') === null, 'no storage, or a damaged one: none');
 }
 
 // A test picture: smooth colour gradients and a soft disc (sharp edges blur in FM, any picture's).
@@ -62,8 +93,8 @@ const gauss = () => {   // Box-Muller on a fixed LCG, so the test is the same ev
 // The picture over at a quarter scale after 1 s of noise, then 3 s more, at this S/N (the signal's
 // power against the noise's in 2500 Hz), fed to the receiver in 100 ms blocks; the picture's rows
 // as the page gets them.
-function roundTrip(modem, { rgb, w, h, color, spp, snr, hz = 1500 }) {
-  const samples = modem.pictureStart({ rgb, w, h, color, spp, hz });
+function roundTrip(modem, { rgb, w, h, color, spp, snr, hz = 1500, avatar = false }) {
+  const samples = modem.pictureStart({ rgb, w, h, color, spp, hz, avatar });
   const parts = [];
   for (let p; (p = modem.picturePull(48000)).length;) parts.push(p);
   modem.pictureEnd();
@@ -205,6 +236,29 @@ if (!existsSync(thorPath)) {
   const t32 = [runs('thor-32', 10), runs('thor-32', 30)], t44 = [runs('thor-44', 10), runs('thor-44', 30)];
   check(t32[0] === 8, `thor-32 59x74 grey, eight noise runs: ${t32[0]} pictures with the squelch at 10, ${t32[1]} at 30 (fldigi's squelch drops the header while the metric rises)`);
   check(t44[0] >= 2, `thor-44 59x74 grey, eight noise runs: ${t44[0]} pictures with the squelch at 10, ${t44[1]} at 30 (fldigi's short flush after the header)`);
+
+  // Our avatar, as fldigi sends it ("pic%A", then 59 x 74 in colour): received as the other
+  // station's avatar (avatar set), not as a picture, in each submode that sends pictures.
+  console.log('THOR avatars (fldigi\'s "pic%A")');
+  const face = pictureOf(59, 74);
+  for (const sub of THOR_PICS) {
+    modem.configure({ submode: sub, squelch: true, squelchLevel: 10 });
+    let r, lost = 0;
+    for (let run = 0; run < 3; run++) {
+      seed = 500 + 1000 * run + THOR_PICS.indexOf(sub);
+      r = roundTrip(modem, { rgb: face, w: 59, h: 74, color: true, snr: SNR, avatar: true });
+      if (r.last) break;
+      lost++;
+    }
+    const air = thorAirtime(AVATAR, sub), db = psnr(r.page, face);
+    check(Math.abs(r.seconds - air) < 1 && r.text.includes(AVATAR_HEADER.trim()), `${sub} avatar: ${r.seconds.toFixed(1)} s (pictureAirtime ${air.toFixed(1)}), header ${r.text.includes(AVATAR_HEADER.trim()) ? 'heard' : 'missing'}${lost ? `, header lost in ${lost} run${lost > 1 ? 's' : ''} first` : ''}`);
+    check(r.last?.avatar && r.last.done && r.last.w === 59 && r.last.h === 74 && r.last.color && db >= (sub === 'thor-11' ? 16 : 20),
+      `${sub} avatar: received as their avatar, whole (${r.last?.rows} rows), PSNR ${db.toFixed(1)} dB`);
+  }
+  modem.configure({ submode: 'thor-16' });
+  check(modem.pictureStart({ rgb: testPicture(120, 150), w: 120, h: 150, avatar: true }) === 0, 'an avatar is 59x74 only');
+  modem.configure({ submode: 'thor-25' });
+  check(modem.pictureStart({ rgb: face, w: 59, h: 74, avatar: true }) === 0, 'no avatar in THOR 25 (as no pictures)');
 }
 
 if (table.length) {

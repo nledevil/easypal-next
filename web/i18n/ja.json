@@ -1416,6 +1416,24 @@
   "The beacon picture's size: a bigger picture looks better but takes longer on air": "ビーコン画像のサイズ: 大きいほどきれいですが、送信に時間がかかります",
   "Picture up to": "画像の上限",
   "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "ビーコン用の画像。順番に送ります（最大 4 枚、320 ピクセルに縮小）",
-  "Add pictures…": "画像を追加…"
+  "Add pictures…": "画像を追加…",
+  "{1}'s avatar, received in {2}": "{1} のアバター（{2} で受信）",
+  "{1}'s avatar": "{1} のアバター",
+  "None: pick one to send it. Nothing is sent unless you press Send avatar.": "なし：送るには画像を選んでください。「アバターを送信」を押さない限り何も送信されません。",
+  "About {1} in {2}": "{2} で約 {1}",
+  "Sending my avatar in {1}…": "自分のアバターを {1} で送信中…",
+  "Keep for the Call box's call": "Call 欄のコールサインで保存",
+  "Keep this avatar for the station in the Call box, and show it there": "このアバターを Call 欄の局のものとして保存し、そこに表示します",
+  ": not kept": "：保存せず",
+  ": kept as {1}'s avatar": "：{1} のアバターとして保存",
+  ": no callsign heard": "：コールサインが聞こえず",
+  "Sent my avatar in {1}": "自分のアバターを {1} で送信しました",
+  "Stopped sending my avatar in {1}": "自分のアバターの {1} での送信を中止しました",
+  "My avatar": "自分のアバター",
+  "Your avatar as it will be sent, 59×74": "送信されるアバター、59×74",
+  "A picture of you or your station: cropped to fldigi's avatar size, 59×74, and kept in this browser": "自分または自局の画像：fldigi のアバターサイズ 59×74 に切り抜き、このブラウザに保存します",
+  "Forget your avatar": "アバターを削除",
+  "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "今すぐアバターを送信（fldigi のアバター欄と同じ）：THOR 局はあなたのコールサインの横に表示します",
+  "Send avatar": "アバターを送信"
  }
 }

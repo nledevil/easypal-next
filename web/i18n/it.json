@@ -1416,6 +1416,24 @@
   "The beacon picture's size: a bigger picture looks better but takes longer on air": "La dimensione dell'immagine del beacon: più grande è più bella, ma dura di più in aria",
   "Picture up to": "Immagine fino a",
   "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Immagini per il beacon, inviate una dopo l'altra (al massimo 4; ridotte a 320 pixel)",
-  "Add pictures…": "Aggiungi immagini…"
+  "Add pictures…": "Aggiungi immagini…",
+  "{1}'s avatar, received in {2}": "Avatar di {1}, ricevuto in {2}",
+  "{1}'s avatar": "Avatar di {1}",
+  "None: pick one to send it. Nothing is sent unless you press Send avatar.": "Nessuno: scegline uno per inviarlo. Non viene inviato nulla finché non premi Invia avatar.",
+  "About {1} in {2}": "Circa {1} in {2}",
+  "Sending my avatar in {1}…": "Invio del mio avatar in {1}…",
+  "Keep for the Call box's call": "Conserva per il nominativo nella casella Nominativo",
+  "Keep this avatar for the station in the Call box, and show it there": "Conserva questo avatar per la stazione nella casella Nominativo e mostralo lì",
+  ": not kept": ": non conservato",
+  ": kept as {1}'s avatar": ": conservato come avatar di {1}",
+  ": no callsign heard": ": nessun nominativo sentito",
+  "Sent my avatar in {1}": "Mio avatar inviato in {1}",
+  "Stopped sending my avatar in {1}": "Invio del mio avatar in {1} interrotto",
+  "My avatar": "Il mio avatar",
+  "Your avatar as it will be sent, 59×74": "Il tuo avatar come verrà inviato, 59×74",
+  "A picture of you or your station: cropped to fldigi's avatar size, 59×74, and kept in this browser": "Una foto di te o della tua stazione: ritagliata alla dimensione avatar di fldigi, 59×74, e conservata in questo browser",
+  "Forget your avatar": "Dimentica il tuo avatar",
+  "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "Invia ora il tuo avatar, come fa fldigi dal suo riquadro avatar: le stazioni THOR lo mostrano accanto al tuo nominativo",
+  "Send avatar": "Invia avatar"
  }
 }

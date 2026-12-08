@@ -8,5 +8,6 @@ addDefaults({
   thorSquelch: true,        // print only while the signal metric is over the level
   thorSquelchLevel: 30,     // THOR's, 0-100: fldigi's squelch slider against the metric (noise alone reads up to about 27)
   dominoexSquelchLevel: 10, // DominoEX's: its metric reads low while it finds a new signal's timing, noise mostly 0
+  thorAvatar: '',           // our avatar (fldigi's, 59 x 74): a PNG data URL, or '' (none: nothing to send)
   thorFec: false,           // DominoEX: MultiPSK's FEC (fldigi's "MultiPSK-compatible FEC"), off as in fldigi
 });

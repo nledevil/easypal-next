@@ -99,6 +99,7 @@ const pics = keyboardPictures(kb, {
   airtime: (c) => pictureAirtime(c, sub()),
   hz: () => settings.thorFreq,
   tuning: () => ({ submode: settings.thorSubmode, hz: settings.thorFreq, fec: settings.thorFec }),
+  avatars: true,
 });
 
 // What goes out while idle: our callsign, as fldigi users set their secondary text.

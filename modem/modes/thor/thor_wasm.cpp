@@ -32,6 +32,8 @@
 //                                    // a picture over, fldigi's size sizeIndex (0 59x74, 1 120x150,
 //                                    // 2 240x300, 3 160x120, 4 320x240, 5 640x480); returns its
 //                                    // length at 48 kHz, 0 if the submode has no pictures
+//   r.avatarStart(rgbUint8Array, 1500);   // our avatar over (59x74 colour, "pic%A", as fldigi's
+//                                    // avatar box sends it); its length, 0 as above
 //   r.picturePull(maxSamples);       // Float32Array: its next piece at 48 kHz; empty at the end
 //   r.pictureEnd();                  // drop it
 //   r.delete();
@@ -167,6 +169,12 @@ public:
 		if (sizeIndex < 0 || sizeIndex > 5 || in.size() < (size_t)dims[sizeIndex][0] * dims[sizeIndex][1] * 3) return 0;
 		return (double)core_.pictureStart(in.data(), sizeIndex, color, hz);
 	}
+	double avatarStart(val rgb, double hz)
+	{
+		std::vector<uint8_t> in = emscripten::convertJSArrayToNumberVector<uint8_t>(rgb);
+		if (in.size() < (size_t)59 * 74 * 3) return 0;
+		return (double)core_.avatarStart(in.data(), hz);
+	}
 	val picturePull(double max) { return floats(core_.picturePull((size_t)max)); }
 	void pictureEnd() { core_.pictureEnd(); }
 
@@ -201,6 +209,7 @@ EMSCRIPTEN_BINDINGS(thor)
 		.function("pictureRows", &Thor::pictureRows)
 		.function("canPicture", &Thor::canPicture)
 		.function("pictureStart", &Thor::pictureStart)
+		.function("avatarStart", &Thor::avatarStart)
 		.function("picturePull", &Thor::picturePull)
 		.function("pictureEnd", &Thor::pictureEnd);
 	emscripten::constant("sampleRate", 48000);

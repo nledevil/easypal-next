@@ -13,8 +13,9 @@
 //   {type:'txStart', id, hz}                 -> result: true; a streamed transmission starts
 //   {type:'txAdd', id, text, minSamples, finish}   -> result: {pcm, starts}, its next piece
 //   {type:'txEnd'}                           the streamed transmission is over (or was stopped)
-//   {type:'picTx', id, rgb, w, h, color, hz}   -> result: the length (48 kHz) of a picture over
-//                                            (fldigi's), 0 if the submode sends none
+//   {type:'picTx', id, rgb, w, h, color, hz, avatar}   -> result: the length (48 kHz) of a picture
+//                                            over (fldigi's; avatar: our 59x74 avatar after
+//                                            "pic%A"), 0 if the submode sends none
 //   {type:'picPull', id, max}                -> result: {pcm: Int16Array}, its next piece (empty: the end)
 //   {type:'picEnd'}                          drop it
 //   {type:'rx', samples}                     audio from a recording, decoded as live audio is
@@ -94,7 +95,7 @@ function handle(e) {
         modem.txEnd();
         break;
       case 'picTx':
-        postMessage({ type: 'result', id: m.id, result: modem.pictureStart({ rgb: m.rgb, w: m.w, h: m.h, color: m.color, hz: m.hz }) });
+        postMessage({ type: 'result', id: m.id, result: modem.pictureStart({ rgb: m.rgb, w: m.w, h: m.h, color: m.color, hz: m.hz, avatar: !!m.avatar }) });
         break;
       case 'picPull': {
         const pcm = modem.picturePull(m.max);

@@ -1416,6 +1416,24 @@
   "The beacon picture's size: a bigger picture looks better but takes longer on air": "Rozmiar obrazu beaconu: większy obraz wygląda lepiej, ale dłużej trwa w eterze",
   "Picture up to": "Obraz do",
   "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Obrazy dla beaconu, wysyłane jeden po drugim (najwyżej 4; zmniejszone do 320 pikseli)",
-  "Add pictures…": "Dodaj obrazy…"
+  "Add pictures…": "Dodaj obrazy…",
+  "{1}'s avatar, received in {2}": "Awatar {1}, odebrany w {2}",
+  "{1}'s avatar": "Awatar {1}",
+  "None: pick one to send it. Nothing is sent unless you press Send avatar.": "Brak: wybierz jeden, aby go wysłać. Nic nie zostanie wysłane, dopóki nie naciśniesz Wyślij awatar.",
+  "About {1} in {2}": "Około {1} w {2}",
+  "Sending my avatar in {1}…": "Wysyłanie mojego awatara w {1}…",
+  "Keep for the Call box's call": "Zachowaj dla znaku z pola Call",
+  "Keep this avatar for the station in the Call box, and show it there": "Zachowaj ten awatar dla stacji z pola Call i pokaż go tam",
+  ": not kept": ": nie zachowano",
+  ": kept as {1}'s avatar": ": zachowano jako awatar {1}",
+  ": no callsign heard": ": nie usłyszano znaku",
+  "Sent my avatar in {1}": "Wysłano mój awatar w {1}",
+  "Stopped sending my avatar in {1}": "Zatrzymano wysyłanie mojego awatara w {1}",
+  "My avatar": "Mój awatar",
+  "Your avatar as it will be sent, 59×74": "Twój awatar tak, jak zostanie wysłany, 59×74",
+  "A picture of you or your station: cropped to fldigi's avatar size, 59×74, and kept in this browser": "Zdjęcie Ciebie lub Twojej stacji: przycięte do rozmiaru awatara fldigi, 59×74, i zachowane w tej przeglądarce",
+  "Forget your avatar": "Zapomnij swój awatar",
+  "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "Wyślij teraz swój awatar, tak jak fldigi ze swojego pola awatara: stacje THOR pokazują go obok Twojego znaku",
+  "Send avatar": "Wyślij awatar"
  }
 }

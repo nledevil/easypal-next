@@ -323,18 +323,34 @@ bool ThorCore::canPicture() const
 
 size_t ThorCore::pictureStart(const uint8_t *rgb, int sizeIndex, bool color, double hz)
 {
+	return imageOver(rgb, sizeIndex, color, false, hz);
+}
+
+size_t ThorCore::avatarStart(const uint8_t *rgb, double hz)
+{
+	return imageOver(rgb, 0, true, true, hz);
+}
+
+size_t ThorCore::imageOver(const uint8_t *rgb, int sizeIndex, bool color, bool avatar, double hz)
+{
 	pictureEnd();
 	if (!canPicture() || sizeIndex < 0 || sizeIndex > 5) return 0;
-	// fldigi's header letters, as its Xmt button picks them (cb_thorpicTransmit), on a line of
-	// their own.
-	static const char COLOUR[] = "TMPSLV", GREY[] = "tmpslF";
-	std::string header = "\npic% ";
-	header[5] = color ? COLOUR[sizeIndex] : GREY[sizeIndex];
 	const double rxHz = modem::frequency;
 	picTx_ = startTx(cfg_, hz);
-	modem::frequency = hz;   // send_image() sends on the modem's frequency
-	thorPicSetImage(rgb, sizeIndex);
-	static_cast<thor *>(picTx_->m.get())->thor_send_image(header, !color);
+	modem::frequency = hz;   // send_image() and send_avatar() send on the modem's frequency
+	if (avatar) {
+		// as fldigi's avatar box on a right click: the avatar, its header, and the transmitter
+		thorPicSetAvatar(rgb);
+		static_cast<thor *>(picTx_->m.get())->thor_send_avatar();
+	} else {
+		// fldigi's header letters, as its Xmt button picks them (cb_thorpicTransmit), on a line
+		// of their own.
+		static const char COLOUR[] = "TMPSLV", GREY[] = "tmpslF";
+		std::string header = "\npic% ";
+		header[5] = color ? COLOUR[sizeIndex] : GREY[sizeIndex];
+		thorPicSetImage(rgb, sizeIndex);
+		static_cast<thor *>(picTx_->m.get())->thor_send_image(header, !color);
+	}
 	shim::txOut.clear();
 	shim::txTaken.clear();
 	shim::txQueue.clear();

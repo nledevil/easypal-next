@@ -1416,6 +1416,24 @@
   "The beacon picture's size: a bigger picture looks better but takes longer on air": "Размер картинки маяка: бо́льшая картинка выглядит лучше, но дольше идёт в эфире",
   "Picture up to": "Картинка до",
   "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Картинки для маяка, передаются по одной (не более 4; уменьшаются до 320 пикселей)",
-  "Add pictures…": "Добавить картинки…"
+  "Add pictures…": "Добавить картинки…",
+  "{1}'s avatar, received in {2}": "Аватар {1}, принят в {2}",
+  "{1}'s avatar": "Аватар {1}",
+  "None: pick one to send it. Nothing is sent unless you press Send avatar.": "Нет: выберите картинку, чтобы отправить её. Ничего не передаётся, пока вы не нажмёте «Отправить аватар».",
+  "About {1} in {2}": "Около {1} в {2}",
+  "Sending my avatar in {1}…": "Передаю мой аватар в {1}…",
+  "Keep for the Call box's call": "Сохранить для позывного из поля Call",
+  "Keep this avatar for the station in the Call box, and show it there": "Сохранить этот аватар для станции из поля Call и показывать его там",
+  ": not kept": ": не сохранён",
+  ": kept as {1}'s avatar": ": сохранён как аватар {1}",
+  ": no callsign heard": ": позывной не слышен",
+  "Sent my avatar in {1}": "Мой аватар передан в {1}",
+  "Stopped sending my avatar in {1}": "Передача моего аватара в {1} остановлена",
+  "My avatar": "Мой аватар",
+  "Your avatar as it will be sent, 59×74": "Ваш аватар в том виде, как он будет передан, 59×74",
+  "A picture of you or your station: cropped to fldigi's avatar size, 59×74, and kept in this browser": "Фото вас или вашей станции: обрезается до размера аватара fldigi, 59×74, и хранится в этом браузере",
+  "Forget your avatar": "Забыть ваш аватар",
+  "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "Отправить ваш аватар сейчас, как fldigi из своего окна аватара: станции THOR показывают его рядом с вашим позывным",
+  "Send avatar": "Отправить аватар"
  }
 }
