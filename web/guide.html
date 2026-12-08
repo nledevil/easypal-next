@@ -23,11 +23,12 @@
         <li><a href="#screen">The screen</a></li>
         <li><a href="#easypal">EasyPal mode: pictures, files, messages and forms</a></li>
         <li><a href="#ft8">FT8 and FT4</a></li>
+        <li><a href="#wspr">WSPR beacons</a></li>
         <li><a href="#log">The station log</a></li>
         <li><a href="#offline">Offline use and installing</a></li>
         <li><a href="#trouble">Troubleshooting</a></li>
       </ol>
-      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a> or <a href="./?tour=ft4">FT4</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
+      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a> or <a href="./?tour=ft4">FT4</a> or <a href="./?tour=wspr">WSPR</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
     </nav>
 
     <section class="panel wide" id="start">
@@ -36,13 +37,13 @@
       <ul>
         <li>An SSB radio and a way to get audio in and out of the computer: the radio's own USB audio (most radios from the last ten years), or a sound interface such as a SignaLink.</li>
         <li>A browser. Everything works in Chrome and Edge. Keying the radio and reading its frequency over a serial port (CAT, RTS/DTR) needs Web Serial, which only Chrome and Edge on a computer have. On other browsers, use VOX or key the radio by hand.</li>
-        <li>For FT8 and FT4, a computer clock that is right to within about a second. Most computers set their clock from the internet; see <a href="#ft8-clock">the clock</a>.</li>
+        <li>For FT8, FT4 and WSPR, a computer clock that is right to within about a second. Most computers set their clock from the internet; see <a href="#ft8-clock">the clock</a>.</li>
       </ul>
       <h3>Station setup</h3>
       <p>Open <b>⚙ Setup</b> in the header (or click your callsign) and fill in:</p>
       <ol>
         <li><b>Callsign.</b> Needed to transmit; it goes out with every transmission.</li>
-        <li><b>Grid square</b> (for example FN42), needed for FT8 and FT4.</li>
+        <li><b>Grid square</b> (for example FN42), needed for FT8, FT4 and WSPR.</li>
         <li><b>Audio in and audio out:</b> the sound card your radio is on, often called "USB Audio CODEC". Device names appear once the browser has been allowed to use the microphone: press <b>Start listening</b> once and allow it.</li>
         <li><b>Radio control (CAT)</b>, if your radio has it: pick the radio type, then <b>Choose port…</b> and pick the radio's serial port. The page can then read and set the frequency. Check the baud rate matches the radio's CAT setting, and for Icom the CI-V address. <b>Read frequency</b> tests it.</li>
         <li><b>PTT</b>, how the transmitter is keyed: by <b>CAT command</b> (most radios with CAT), the <b>RTS or DTR</b> line of a serial port (many interfaces), <b>VOX</b>, or <b>None</b> to key by hand. <b>Test PTT</b> keys the radio for one second with no audio.</li>
@@ -54,7 +55,7 @@
     <section class="panel wide" id="screen">
       <h2>2. The screen</h2>
       <ul>
-        <li><b>Mode tabs</b> (EasyPal, FT8, FT4): one mode has the radio at a time. You can't switch while transmitting.</li>
+        <li><b>Mode tabs</b> (EasyPal, FT8, FT4, WSPR): one mode has the radio at a time. You can't switch while transmitting.</li>
         <li><b>The header pills:</b> your callsign (red until it is set), the dial frequency and band when CAT reports it (dashed if you picked it by hand, without CAT), RX or TX (red while on the air), and whether the mode is ready.</li>
         <li><b>Receive:</b> <b>Start listening</b> opens the sound card. Until then nothing is decoded.</li>
         <li><b>Waterfall:</b> the radio's audio from 0 to 3 kHz, newest at the top. Hover over it to see the frequency. If it is too dark or washed out, move <b>Gain</b> and <b>Zero</b> beside Start listening (as WSJT-X's): Zero makes it all brighter or darker, Gain makes weak signals stand out more. <b>Auto</b> keeps the band noise a dark blue however loud the radio's audio is.</li>
@@ -161,19 +162,49 @@
       </ul>
     </section>
 
+    <section class="panel wide" id="wspr">
+      <h2>5. WSPR beacons</h2>
+      <p>WSPR ("whisper") sends a beacon, your callsign, grid square and power, so slowly that it is heard far below the noise. Stations everywhere decode it and see how far your signal gets; you see who you hear. It is compatible with WSJT-X: the decoder is WSJT-X's own. There are no QSOs.</p>
+      <h3>Listening</h3>
+      <ol>
+        <li>Pick the <b>Band</b>. With CAT the radio is tuned to the WSPR dial (20 m is 14.0956 MHz, USB). Without CAT, tune the radio there yourself; your pick gives the decodes their frequency and goes into the log.</li>
+        <li>Press <b>Start listening</b>. WSPR runs in 2-minute slots from each even UTC minute (00:00, 00:02…). A slot is decoded as it ends, 114 s in, and only if you were listening from its start, so the first decodes come 2–4 minutes after you start.</li>
+      </ol>
+      <p>Each line is a station heard, as WSJT-X lists them: UTC of the slot, signal-to-noise ratio (dB, in 2500 Hz; WSPR decodes down to about −30), time offset (DT, seconds), frequency (MHz: the dial plus the audio frequency), drift (Hz over the transmission), call, grid, the power they say they run (dBm), and the distance (km) and bearing (degrees) from your grid square to theirs. Point at a line to see the power in watts. A call shown in angle brackets, like &lt;PJ4/K1ABC&gt;, came in a message that only carries a code for it; it is filled in once that station's other message has been heard.</p>
+      <p>The waterfall holds one slot: a line with the UTC time marks each slot's start. The shaded strip is WSPR's 200 Hz window (1400–1600 Hz audio); a WSPR signal is a thin line in it, about 6 Hz wide, lasting nearly 2 minutes, often too weak to see.</p>
+      <h3>Transmitting a beacon</h3>
+      <ol>
+        <li>Check the <b>Beacon</b> box says what you will send, for example "K1ABC FN42 37". Callsign and grid come from Station setup.</li>
+        <li>Set <b>Power</b> to what your transmitter really puts out: WSPR sends it in dBm, in steps (30 dBm is 1 W, 37 dBm 5 W). Most WSPR stations run 1–5 W.</li>
+        <li><b>TX audio</b> places your signal in the 1400–1600 Hz window; click the shaded strip on the waterfall to move it to a clear spot.</li>
+        <li>Set <b>TX %</b>: you transmit in about that share of slots, picked at random so that stations on the same frequency don't always collide. 20% is usual. In the other slots you listen. 0 means receive only.</li>
+        <li>Press <b>Enable TX</b>. The line under the clock says what this slot and the next are for, and when your next transmission is. Each one starts 1 s into its slot and lasts 110.6 s. <b>Transmit next slot</b> sends one in the next slot, whether TX is enabled or not; <b>Halt TX</b> stops at once and turns TX off.</li>
+      </ol>
+      <p>A standard callsign sends one message with a 4-character grid. A callsign with a prefix or suffix (PJ4/K1ABC, K1ABC/P) can't go in that message: it is sent alone with the power, and, if your grid square has 6 characters, alternately with a second message carrying the grid, as WSJT-X does.</p>
+      <p>Your transmissions go in the station log (not in the ADIF, as there is no QSO). Decodes are not logged.</p>
+      <h3>Good to know</h3>
+      <ul>
+        <li>The clock must be right to within about a second; WSPR shares FT8's <b>Clock correction</b>.</li>
+        <li>WSPR transmits at full power for nearly 2 minutes: make sure your radio can take it, and turn the power down if not.</li>
+        <li><b>Depth</b> is WSJT-X's Fast, Normal and Deep. Deep finds the most and is the slowest, a few seconds at most on a busy band, and there is time for it: the next slot isn't decoded for two minutes.</li>
+        <li><b>Decode a recording</b> decodes a WAV saved by WSJT-X (one slot, starting on the even minute) or a longer one, 2 minutes at a time.</li>
+        <li>Spots are not sent to WSPRnet (wsprnet.org) yet: the decodes stay on this screen.</li>
+      </ul>
+    </section>
+
     <section class="panel wide" id="log">
-      <h2>5. The station log</h2>
-      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4, with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
+      <h2>6. The station log</h2>
+      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4 (WSPR beacons are kept in the log but not in the ADIF, since there is no QSO), with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
       <p>The log, received files and settings live in this browser on this computer. Clearing the browser's site data removes them, so export the log now and then.</p>
     </section>
 
     <section class="panel wide" id="offline">
-      <h2>6. Offline use and installing</h2>
+      <h2>7. Offline use and installing</h2>
       <p>After the first visit the page keeps a copy of itself, so it opens without an internet connection: useful in the field or during an emergency net. Everything works offline except hybrid mode. In Chrome and Edge, <b>Install app</b> in the header puts it on your computer like any other program; in Safari use Share → Add to Dock (or Add to Home Screen).</p>
     </section>
 
     <section class="panel wide" id="trouble">
-      <h2>7. Troubleshooting</h2>
+      <h2>8. Troubleshooting</h2>
       <dl class="faq">
         <dt>The sound card list only says "Default"</dt>
         <dd>The browser shows device names only after you allow the microphone: press Start listening and allow it. If the radio's audio device is missing, check it is plugged in; the list updates by itself.</dd>
@@ -181,6 +212,8 @@
         <dd>Check the radio type, the port, the baud rate (it must match the radio's CAT setting) and, for Icom, the CI-V address. Only one program can use the port at a time: close other radio programs.</dd>
         <dt>The radio doesn't key</dt>
         <dd>Use Test PTT in Station setup. CAT and RTS/DTR need Chrome or Edge on a computer. With VOX, the radio's VOX must be on and its level high enough.</dd>
+        <dt>Nothing decodes in WSPR</dt>
+        <dd>Wait for a whole slot: a slot is only decoded if you were listening from its start, and the list fills in 114 s after an even minute. Check the radio is on the WSPR dial in USB and the clock is right. WSPR signals are often too weak to see on the waterfall, so an empty-looking waterfall is normal.</dd>
         <dt>Nothing decodes in FT8 or FT4</dt>
         <dd>Check that you are listening, the radio is on the dial frequency in USB, the waterfall shows signals but isn't all bright (lower the radio's audio out), and the clock is right.</dd>
         <dt>Decodes come late or replies miss their period</dt>

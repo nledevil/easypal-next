@@ -7,18 +7,19 @@ import { $ } from './ui.js';
 addDefaults({ tourOffered: false });   // the first-visit offer was shown (taken or not)
 
 const activeMode = () => document.body.dataset.activeMode || 'easypal';
-const modeName = () => ({ easypal: 'EasyPal', ft8: 'FT8', ft4: 'FT4' })[activeMode()] || '';
+const modeName = () => ({ easypal: 'EasyPal', ft8: 'FT8', ft4: 'FT4', wspr: 'WSPR' })[activeMode()] || '';
 
 // sel: the part to highlight (none: a note in the middle of the screen). text may depend on the mode.
 const START = [
   { title: 'Welcome to EasyPal Next', text: () => `This tour shows the parts of the ${modeName()} screen and what to do with them. Use Next and Back, or the arrow keys; Esc ends it. The User guide in the Help menu has the details.` },
-  { sel: '#mode-tabs', title: 'Modes', text: 'EasyPal sends pictures, files, messages and forms over HamDRM, compatible with EasyPal and QSSTV. FT8 and FT4 are the weak-signal QSO modes, compatible with WSJT-X. One mode has the radio at a time; the tour covers the one shown.' },
+  { sel: '#mode-tabs', title: 'Modes', text: 'EasyPal sends pictures, files, messages and forms over HamDRM, compatible with EasyPal and QSSTV. FT8 and FT4 are the weak-signal QSO modes, and WSPR the weak-signal beacon mode, all compatible with WSJT-X. One mode has the radio at a time; the tour covers the one shown.' },
   { sel: '#setup-open', title: 'Station setup: do this first', text: 'Your callsign (needed to transmit), grid square (FT8/FT4 send it), the sound card the radio is on, the TX level, and radio control: CAT to read and set the frequency, and how the transmitter is keyed (PTT). It is saved in this browser.' },
   { sel: '#station-call', title: 'Station state', text: 'Your callsign (click it to open Station setup), then the dial frequency when the radio reports it, RX or TX (red while transmitting), and whether the mode is ready.' },
   { sel: '#listen', title: 'Start listening', text: 'Opens the sound card input, the audio from your radio. The browser asks once for permission. Nothing is decoded until you do this.' },
   { sel: '.lamps', title: 'Receive lamps', text: 'EasyPal\'s lamps: IO (audio is coming in), Time and Frame (a HamDRM signal is found and locked), FAC and MSC (its description and its data decode). Each needs the one before, so the first grey one shows what is missing; amber means seen but failing. Hover over one for details.' },
   { sel: '.wf-wrap', title: 'Waterfall', text: () => (activeMode() === 'easypal'
     ? 'The radio\'s audio from 0 to 3 kHz, newest at the top. A HamDRM signal is a solid block about 2.3 kHz wide. Hover to see the frequency. Gain and Zero above it set how bright it is; Auto follows the band noise.'
+    : activeMode() === 'wspr' ? 'The radio\'s audio from 0 to 3 kHz; the shaded strip is WSPR\'s 200 Hz window, and the red mark your TX frequency (click in the strip to move it). A WSPR signal is a thin line about 6 Hz wide that lasts nearly 2 minutes; a line with the UTC time marks each slot\'s start.'
     : `The radio's audio from 0 to 3 kHz. Each ${modeName()} signal is a short stripe. Your TX frequency is the red mark and the station you're working the green one. Click a clear spot to transmit there. A line with the UTC time marks each period's start; Gain and Zero above set the brightness.`) },
 ];
 
@@ -43,6 +44,14 @@ const FT8 = [
   { sel: '#log-panel', title: 'Station log', text: () => `${modeName()} QSOs, with reports, grids and band, ready to export as ADIF.` },
 ];
 
+const WSPR = [
+  { sel: '#wspr-band', title: 'Band', text: 'Pick the band: with CAT the radio is tuned to the WSPR dial (USB). Without CAT, tune the radio there yourself; the pick gives the decodes their frequency and goes into the log.' },
+  { sel: '#wspr-plan', title: 'Slots', text: 'WSPR runs in 2-minute slots from each even UTC minute. This line says what this slot and the next are for: receiving or transmitting. Your clock must be right to within about a second.' },
+  { sel: '.wspr-list-wrap', title: 'Decodes', text: 'Each slot is decoded as it ends: the stations heard, their signal-to-noise ratio, frequency, drift, grid and power, and how far away they are from your grid square.' },
+  { sel: '.wspr-beacon', title: 'Your beacon', text: 'Your callsign, grid and power, sent in about the TX % of slots once you Enable TX (20% is usual; 0 only listens). Transmit next slot sends one now. Set the power to what your transmitter really puts out.' },
+  { sel: '#log-panel', title: 'Station log', text: 'Your WSPR transmissions are logged. Decodes are not: WSPR has no QSOs.' },
+];
+
 const END = { title: 'That\'s the tour', text: 'The User guide (Help menu) explains each mode in more detail, with troubleshooting. Hover over any control to see what it does. The tour is in the Help menu whenever you want it again.' };
 
 let steps = [], at = 0, box = null, target = null;
@@ -50,7 +59,7 @@ let steps = [], at = 0, box = null, target = null;
 const visible = (el) => el && el.offsetParent !== null && el.getClientRects().length > 0;
 
 function stepsForMode() {
-  const mode = activeMode() === 'easypal' ? EASYPAL : FT8;
+  const mode = { easypal: EASYPAL, wspr: WSPR }[activeMode()] || FT8;
   return [...START, ...mode, END].filter((s) => !s.sel || visible(document.querySelector(s.sel)));
 }
 

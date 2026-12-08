@@ -126,6 +126,56 @@
       </div>
     </section>
 
+    <section id="wspr-panel" class="panel wide" data-mode="wspr" hidden>
+      <div class="row">
+        <h2>WSPR</h2>
+        <label class="inline">Band <select id="wspr-band" class="needs-tx"></select></label>
+        <span id="wspr-clock" class="meter" title="UTC by this computer's clock, with the clock correction below">--:--:--</span>
+        <progress id="wspr-slot" max="120" value="0" title="Where we are in the 2-minute slot"></progress>
+        <span id="wspr-idle" class="wspr-idle" hidden>Not listening: start listening to decode. <button title="Open the sound card input and decode every 2-minute slot" id="wspr-listen" class="secondary">Start listening</button></span>
+        <span id="wspr-status" class="status grow"></span>
+      </div>
+      <p id="wspr-plan" class="wspr-plan" aria-live="polite" title="WSPR runs in 2-minute slots starting on each even UTC minute. A slot is decoded 114 s in; a transmission starts 1 s in and lasts 110.6 s."></p>
+      <div class="wspr-cols">
+        <div class="wspr-activity">
+          <div class="row"><h3>Decodes</h3><span id="wspr-count" class="hint grow"></span>
+            <button title="Empty the list of decodes" id="wspr-clear" class="secondary">Clear</button></div>
+          <div class="wspr-list-wrap"><table id="wspr-list" class="wspr-list">
+            <thead><tr>
+              <th title="The slot's start, UTC">UTC</th><th title="Signal-to-noise ratio in 2500 Hz, as WSJT-X gives it">dB</th><th title="Time offset from the slot's start + 1 s, seconds">DT</th>
+              <th title="The signal's frequency: dial + audio, MHz">Freq</th><th title="Frequency drift over the transmission, Hz">Dr</th>
+              <th>Call</th><th>Grid</th><th title="The power the station says it runs, dBm">dBm</th><th title="Distance from your grid square, km (great circle)">km</th><th title="Bearing from your grid square, degrees from true north">Az</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table></div>
+          <p class="hint">Each slot is decoded when it ends. Distance and bearing are from your grid square (Station setup) to theirs, centre to centre. Point at a line for more.</p>
+        </div>
+        <div class="wspr-beacon">
+          <h3>Beacon</h3>
+          <p id="wspr-msg" class="hint"></p>
+          <div class="grid">
+            <label title="The power you tell listeners you run, as WSPR sends it: dBm, ending in 0, 3 or 7. Set it to your transmitter's output.">Power <select id="wspr-dbm" data-setting="wsprDbm" data-number></select></label>
+            <label title="Where your signal sits in WSPR's 200 Hz window (1400–1600 Hz audio). Click the shaded strip on the waterfall to move it.">TX audio <span class="inline-input"><input type="number" min="1400" max="1600" step="1" data-setting="wsprTxHz" data-number class="small"> Hz</span></label>
+            <label title="Transmit in about this share of the slots, picked at random as WSJT-X does, never two in a row at 25% or less. 0: receive only. 20% is usual.">TX <span class="inline-input"><input type="number" min="0" max="100" step="1" data-setting="wsprTxPct" data-number class="small"> %</span></label>
+          </div>
+          <div class="row">
+            <button id="wspr-enable" title="Transmit your beacon in about the TX % of slots (WSJT-X's Enable Tx). Not remembered: after a reload TX is off.">Enable TX</button>
+            <button id="wspr-next" class="secondary" title="Transmit in the next slot (or this one, if its start is still ahead), whether TX is on or not (WSJT-X's Tx Next)">Transmit next slot</button>
+            <button id="wspr-halt" class="secondary" title="Stop transmitting now, and turn TX off">Halt TX</button>
+            <button id="wspr-tune" class="secondary needs-tx" title="A steady 1500 Hz tone, to set the TX level">Tune</button>
+          </div>
+          <p id="wspr-tx-status" class="status"></p>
+          <p class="hint">Your transmissions go in the station log; decodes don't (WSPR has no QSOs). Spots are not uploaded to WSPRnet.</p>
+        </div>
+      </div>
+      <div class="row wspr-more">
+        <label title="Seconds added to this computer&#x27;s clock, shared with FT8 and FT4. WSPR needs the clock right to within about a second." class="inline">Clock correction <input type="number" step="0.1" min="-10" max="10" data-setting="ft8ClockOffset" data-number class="small"> s</label>
+        <span class="grow"></span>
+        <label class="inline">Depth <select data-setting="wsprDepth" data-number title="How hard wsprd tries (WSJT-X's Fast, Normal and Deep). Deep finds the most and is the slowest, a few seconds at most on a busy band; there is time, as the next slot is decoded two minutes later."><option value="1">Fast</option><option value="2">Normal</option><option value="3">Deep</option></select></label>
+        <label title="Decode a WSPR recording (a WAV starting on the even minute, as WSJT-X saves them; longer ones are decoded 2 minutes at a time)" class="inline">Decode a recording <input id="wspr-file" type="file" accept="audio/*,.wav"></label>
+      </div>
+    </section>
+
     <section id="tx-panel" class="panel" data-mode="easypal">
       <h2>Transmit</h2>
       <label title="A picture (scaled and compressed to fit) or any file (sent as it is)">Picture or file <input id="tx-file" type="file"></label>
@@ -307,7 +357,7 @@
     <form method="dialog" class="row setup-head"><h2 id="setup-title">Station setup</h2><span class="hint grow">Saved in this browser.</span><button class="secondary" value="close">Done</button></form>
       <div class="grid">
         <label title="Your callsign: sent with every transmission and needed to transmit">Callsign <input id="callsign" data-setting="callsign" maxlength="9" autocapitalize="characters" placeholder="Required to transmit"></label>
-        <label>Grid square <input id="grid" data-setting="grid" maxlength="6" spellcheck="false" placeholder="e.g. FN42" title="Maidenhead locator: FT8 and FT4 send the first 4 characters"></label>
+        <label>Grid square <input id="grid" data-setting="grid" maxlength="6" spellcheck="false" placeholder="e.g. FN42" title="Maidenhead locator: FT8, FT4 and WSPR send the first 4 characters (WSPR sends all 6 with a compound callsign). WSPR also measures distances from it."></label>
         <label title="The audio level sent to the radio. Set it with Tune so the radio shows little or no ALC.">TX level <span class="inline-input"><input id="tx-level" type="range" min="-30" max="0" step="1" data-setting="txLevelDb"> <b id="tx-level-db"></b></span></label>
         <label title="The sound card the radio&#x27;s receive audio comes in on (often &quot;USB Audio CODEC&quot;)">Audio in (from radio) <select id="input-device" data-setting="inputDevice"><option value="">Default</option></select></label>
         <label title="The sound card that feeds the radio&#x27;s transmit audio">Audio out (to radio) <select id="output-device" data-setting="outputDevice"><option value="">Default</option></select></label>

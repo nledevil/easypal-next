@@ -322,3 +322,27 @@ table.ft8-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, t
 .ft8-tx5-reset { padding: 0 6px; font-size: 13px; line-height: 1.4; }
 .ft8-tx5-warn { flex-basis: 100%; color: var(--bad); }
 .inline-input { display: inline-flex; align-items: center; gap: 4px; }
+
+/* ---------------------------------------------------------------- WSPR */
+.wspr-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr); gap: 16px; }
+@media (max-width: 900px) { .wspr-cols { grid-template-columns: 1fr; } }
+#wspr-slot { width: 120px; }
+body[data-active-mode=wspr] canvas#waterfall { height: 150px; }
+#wspr-panel.idle #wspr-slot, #wspr-panel.idle #wspr-clock { opacity: 0.4; }
+.wspr-idle { color: var(--muted); font-size: 13px; }
+.wspr-idle button { margin-left: 4px; }
+.wspr-plan { margin: 2px 0 8px; font-size: 13px; }
+.wspr-list-wrap { max-height: 380px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+table.wspr-list { width: 100%; border-collapse: collapse; font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; }
+table.wspr-list th { position: sticky; top: 0; background: var(--panel); text-align: right; font-weight: 600; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+table.wspr-list td { padding: 1px 6px; white-space: nowrap; text-align: right; }
+table.wspr-list th:nth-child(1), table.wspr-list td:nth-child(1), table.wspr-list th:nth-child(6), table.wspr-list td:nth-child(6),
+table.wspr-list th:nth-child(7), table.wspr-list td:nth-child(7) { text-align: left; }
+table.wspr-list tr.slot-start td { border-top: 1px solid var(--line); }
+table.wspr-list tr.mine td { color: var(--muted); font-style: italic; }
+table.wspr-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.wspr-beacon .grid { grid-template-columns: minmax(150px, 1.5fr) minmax(90px, 1fr) minmax(80px, 1fr); }
+@media (max-width: 400px) { .wspr-beacon .grid { grid-template-columns: 1fr 1fr; } .wspr-beacon .grid label:first-child { grid-column: 1 / -1; } }
+#wspr-msg.bad { color: var(--bad); }
+/* WSPR's 200 Hz window on the waterfall, under our TX mark. */
+.wf-mark.wspr-window { border-color: rgba(255, 255, 255, 0.35); border-style: dashed; border-left-width: 1px; border-right-width: 1px; background: rgba(255, 255, 255, 0.06); }
