@@ -4,6 +4,7 @@ import { settings, onSettingsChange } from './settings.js';
 import { formatFrequency } from './cat.js';
 import { addLog, allLog, clearLog } from './store.js';
 import { toAdif, toCsv } from './log-format.js';
+import { printLog } from './print.js';
 import { $, fmtTime } from './ui.js';
 
 export let logEntries = [];
@@ -26,6 +27,19 @@ export function addLogLabels(labels) {
   for (const [dir, kinds] of Object.entries(labels)) LOG_WHAT[dir] = { ...LOG_WHAT[dir], ...kinds };
 }
 
+// One entry as the table shows it (and prints it).
+function logRow(e) {
+  const excerpt = (t) => `“${t.length > 60 ? t.slice(0, 59) + '…' : t}”`;
+  const parts = [LOG_WHAT[e.dir]?.[e.kind] || e.kind, e.kind === 'message' || e.kind === 'form' ? excerpt((e.text || '').replace(/\s+/g, ' ')) : e.name];
+  if (e.seconds) parts.push(`(${fmtTime(e.seconds)}${e.mode ? ', ' + e.mode : ''})`);
+  else if (e.mode) parts.push(`(${e.mode})`);
+  if (e.note) parts.push('· ' + e.note);
+  return {
+    time: e.time, dir: e.dir.toUpperCase(), station: e.callsign || (e.dir === 'tx' ? settings.callsign : ''),
+    what: parts.filter(Boolean).join(' '), snr: e.snr != null ? `${e.snr} dB` : '', freq: e.freqHz ? formatFrequency(e.freqHz) : '',
+  };
+}
+
 function renderLog() {
   const body = $('log').tBodies[0];
   body.innerHTML = '';
@@ -33,21 +47,18 @@ function renderLog() {
   for (const e of shown) {
     const tr = body.insertRow();
     const cell = (text, cls) => { const td = tr.insertCell(); td.textContent = text ?? ''; if (cls) td.className = cls; };
-    cell(new Date(e.time).toISOString().slice(0, 19).replace('T', ' '));
-    cell(e.dir.toUpperCase(), 'dir-' + e.dir);
-    cell(e.callsign || (e.dir === 'tx' ? settings.callsign : ''));
-    const excerpt = (t) => `“${t.length > 60 ? t.slice(0, 59) + '…' : t}”`;
-    const parts = [LOG_WHAT[e.dir]?.[e.kind] || e.kind, e.kind === 'message' || e.kind === 'form' ? excerpt((e.text || '').replace(/\s+/g, ' ')) : e.name];
-    if (e.seconds) parts.push(`(${fmtTime(e.seconds)}${e.mode ? ', ' + e.mode : ''})`);
-    else if (e.mode) parts.push(`(${e.mode})`);
-    if (e.note) parts.push('· ' + e.note);
-    cell(parts.filter(Boolean).join(' '), 'what');
-    cell(e.snr != null ? `${e.snr} dB` : '');
-    cell(e.freqHz ? formatFrequency(e.freqHz) : '');
+    const r = logRow(e);
+    cell(new Date(r.time).toISOString().slice(0, 19).replace('T', ' '));
+    cell(r.dir, 'dir-' + e.dir);
+    cell(r.station);
+    cell(r.what, 'what');
+    cell(r.snr);
+    cell(r.freq);
   }
   const n = logEntries.length;
   $('log-count').textContent = n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : '';
   $('log-clear').disabled = !n;
+  $('log-print').disabled = !n;
   // Export links, rebuilt with the log (it is small).
   const day = new Date().toISOString().slice(0, 10);
   const link = (id, text, type, file) => {
@@ -61,6 +72,9 @@ function renderLog() {
   link('log-csv', toCsv(logEntries), 'text/csv', `easypal-next-${day}.csv`);
   logListeners.forEach((fn) => fn(logEntries));
 }
+
+// Print the whole log, newest first (the table above shows the last 300).
+$('log-print').onclick = () => printLog(logEntries.slice().reverse().map(logRow), { callsign: settings.callsign });
 
 $('log-clear').onclick = async () => {
   if (!confirm('Delete the whole station log from this browser? Export it first to keep a copy.')) return;

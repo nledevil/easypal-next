@@ -7,6 +7,7 @@ import { sendAudio } from '../../transmit.js';
 import { log } from '../../log.js';
 import { $, setStatus } from '../../ui.js';
 import { worker } from './modem.js';
+import { relay, resetRelay, toBase64, onRelayState } from '../../relay.js';
 
 // The picture goes to an FTP server and the radio sends only where to fetch it. Browsers can't
 // speak FTP, so the page asks the server it came from (serve.mjs, hybrid-relay.mjs) to do it.
@@ -24,56 +25,13 @@ const myServer = () => ({
 });
 export const hybridServer = () => viaReceived() ? announcedServer(settings.hybridLast || {}) : myServer();
 
-// The relay: the page's own server if it has one (serve.mjs), otherwise the one on this computer
-// (easypal-relay.mjs), for the page on a static host such as easypal.org.
-let relayBase = null;
-const localRelay = () => `http://127.0.0.1:${settings.hybridRelayPort || 8765}/hybrid/`;
-// targetAddressSpace tells Chrome's Local Network Access check that a public page means to reach
-// this computer; Chrome then asks the user once. Other browsers ignore it.
-const relayPost = (base, action, body) => fetch(base + action, {
-  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  ...(base.startsWith('http://127.0.0.1') ? { targetAddressSpace: 'loopback' } : {}),
+// The relay (relay.js): the page's own server, or easypal-relay.mjs on this computer.
+onRelayState((state) => {
+  $('relay-state').textContent = {
+    searching: 'Waiting for the browser: if it asks to let this page reach apps or devices on this computer or your local network, choose Allow.',
+    none: 'No relay found.', page: 'Using this page\'s server.', local: 'Relay found on this computer.',
+  }[state];
 });
-async function findRelay() {
-  const isRelay = async (base) => {
-    try {
-      const r = await relayPost(base, 'ping', {});
-      return r.ok && (await r.json()).relay === 'easypal-next';
-    } catch { return false; }
-  };
-  if (await isRelay('hybrid/')) relayBase = 'hybrid/';
-  else {
-    // Chrome holds the request until the user answers its permission prompt: say so.
-    const slow = setTimeout(() => { $('relay-state').textContent = 'Waiting for the browser: if it asks to let this page reach apps or devices on this computer or your local network, choose Allow.'; }, 1500);
-    relayBase = (await isRelay(localRelay())) ? localRelay() : null;
-    clearTimeout(slow);
-  }
-  showRelay();
-  return relayBase;
-}
-function showRelay() {
-  $('relay-state').textContent = relayBase === null ? 'No relay found.' : relayBase === 'hybrid/' ? 'Using this page\'s server.' : 'Relay found on this computer.';
-}
-async function relay(action, body) {
-  if (!relayBase && !(await findRelay())) {
-    throw new Error(`No FTP relay found: run easypal-relay.mjs on this computer (port ${settings.hybridRelayPort || 8765}), see Station setup → Hybrid mode.`);
-  }
-  let r;
-  try {
-    r = await relayPost(relayBase, action, body);
-  } catch {
-    relayBase = null;   // the local relay was stopped: look again next time
-    throw new Error('The FTP relay stopped answering: is easypal-relay.mjs still running?');
-  }
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `relay error ${r.status}`);
-  return (r.headers.get('content-type') || '').startsWith('application/json') ? r.json() : new Uint8Array(await r.arrayBuffer());
-}
-
-const toBase64 = (bytes) => {
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-};
 
 // Returns true once the announcement went out in full.
 export async function transmitHybrid(p) {
@@ -147,7 +105,7 @@ $('hybrid-test').onclick = async () => {
   if (!settings.hybridHost.trim()) return setStatus('hybrid-status', 'Enter a server first.', 'bad');
   const server = myServer();
   setStatus('hybrid-status', `Connecting to ${server.host}…`);
-  relayBase = null;   // look for the relay again (it may have been started since)
+  resetRelay();   // look for the relay again (it may have been started since)
   try {
     // Upload a small file and read it back: proves login, directory and both directions.
     const probe = new TextEncoder().encode(`EasyPal Next test ${new Date().toISOString()}\r\n`);

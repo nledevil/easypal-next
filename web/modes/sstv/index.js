@@ -16,6 +16,7 @@ import { sendAudio, sendTune, transmitting, stopTransmitting, onTxChange } from 
 import { log } from '../../log.js';
 import { addToGallery, addGalleryLink, IMAGE_TYPES } from '../../gallery.js';
 import { expandTemplate, drawOverlay } from '../../picture.js';
+import { printCanvas } from '../../print.js';
 import { $, setStatus, fmtTime, flash, showHeaderState } from '../../ui.js';
 import { startWorker } from '../keyboard/panel.js';
 import { qsoProblem } from '../keyboard/text.js';
@@ -100,6 +101,7 @@ function onRx(r) {
   if (r.vis && !r.busy) showRxInfo(`VIS code: ${modeLabel(r.vis)}`);
   for (const p of catcher.take(now)) savePicture(p);
   $('sstv-rx-save').disabled = !shown || shown.saved || !shown.lines;
+  $('sstv-rx-print').disabled = !shown || !shown.lines;
 }
 
 function showRxInfo(text) { $('sstv-rx-info').textContent = text; }
@@ -118,7 +120,7 @@ async function savePicture(p) {
 async function keep({ mode, call, time, lines, height, fromFile: file, blob }) {
   const name = pictureName(mode, time);
   const freqHz = file ? null : currentFrequency() || null;
-  await addToGallery({ name, callsign: call || '', time, freqHz, mode, data: blob, preview: null });
+  await addToGallery({ name, callsign: call || '', time, freqHz, mode: `SSTV ${modeLabel(mode)}`, data: blob, preview: null, ...(file ? { source: 'recording' } : {}) });
   const note = [lines < height ? `${lines} of ${height} lines` : '', file ? `from ${file}` : ''].filter(Boolean).join(', ');
   log({ dir: 'rx', kind: 'sstv', name, mode: modeLabel(mode), callsign: call || '', freqHz, ...(file ? { source: 'recording' } : {}), ...(note ? { note } : {}) });
   status(`Received ${modeLabel(mode)}${call ? ` from ${call}` : ''}: ${name}`, 'ok');
@@ -135,6 +137,13 @@ $('sstv-rx-save').onclick = async () => {
   shown.saved = true;
   $('sstv-rx-save').disabled = true;
   await keep({ mode: shown.mode, call: shown.call, time: Date.now(), lines: shown.lines, height: rxCanvas.height, fromFile, blob: await pngOf(c) });
+};
+
+// Print the picture on the canvas, as far as it has come.
+$('sstv-rx-print').onclick = () => {
+  if (!shown) return;
+  const time = Date.now();
+  printCanvas(rxCanvas, { name: pictureName(shown.mode, time), callsign: shown.call, mode: `SSTV ${modeLabel(shown.mode)}`, time, freqHz: fromFile ? null : currentFrequency() || null });
 };
 
 $('sstv-rx-reset').onclick = () => {

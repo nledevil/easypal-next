@@ -65,7 +65,7 @@
         <div class="rx-now-info">
           <div><b id="rx-now-name"></b> <span class="hint">de</span> <span id="rx-now-call"></span></div>
           <progress id="rx-now-bar" max="1"></progress>
-          <span id="rx-now-count" class="hint"></span>
+          <span class="row"><span id="rx-now-count" class="hint grow"></span><button type="button" id="rx-now-print" class="secondary small" hidden title="Print the picture received so far, with its name, sender, time and frequency">Print</button></span>
         </div>
       </div>
       <div class="row">
@@ -479,6 +479,7 @@
         <div class="sstv-rx">
           <div class="row"><h3>Receiving</h3><span id="sstv-rx-info" class="hint grow" aria-live="polite">Waiting for a picture</span>
             <button id="sstv-rx-save" class="secondary" disabled title="Put the picture shown in Received now (a picture is saved by itself when it ends, with Save pictures on)">Save</button>
+            <button id="sstv-rx-print" class="secondary" disabled title="Print the picture shown, one to a page, with its mode, sender, time and frequency">Print</button>
             <button id="sstv-rx-reset" class="secondary" title="Drop the picture being received and wait for the next one">Reset</button></div>
           <div class="sstv-frame"><canvas id="sstv-rx-canvas" width="320" height="256" aria-label="The picture being received"></canvas></div>
           <progress id="sstv-rx-bar" max="1" value="0" title="Lines received"></progress>
@@ -713,6 +714,7 @@
       <div class="row">
         <a title="Save the log as ADIF, to import into a logbook program" id="log-adif" class="button secondary" download>Export ADIF</a>
         <a title="Save the log as a spreadsheet (CSV)" id="log-csv" class="button secondary" download>Export CSV</a>
+        <button title="Print the whole station log as a table" id="log-print" class="secondary">Print</button>
         <span class="grow"></span>
         <button title="Delete the whole station log from this browser" id="log-clear" class="secondary">Clear log</button>
       </div>
@@ -818,6 +820,25 @@
       <div class="row">
         <button title="Log in to the FTP server through the relay, to check the settings" id="hybrid-test" class="secondary">Test server</button>
         <span id="hybrid-status" class="status"></span>
+      </div>
+      </div>
+
+      <div data-mode="easypal sstv wefax">
+      <h3>My web page (FTP)</h3>
+      <p class="hint">EasyPal's "FTP auto-upload of received pictures": keep a web page of your latest received pictures on your own web server, by FTP. EasyPal Next writes <code>index.html</code> and the pictures (named <code>epn-…</code>) in the directory below, and deletes its own older pictures there; nothing else is touched. The login is used only by the FTP relay (the same one as hybrid mode: this page's server, or <a href="easypal-relay.mjs" download>easypal-relay.mjs</a> on this computer) and never goes over the air.</p>
+      <label title="Upload each picture received (EasyPal, SSTV, weather fax) to your web page as it comes in" class="inline"><input type="checkbox" data-setting="webUpload"> Upload each received picture to my web page</label>
+      <label title="Pictures fetched in hybrid mode are not put on your page (EasyPal&#x27;s &quot;Do NOT upload Hybrid pics to my site&quot;)" class="inline indent"><input type="checkbox" data-setting="webSkipHybrid"> …but not hybrid pictures</label>
+      <label title="Log in with the server, login and password set for hybrid mode, and use only the directory below" class="inline"><input type="checkbox" data-setting="webUseHybrid"> Use the hybrid mode server and login</label>
+      <div class="grid">
+        <label title="Your web site&#x27;s FTP server" class="web-own">Server <input data-setting="webHost" placeholder="ftp.example.org" spellcheck="false" autocomplete="off"></label>
+        <label title="The directory on the server the page goes in, as the web site serves it (often public_html/pictures)">Directory <input data-setting="webDir" placeholder="e.g. public_html/sstv" spellcheck="false" autocomplete="off"></label>
+        <label title="The FTP login for your web site" class="web-own">Login <input data-setting="webUser" spellcheck="false" autocomplete="off"></label>
+        <label title="The FTP password for your web site (kept in this browser, used only by the relay)" class="web-own">Password <input type="password" data-setting="webPassword" autocomplete="new-password"></label>
+        <label title="How many of the latest pictures the page shows; older ones are deleted from the server">Pictures kept <input type="number" min="1" max="50" step="1" data-setting="webKeep" class="small"></label>
+      </div>
+      <div class="row">
+        <button title="Upload the page and its latest pictures now, from the pictures under Received (EasyPal&#x27;s &quot;Upload my Web NOW&quot;); nothing is transmitted" id="web-upload-now" class="secondary">Upload my web page now</button>
+        <span id="web-status" class="status grow" aria-live="polite"></span>
       </div>
       </div>
   </dialog>

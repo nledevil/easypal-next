@@ -35,6 +35,7 @@
         <li><a href="#fsq">FSQ and IFKP</a></li>
         <li><a href="#cw">CW (Morse)</a></li>
         <li><a href="#wefax">Weather fax and NAVTEX</a></li>
+        <li><a href="#printweb">Printing, and your web page of received pictures</a></li>
         <li><a href="#log">The station log</a></li>
         <li><a href="#offline">Offline use and installing</a></li>
         <li><a href="#trouble">Troubleshooting</a></li>
@@ -520,6 +521,12 @@
       <h3>NAVTEX</h3>
       <p>NAVTEX sends navigational and weather warnings to ships as text: SITOR-B, 100 baud FSK with the two tones 170 Hz apart, each character sent twice so a burst of noise costs one copy only. Listen on <b>518 kHz</b> (international, in English), <b>490 kHz</b> (national, in local languages) or <b>4209.5 kHz</b>, with the radio on USB and the dial 1 kHz below (517.0, 489.0, 4208.5 kHz): the signal then sits on 1000 Hz, fldigi's frequency. Click between its two lines on the waterfall to tune elsewhere; <b>AFC</b> follows it.</p>
       <p>The text shows as it comes, as fldigi prints it. Each message runs from <b>ZCZC B1B2B3B4</b> to <b>NNNN</b> and goes in the list beside it: <b>B1</b> is the station's letter, <b>B2</b> the kind (A navigational warning, B meteorological warning, D search and rescue, E weather forecast, L more navigational warnings…), <b>B3B4</b> its number. Click one to read it. <b>Reverse</b> swaps the tones (a receiver on LSB); <b>ITA2 figures</b> reads figures the European way. <b>SITOR-B text</b> under Receive shows any SITOR-B text, with no messages.</p>
+    </section>
+
+    <section class="panel wide" id="printweb">
+      <h2>Printing, and your web page of received pictures</h2>
+      <p><b>Print</b> under a picture in Received prints it on a page of its own, as large as the page allows, with its file name, the sender, the mode, the UTC time and the frequency. The <b>Print</b> button beside the picture being received (EasyPal) or on SSTV's Receiving row prints the picture as far as it has come. The station log has a <b>Print</b> button too, for the whole log as a table.</p>
+      <p><b>My web page</b>, in Station setup, keeps a page of your latest received pictures on your own web site, as EasyPal's FTP auto-upload did. Give your web host's FTP server, login and password (or tick <b>Use the hybrid mode server and login</b>), the directory your site serves the page from, and how many pictures to keep. With <b>Upload each received picture</b> on, every picture you receive goes up as it arrives, with a new <code>index.html</code>; <b>…but not hybrid pictures</b> leaves out pictures fetched in hybrid mode. <b>Upload my web page now</b> sends the latest pictures from Received at once (nothing is transmitted). The page writes only <code>index.html</code> and pictures named <code>epn-…</code>, and deletes only its own older pictures, so put it in a directory of its own if your site already has an <code>index.html</code>. The upload goes through the same FTP relay as hybrid mode (on easypal.org, run <code>easypal-relay.mjs</code> on your computer); the login stays in this browser and the relay, and never goes over the air.</p>
     </section>
 
     <section class="panel wide" id="log">

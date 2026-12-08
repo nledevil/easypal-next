@@ -12,6 +12,7 @@ import { SAMPLE_RATE, pcmToFloat, wavBlob, decodeAudioFile } from '../../audio.j
 import { sendAudio, transmitting, stopTransmitting, onTxChange, idExtras } from '../../transmit.js';
 import { log } from '../../log.js';
 import { addToGallery, addGalleryLink, IMAGE_TYPES } from '../../gallery.js';
+import { printPicture } from '../../print.js';
 import { $, setStatus, fmtTime, flash, showHeaderState } from '../../ui.js';
 import { worker, handlers, state, request, encode, encodeJp2, nextFile, snrNow, txOptions, stamp, modeName } from './modem.js';
 import { hybridConfigured, hybridServer, fileSafe, transmitHybrid, fetchHybrid, initHybrid } from './hybrid.js';
@@ -124,8 +125,17 @@ function showProgress(p) {
     if (img.src) URL.revokeObjectURL(img.src);
     img.src = URL.createObjectURL(p.preview);
     img.hidden = false;
+    $('rx-now-print').hidden = false;
   }
 }
+
+// Print the picture received so far (EasyPal's Print Picture).
+$('rx-now-print').onclick = () => {
+  const img = $('rx-now-img');
+  if (!img.src) return;
+  printPicture(img.src, { name: $('rx-now-name').textContent, callsign: $('rx-now-call').textContent.replace(/^\?$/, ''),
+    mode: 'HamDRM', time: Date.now(), freqHz: state.source === 'air' ? currentFrequency() || null : null });
+};
 
 function hideProgress() {
   $('rx-now').hidden = true;
@@ -133,6 +143,7 @@ function hideProgress() {
   if (img.src) URL.revokeObjectURL(img.src);
   img.removeAttribute('src');
   img.hidden = true;
+  $('rx-now-print').hidden = true;
 }
 
 // ---------------------------------------------------------------- gallery
@@ -162,6 +173,7 @@ async function onReceived(msg) {
   const rec = await addToGallery({
     name: msg.name, callsign: msg.callsign || '', time: Date.now(), freqHz,
     data: new Blob([msg.data]), preview: msg.preview || null, repeater: repeaterKeeps(msg),
+    mode: /^\.?de_/.test(msg.name) ? 'HamDRM (hybrid)' : 'HamDRM', hybrid: /^\.?de_/.test(msg.name), source: state.source,
   });
   repeaterStored();
   if (isMessageFile(msg.name) || received) return;   // logged above

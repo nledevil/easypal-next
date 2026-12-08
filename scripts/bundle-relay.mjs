@@ -20,8 +20,8 @@ export function bundleRelay() {
     return `// ---------------------------------------------------------------- ${f}\n${lines.join('\n').trim()}\n`;
   });
   return `#!/usr/bin/env node
-// EasyPal Next hybrid relay: run it on your computer to use hybrid mode with the page at
-// https://easypal.org/app/.   node easypal-relay.mjs [port]   (Node.js 18 or newer)
+// EasyPal Next FTP relay: run it on your computer to use hybrid mode, and the upload of received
+// pictures to your own web page, with the page at https://easypal.org/app/.   node easypal-relay.mjs [port]   (Node.js 18 or newer)
 // GPL-3.0, from https://github.com/nledevil/easypal-next (web/local-relay.mjs and the files it uses).
 ${[...imports].join('\n')}
 
