@@ -18,6 +18,7 @@ import { encodePcm, sameText } from './signal.js';
 import { PROTOCOLS, DIALS, txHzFor, slotOf as slotOfP, slotStart as slotStartP, isEven, txSlot, utcLabel, clockError } from './slots.js';
 import { parse, answer, step, sent, messages, newQso, fmtReport, sameCall, bareCall, grid4, validGrid } from './qso.js';
 import { addWorked, workedStatus, workedTitle } from './worked.js';
+import { emptyConversation, addDecode, addSent, followQso } from './conversation.js';
 
 const MAX_ROWS = 400;
 const REPEAT_LIMIT = 10;   // the same message this many times with no answer: stop (FT8 5 minutes, FT4 2.5)
@@ -129,6 +130,7 @@ function onDecodes({ proto: from, slot, list, ms }) {
   $('ft8-count').textContent = `${list.length} decoded at ${utcLabel(slotStart(slot))} in ${ms} ms`;
   showClockCheck();
   for (const d of list) heard(d, slot);
+  for (const d of list) convHeard(d, slot);
 }
 
 // ---------------------------------------------------------------- the QSO
@@ -142,10 +144,11 @@ function pickLine(d, slot) {
   const m = parse(d.msg);
   const q = answer(m, { me: myCall(), snr: d.snr, now: Date.now() });
   if (!q) {
-    if (m.kind === 'std' || m.kind === 'cq') setQso(newQso({ dx: bareCall(m.from), next: 1, rptSent: d.snr }));
+    if (m.kind === 'std' || m.kind === 'cq') { setQso(newQso({ dx: bareCall(m.from), next: 1, rptSent: d.snr })); convHeard(d, slot); }
     return;
   }
   setQso(q);
+  convHeard(d, slot);   // the line clicked opens the conversation
   dxHz = d.freq;
   showMarks();
   txEven = !isEven(slot);    // answer in the other period
@@ -171,7 +174,9 @@ function heard(d, slot) {
 
 function setQso(q) {
   if (!q?.dx) dxHz = null;
+  conv = followQso(conv, qso, q);
   qso = q;
+  showConversation();
   repeats = { n: 0, text: '' };
   showQso();
 }
@@ -359,6 +364,7 @@ async function transmitIn(slot) {
     }
     repeats = repeats.text === text ? { n: repeats.n + 1, text } : { n: 1, text };
     addRow({ slot, d: { msg: text, freq: settings.ft8TxHz }, mine: true });
+    convSent(slot, text);
     const ok = await sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name: `${proto.name} "${text}"`, kind: proto.id, noWait: true, noId: true, noLog: true });
     if (!ok) return;
     if (qso) {
@@ -454,6 +460,41 @@ onSettingsChange((changes) => {
   if ('ft8TxHz' in changes) showMarks();
 });
 onTxChange(() => showTxState());
+
+// ---------------------------------------------------------------- the conversation
+// The QSO in progress read top to bottom, as WSJT-X's Rx Frequency pane: what we sent, calls to
+// us, and everything the DX sends (conversation.js decides). Earlier QSOs stay above, dimmed.
+let conv = emptyConversation();
+function convHeard(d, slot) {
+  if (typeof slot !== 'number') return;   // a recording's decodes are not on the air now
+  conv = addDecode(conv, d, { t: slotStart(slot), me: myCall(), dx: qso?.dx });
+  showConversation();
+}
+function convSent(slot, text) {
+  conv = addSent(conv, { t: slotStart(slot), text });
+  showConversation();
+}
+function showConversation() {
+  const box = $('ft8-conv');
+  box.textContent = '';
+  let gen = null;
+  for (const l of conv.lines) {
+    if (gen != null && l.gen !== gen) box.append(Object.assign(document.createElement('li'), { className: 'sep' }));
+    gen = l.gen;
+    const li = document.createElement('li');
+    li.className = l.why + (l.gen < conv.gen ? ' old' : '');
+    for (const c of [utcLabel(l.t), l.mine ? 'TX' : String(l.snr), l.text]) li.append(Object.assign(document.createElement('span'), { textContent: c }));
+    box.append(li);
+  }
+  if (gen !== conv.gen) {   // nothing yet in this one
+    if (gen != null) box.append(Object.assign(document.createElement('li'), { className: 'sep' }));
+    const text = !qso ? 'Your QSO shows here: what you send, calls to you, and what the station you work sends.'
+      : qso.dx ? `Nothing from or to ${qso.dx} yet.` : 'Calling CQ: answers to you show here.';
+    box.append(Object.assign(document.createElement('li'), { className: 'none', textContent: text }));
+  }
+  box.scrollTop = box.scrollHeight;
+}
+showConversation();
 
 // ---------------------------------------------------------------- the modes
 // FT8 and FT4 share the panel (data-mode="ft8 ft4"), the settings and this controller; activating
