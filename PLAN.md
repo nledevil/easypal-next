@@ -202,7 +202,17 @@ Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfal
 6. Remaining EasyPal features (repeater), then multi-mode phases 2–5.
 7. Desktop wrapper, packaging and signing.
 
-## Future to-do
+## Open work (GitHub issues)
+
+Everything still to do is tracked as an issue at https://github.com/nledevil/easypal-next/issues (opened 2026-12-08); this file keeps the history and the detail. Merge commits that finish one say `Closes #N`, so pushing main closes it. Labels: `needs hardware` (a real radio, phone or station on the air), `needs setup` (an install, toolchain or another platform), `question` (needs a decision).
+
+- In progress (batch 12): #1 EasyPal's Transmit at 1024 × 768, #2 FSQ/IFKP pictures, sounder and `$`, #3 NAVTEX AFC, #4 the guide and About translated.
+- Needs a decision: #5 THOR 44 header and the squelch, #6 EasyPal's licence source.
+- Needs hardware: #7 EasyPal on the air, #8 interop with real EasyPal, #9 hybrid interop, #10 the relay in Safari and Firefox, #11 real phones, #12 fldigi modes on the air, #13 WSJT-X modes on the air, #14 SSTV on the air, #15 CAT on real radios, #16 PSK Reporter's first send.
+- Needs setup: #17 desktop wrapper, #18 Windows modem build, #19 ESLint in the repo.
+- Future: #20 Winlink (with Pat's gzip compression), #21 an HTTPS/SFTP hybrid transport.
+
+## Future to-do (see the issues above)
 
 - **Winlink** (added 2026-12-08, not started). Radio email through the Winlink system, as Winlink Express and Pat do: compose, send and receive messages through a gateway station (RMS) over the air, and over the internet to Winlink's servers (CMS) when a connection is available. Open questions to settle before starting:
   - **Which over-the-air protocol.** Winlink gateways run VARA (closed source), ARDOP (open source) and Pactor (needs a hardware modem). ARDOP is the one that could be built into the page like the other modems; VARA would mean talking to the user's own VARA program, which a browser can't do without the desktop app.
