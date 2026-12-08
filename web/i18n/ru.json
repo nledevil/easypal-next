@@ -832,6 +832,7 @@
   "no translations in it": "переводов в нём нет",
   "Loaded {1} translations from {2}.": "{1|one=Загружен|few=Загружены|many=Загружено|other=Загружено} {1} {1|one=перевод|few=перевода|many=переводов|other=перевода} из {2}.",
   "Could not use that file: {1}": "Не удалось использовать этот файл: {1}",
+  "Automatic": "Автоматически",
   "Automatic ({1})": "Автоматически ({1})",
   "User-defined: {1}": "Пользовательский: {1}",
   "User-defined": "Пользовательский",

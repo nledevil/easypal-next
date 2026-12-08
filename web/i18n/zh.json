@@ -832,6 +832,7 @@
   "no translations in it": "其中没有译文",
   "Loaded {1} translations from {2}.": "已从 {2} 载入 {1} 条翻译。",
   "Could not use that file: {1}": "无法使用该文件：{1}",
+  "Automatic": "自动",
   "Automatic ({1})": "自动（{1}）",
   "User-defined: {1}": "自定义：{1}",
   "User-defined": "自定义",

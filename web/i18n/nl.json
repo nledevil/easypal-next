@@ -832,6 +832,7 @@
   "no translations in it": "er staan geen vertalingen in",
   "Loaded {1} translations from {2}.": "{1} vertalingen geladen uit {2}.",
   "Could not use that file: {1}": "Kon dat bestand niet gebruiken: {1}",
+  "Automatic": "Automatisch",
   "Automatic ({1})": "Automatisch ({1})",
   "User-defined: {1}": "Eigen vertaling: {1}",
   "User-defined": "Eigen vertaling",

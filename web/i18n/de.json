@@ -832,6 +832,7 @@
   "no translations in it": "keine Übersetzungen enthalten",
   "Loaded {1} translations from {2}.": "{1} Übersetzungen aus {2} geladen.",
   "Could not use that file: {1}": "Datei nicht verwendbar: {1}",
+  "Automatic": "Automatisch",
   "Automatic ({1})": "Automatisch ({1})",
   "User-defined: {1}": "Benutzerdefiniert: {1}",
   "User-defined": "Benutzerdefiniert",
