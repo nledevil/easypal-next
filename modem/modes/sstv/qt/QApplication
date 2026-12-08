@@ -1,0 +1,13 @@
+// Stand-in for QApplication: postEvent() hands QSSTV's dispatcher events (a picture starts, a line
+// is ready, a picture ends) straight to ../sstv_shim.cpp, synchronously. See ../build.sh.
+#ifndef SSTV_QAPPLICATION_SHIM_H
+#define SSTV_QAPPLICATION_SHIM_H
+#include "qglobal_shim.h"
+class QEvent;
+class dispatcher;
+class QApplication {
+public:
+  static void postEvent(dispatcher *, QEvent *e);
+  static void processEvents() {}
+};
+#endif

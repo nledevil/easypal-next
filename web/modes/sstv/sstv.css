@@ -1,0 +1,19 @@
+/* The SSTV mode's panel (modes/sstv/index.js): the controls row, the picture being received beside
+   the picture to send, and the QSO row. A shorter waterfall, so Transmit is on screen at 1024x768. */
+body[data-active-mode=sstv] canvas#waterfall { height: 130px; }
+body[data-active-mode=sstv] #received-panel { grid-column: 1 / -1; }
+.sstv-controls { gap: 8px 14px; }
+.sstv-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.sstv-rx, .sstv-tx { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sstv-rx h3, .sstv-tx h3, .sstv-qso h3 { margin: 0; }
+.sstv-rx .row, .sstv-tx .row, .sstv-tx p { margin: 0; }
+/* The pictures at their mode's shape, as large as the column allows (small modes scaled up), at most
+   300 px high. */
+.sstv-frame { background: #000; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.sstv-frame canvas { display: block; width: 100%; height: auto; max-height: 300px; object-fit: contain; }
+#sstv-rx-bar { width: 100%; height: 8px; accent-color: var(--accent); }
+.sstv-tx input[type=file], .sstv-rx input[type=file] { max-width: 100%; }
+.sstv-qso { gap: 8px 14px; }
+.sstv-call { width: 100px; text-transform: uppercase; }
+.sstv-name { width: 110px; }
+@media (max-width: 760px) { .sstv-cols { grid-template-columns: 1fr; } }

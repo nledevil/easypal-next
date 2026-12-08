@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="modes/keyboard/keyboard.css">
   <link rel="stylesheet" href="modes/psk/psk.css">
   <link rel="stylesheet" href="modes/hell/hell.css">
+  <link rel="stylesheet" href="modes/sstv/sstv.css">
 </head>
 <body>
   <header>
@@ -436,6 +437,75 @@
       </div>
     </section>
 
+    <section id="sstv-panel" class="panel wide" data-mode="sstv" hidden>
+      <div class="row sstv-controls">
+        <h2>SSTV</h2>
+        <label class="inline">Receive <select id="sstv-rx-mode" data-setting="sstvRxMode" title="Auto finds the mode from the VIS code at the start of a picture, or from the line syncs when the VIS is missed (QSSTV's Auto). Pick one mode to receive only that."></select></label>
+        <label class="inline">Sensitivity <select data-setting="sstvSensitivity" data-number title="QSSTV's sensitivity: how sure the receiver must be of the line syncs to start and keep a picture. Higher finds weak pictures, and starts more false ones in noise. Normal suits most bands; DX for weak signals.">
+          <option value="0">Low</option><option value="1">Normal</option><option value="2">High</option><option value="3">DX</option>
+        </select></label>
+        <label class="inline" title="Straighten a picture that leans because the sender's sound card (or ours) runs a little fast or slow, as QSSTV does, from the line syncs as they come in"><input type="checkbox" data-setting="sstvAutoSlant"> Auto slant</label>
+        <label class="inline" title="Put each picture received in Received below, named by its mode and the UTC time, with the sender's callsign when its FSK ID follows the picture"><input type="checkbox" data-setting="sstvAutoSave"> Save pictures</label>
+        <span id="sstv-status" class="status grow"></span>
+      </div>
+      <div class="sstv-cols">
+        <div class="sstv-rx">
+          <div class="row"><h3>Receiving</h3><span id="sstv-rx-info" class="hint grow" aria-live="polite">Waiting for a picture</span>
+            <button id="sstv-rx-save" class="secondary" disabled title="Put the picture shown in Received now (a picture is saved by itself when it ends, with Save pictures on)">Save</button>
+            <button id="sstv-rx-reset" class="secondary" title="Drop the picture being received and wait for the next one">Reset</button></div>
+          <div class="sstv-frame"><canvas id="sstv-rx-canvas" width="320" height="256" aria-label="The picture being received"></canvas></div>
+          <progress id="sstv-rx-bar" max="1" value="0" title="Lines received"></progress>
+          <label title="Decode a recording (WAV or other audio) instead of the live sound card" class="inline">Decode a recording <input id="sstv-file" type="file" accept="audio/*,.wav"></label>
+        </div>
+        <div class="sstv-tx">
+          <h3>Transmit</h3>
+          <label title="A picture: it is scaled to the mode's size">Picture <input id="sstv-tx-file" type="file" accept="image/*"></label>
+          <div class="grid">
+            <label title="The SSTV mode to send in. Martin 1 and Scottie 1 are the usual ones on HF; Robot 36 and PD are quicker or sharper">Mode <select id="sstv-tx-mode" data-setting="sstvTxMode"></select></label>
+            <label title="Each mode has a fixed size (Martin 1: 320x256). Fill crops the edges of a picture of another shape; Whole shows all of it, with black bars">Fit
+              <select data-setting="sstvFit"><option value="crop">Fill, cropping the edges</option><option value="fit">Whole picture, with bars</option></select>
+            </label>
+          </div>
+          <p id="sstv-tx-summary" class="summary"></p>
+          <div class="row">
+            <button id="sstv-transmit" disabled title="Key the radio and send the picture in the mode set above">Transmit</button>
+            <button id="sstv-download" class="secondary" disabled title="Save the transmission as a WAV file instead of sending it (to play into a radio by hand, or to test)">Download WAV</button>
+            <span class="grow"></span>
+            <button id="sstv-tune" class="secondary needs-tx" title="A steady 1500 Hz tone, to set the TX level">Tune</button>
+          </div>
+          <p id="sstv-tx-status" class="status"></p>
+          <div class="sstv-frame"><canvas id="sstv-tx-canvas" width="320" height="256" aria-label="The picture as it will be sent"></canvas></div>
+          <label title="Send your callsign after the picture as an FSK ID, as QSSTV and MMSSTV do: their receivers show it with the picture" class="inline"><input type="checkbox" data-setting="sstvFskId"> FSK ID: my callsign after the picture</label>
+          <label title="Draw your callsign, date or other text onto the picture before it is sent" class="inline"><input type="checkbox" data-setting="sstvOverlayOn"> Add text to the picture</label>
+          <div id="sstv-overlay-options" class="grid" hidden>
+            <label title="Up to 4 lines; {call}, {date}, {time} (UTC) and {freq} are filled in" class="span2">Text <span class="hint">{call} {date} {time} {freq}, times in UTC; up to 4 lines</span>
+              <textarea rows="2" data-setting="sstvOverlayText" spellcheck="false"></textarea>
+            </label>
+            <label title="Where on the picture the text goes">Where
+              <select data-setting="sstvOverlayPosition"><option value="bottom">Bottom</option><option value="top">Top</option></select>
+            </label>
+            <label title="A dark strip behind the text, or outlined letters on the picture itself">Style
+              <select data-setting="sstvOverlayStyle"><option value="band">On a dark strip</option><option value="outline">Outlined</option></select>
+            </label>
+            <label title="Text height, relative to the picture">Size
+              <select data-setting="sstvOverlaySize" data-number>
+                <option value="5">Small</option><option value="8">Medium</option><option value="12">Large</option><option value="18">Very large</option>
+              </select>
+            </label>
+            <label title="Text colour">Colour <input type="color" data-setting="sstvOverlayColor"></label>
+          </div>
+        </div>
+      </div>
+      <div class="row sstv-qso">
+        <h3>QSO</h3>
+        <label class="inline" title="Their callsign: the FSK ID of the last picture received puts it here">Call <input id="sstv-call" class="sstv-call" autocomplete="off" spellcheck="false"></label>
+        <label class="inline" title="Their name (optional)">Name <input id="sstv-name" class="sstv-name" autocomplete="off"></label>
+        <label class="inline" title="The report you sent: RSV, readability 1-5, signal 1-9, video 1-5 (595 is perfect)">Sent <input id="sstv-rst-sent" class="small" value="595" autocomplete="off"></label>
+        <label class="inline" title="The report they sent you (RSV)">Received <input id="sstv-rst-rcvd" class="small" value="595" autocomplete="off"></label>
+        <button id="sstv-log" class="secondary" title="Put this QSO in the station log: their call, name, both reports, the time, the dial frequency when it is known, and ADIF MODE SSTV">Log QSO</button>
+      </div>
+    </section>
+
     <section id="tx-panel" class="panel" data-mode="easypal">
       <h2>Transmit</h2>
       <label title="A picture (scaled and compressed to fit) or any file (sent as it is)">Picture or file <input id="tx-file" type="file"></label>
@@ -572,7 +642,7 @@
       <div id="fix-requests"></div>
     </section>
 
-    <section id="received-panel" class="panel" data-mode="easypal wefax">
+    <section id="received-panel" class="panel" data-mode="easypal sstv wefax">
       <div class="row">
         <h2>Received</h2>
         <span id="gallery-count" class="hint grow"></span>

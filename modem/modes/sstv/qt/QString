@@ -1,0 +1,79 @@
+// Stand-in for Qt's QString: what QSSTV's SSTV code uses (mode names, status texts, the FSK ID
+// callsign), over std::string. See ../build.sh.
+#ifndef SSTV_QSTRING_SHIM_H
+#define SSTV_QSTRING_SHIM_H
+#include "qglobal_shim.h"
+#include <string>
+#include <cstdio>
+#include <type_traits>
+
+class QString {
+public:
+  QString() {}
+  QString(const char *c) : s(c ? c : "") {}
+  QString(const std::string &x) : s(x) {}
+  QString(char c) : s(1, c) {}
+  QString &operator+=(const QString &o) { s += o.s; return *this; }
+  QString &operator+=(char c) { s += c; return *this; }
+  friend QString operator+(const QString &a, const QString &b) { return QString(a.s + b.s); }
+  friend QString operator+(const QString &a, const char *b) { return QString(a.s + (b ? b : "")); }
+  friend QString operator+(const char *a, const QString &b) { return QString(std::string(a ? a : "") + b.s); }
+  bool operator==(const QString &o) const { return s == o.s; }
+  bool operator!=(const QString &o) const { return s != o.s; }
+  QString &append(char c) { s += c; return *this; }
+  QString &append(const QString &o) { s += o.s; return *this; }
+  void clear() { s.clear(); }
+  int length() const { return (int)s.size(); }
+  int size() const { return (int)s.size(); }
+  bool isEmpty() const { return s.empty(); }
+  char operator[](int i) const { return s[(size_t)i]; }
+  const std::string &toStdString() const { return s; }
+
+  // Qt's arg(): replaces the lowest-numbered %1..%99 marker.
+  QString arg(const QString &a) const { return replaceLowest(a.s); }
+  QString arg(const char *a) const { return replaceLowest(a ? a : ""); }
+  template <class T, class = typename std::enable_if<std::is_arithmetic<T>::value>::type>
+  QString arg(T v) const { return replaceLowest(number(v).s); }
+
+  static QString number(double v) { char b[64]; std::snprintf(b, sizeof b, "%g", v); return QString(b); }
+  static QString number(long long v, int base = 10)
+  {
+    if (base == 10) return QString(std::to_string(v));
+    std::string out; unsigned long long u = (unsigned long long)v;
+    do { out.insert(out.begin(), "0123456789abcdef"[u % (unsigned)base]); u /= (unsigned)base; } while (u);
+    return QString(out);
+  }
+  static QString number(int v, int base = 10) { return number((long long)v, base); }
+  static QString number(unsigned v, int base = 10) { return number((long long)v, base); }
+  static QString number(long v, int base = 10) { return number((long long)v, base); }
+  static QString number(unsigned long v, int base = 10) { return number((long long)v, base); }
+  static QString number(unsigned long long v, int base = 10) { return number((long long)v, base); }
+  static QString number(float v) { return number((double)v); }
+  static QString number(unsigned char v, int base = 10) { return number((long long)v, base); }
+  static QString number(unsigned short v, int base = 10) { return number((long long)v, base); }
+  static QString number(short v, int base = 10) { return number((long long)v, base); }
+  static QString number(bool v) { return number((long long)v); }
+  static QString number(char v) { return number((long long)v); }
+
+private:
+  std::string s;
+  QString replaceLowest(const std::string &with) const
+  {
+    int lowest = 100;
+    for (size_t i = 0; i + 1 < s.size(); i++)
+      if (s[i] == '%' && s[i + 1] >= '0' && s[i + 1] <= '9') {
+        int n = s[i + 1] - '0';
+        if (i + 2 < s.size() && s[i + 2] >= '0' && s[i + 2] <= '9') n = n * 10 + (s[i + 2] - '0');
+        if (n < lowest) lowest = n;
+      }
+    if (lowest == 100) return *this;
+    std::string tag = "%" + std::to_string(lowest), out;
+    for (size_t i = 0; i < s.size();) {
+      if (s.compare(i, tag.size(), tag) == 0 && !(i + tag.size() < s.size() && lowest < 10 && s[i + tag.size()] >= '0' && s[i + tag.size()] <= '9')) {
+        out += with; i += tag.size();
+      } else out += s[i++];
+    }
+    return QString(out);
+  }
+};
+#endif

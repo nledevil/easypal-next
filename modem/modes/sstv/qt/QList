@@ -1,0 +1,23 @@
+// Stand-in for Qt's QList, over std::vector: the calls syncprocessor.cpp makes. See ../build.sh.
+#ifndef SSTV_QLIST_SHIM_H
+#define SSTV_QLIST_SHIM_H
+#include <vector>
+#include <cstddef>
+
+template <class T> class QList {
+public:
+  int count() const { return (int)v.size(); }
+  int size() const { return (int)v.size(); }
+  bool isEmpty() const { return v.empty(); }
+  const T &at(int i) const { return v[(size_t)i]; }
+  T &operator[](int i) { return v[(size_t)i]; }
+  const T &operator[](int i) const { return v[(size_t)i]; }
+  T &last() { return v.back(); }
+  const T &last() const { return v.back(); }
+  void append(const T &x) { v.push_back(x); }
+  T takeAt(int i) { T x = v[(size_t)i]; v.erase(v.begin() + i); return x; }
+  void clear() { v.clear(); }
+private:
+  std::vector<T> v;
+};
+#endif
