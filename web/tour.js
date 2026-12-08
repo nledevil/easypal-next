@@ -7,19 +7,21 @@ import { $ } from './ui.js';
 addDefaults({ tourOffered: false });   // the first-visit offer was shown (taken or not)
 
 const activeMode = () => document.body.dataset.activeMode || 'easypal';
-const modeName = () => ({ easypal: 'EasyPal', ft8: 'FT8', ft4: 'FT4' })[activeMode()] || '';
+const modeName = () => ({ easypal: 'EasyPal', ft8: 'FT8', ft4: 'FT4', cw: 'CW' })[activeMode()] || '';
 
 // sel: the part to highlight (none: a note in the middle of the screen). text may depend on the mode.
 const START = [
   { title: 'Welcome to EasyPal Next', text: () => `This tour shows the parts of the ${modeName()} screen and what to do with them. Use Next and Back, or the arrow keys; Esc ends it. The User guide in the Help menu has the details.` },
-  { sel: '#mode-tabs', title: 'Modes', text: 'EasyPal sends pictures, files, messages and forms over HamDRM, compatible with EasyPal and QSSTV. FT8 and FT4 are the weak-signal QSO modes, compatible with WSJT-X. One mode has the radio at a time; the tour covers the one shown.' },
+  { sel: '#mode-tabs', title: 'Modes', text: 'EasyPal sends pictures, files, messages and forms over HamDRM, compatible with EasyPal and QSSTV. FT8 and FT4 are the weak-signal QSO modes, compatible with WSJT-X. CW is Morse, read and sent with fldigi\'s decoder and keyer. One mode has the radio at a time; the tour covers the one shown.' },
   { sel: '#setup-open', title: 'Station setup: do this first', text: 'Your callsign (needed to transmit), grid square (FT8/FT4 send it), the sound card the radio is on, the TX level, and radio control: CAT to read and set the frequency, and how the transmitter is keyed (PTT). It is saved in this browser.' },
   { sel: '#station-call', title: 'Station state', text: 'Your callsign (click it to open Station setup), then the dial frequency when the radio reports it, RX or TX (red while transmitting), and whether the mode is ready.' },
   { sel: '#listen', title: 'Start listening', text: 'Opens the sound card input, the audio from your radio. The browser asks once for permission. Nothing is decoded until you do this.' },
   { sel: '.lamps', title: 'Receive lamps', text: 'EasyPal\'s lamps: IO (audio is coming in), Time and Frame (a HamDRM signal is found and locked), FAC and MSC (its description and its data decode). Each needs the one before, so the first grey one shows what is missing; amber means seen but failing. Hover over one for details.' },
   { sel: '.wf-wrap', title: 'Waterfall', text: () => (activeMode() === 'easypal'
     ? 'The radio\'s audio from 0 to 3 kHz, newest at the top. A HamDRM signal is a solid block about 2.3 kHz wide. Hover to see the frequency. Gain and Zero above it set how bright it is; Auto follows the band noise.'
-    : `The radio's audio from 0 to 3 kHz. Each ${modeName()} signal is a short stripe. Your TX frequency is the red mark and the station you're working the green one. Click a clear spot to transmit there. A line with the UTC time marks each period's start; Gain and Zero above set the brightness.`) },
+    : activeMode() === 'cw'
+      ? 'The radio\'s audio from 0 to 3 kHz, newest at the top. A CW signal is a thin dashed line. Click one to receive it: the red mark shows the frequency and the receive filter\'s width, and you transmit there too.'
+      : `The radio's audio from 0 to 3 kHz. Each ${modeName()} signal is a short stripe. Your TX frequency is the red mark and the station you're working the green one. Click a clear spot to transmit there. A line with the UTC time marks each period's start; Gain and Zero above set the brightness.`) },
 ];
 
 const EASYPAL = [
@@ -43,6 +45,14 @@ const FT8 = [
   { sel: '#log-panel', title: 'Station log', text: () => `${modeName()} QSOs, with reports, grids and band, ready to export as ADIF.` },
 ];
 
+const CW = [
+  { sel: '#cw-rx', title: 'Receive text', text: 'What fldigi\'s decoder reads at the frequency marked on the waterfall, and what you send, in grey. Click a callsign to put it in the Call field.' },
+  { sel: '.cw-controls', title: 'Speed, filter, squelch', text: 'WPM sent is your speed; WPM heard is the speed the decoder follows by itself. Bandwidth is the receive filter (Matched: twice the WPM). Squelch keeps noise from printing; the Signal bar shows the signal over the noise.' },
+  { sel: '#cw-tx', title: 'Send', text: 'Type, then Send (or Ctrl+Enter). Keep typing while it sends: it goes on with what you type, and stops a few seconds after the box runs empty. CQ and Call DE me put the usual text in the box. Stop ends at once.' },
+  { sel: '.cw-log', title: 'Log the QSO', text: 'Call, and the reports both ways (599 unless you change them), then Log QSO: it goes in the station log as mode CW, with the frequency.' },
+  { sel: '#log-panel', title: 'Station log', text: 'CW QSOs and what you sent, ready to export as ADIF.' },
+];
+
 const END = { title: 'That\'s the tour', text: 'The User guide (Help menu) explains each mode in more detail, with troubleshooting. Hover over any control to see what it does. The tour is in the Help menu whenever you want it again.' };
 
 let steps = [], at = 0, box = null, target = null;
@@ -50,7 +60,7 @@ let steps = [], at = 0, box = null, target = null;
 const visible = (el) => el && el.offsetParent !== null && el.getClientRects().length > 0;
 
 function stepsForMode() {
-  const mode = activeMode() === 'easypal' ? EASYPAL : FT8;
+  const mode = { easypal: EASYPAL, cw: CW }[activeMode()] || FT8;
   return [...START, ...mode, END].filter((s) => !s.sel || visible(document.querySelector(s.sel)));
 }
 

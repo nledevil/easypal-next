@@ -322,3 +322,19 @@ table.ft8-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, t
 .ft8-tx5-reset { padding: 0 6px; font-size: 13px; line-height: 1.4; }
 .ft8-tx5-warn { flex-basis: 100%; color: var(--bad); }
 .inline-input { display: inline-flex; align-items: center; gap: 4px; }
+
+/* CW mode */
+body[data-active-mode=cw] canvas#waterfall { height: 130px; }
+.cw-idle { color: var(--muted); font-size: 13px; }
+.cw-rx { height: 150px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: 15px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); }
+.cw-rx .call { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.cw-rx .call:hover { color: var(--ok); }
+.cw-rx .sent { color: var(--muted); }
+.cw-controls { gap: 8px 14px; }
+.cw-sql input[type=range] { width: 90px; }
+.cw-bar { position: relative; display: inline-block; width: 90px; height: 10px; vertical-align: middle; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+.cw-bar #cw-level { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--ok); }
+.cw-bar #cw-sql-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bad); }
+.cw-tx { width: 100%; box-sizing: border-box; font: 15px/1.4 ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; resize: vertical; }
+.cw-log input#cw-call { width: 9em; text-transform: uppercase; }
+@media (max-width: 560px) { .cw-rx { height: 130px; } }
