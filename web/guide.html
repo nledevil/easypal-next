@@ -24,11 +24,12 @@
         <li><a href="#easypal">EasyPal mode: pictures, files, messages and forms</a></li>
         <li><a href="#ft8">FT8 and FT4</a></li>
         <li><a href="#psk">PSK31 and PSK63</a></li>
+        <li><a href="#cw">CW (Morse)</a></li>
         <li><a href="#log">The station log</a></li>
         <li><a href="#offline">Offline use and installing</a></li>
         <li><a href="#trouble">Troubleshooting</a></li>
       </ol>
-      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a> or <a href="./?tour=ft4">FT4</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
+      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a> or <a href="./?tour=ft4">FT4</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
     </nav>
 
     <section class="panel wide" id="start">
@@ -189,21 +190,41 @@
         <li><b>Decode a recording</b> under the QSO box decodes a WAV at the RX frequency.</li>
         <li>Lower case is faster than capitals in PSK31: "cq cq de K1ABC" goes out quicker than "CQ CQ DE K1ABC".</li>
       </ul>
+    <section class="panel wide" id="cw">
+      <h2>6. CW (Morse)</h2>
+      <p>Morse code, read and sent with the CW decoder and keyer of fldigi, the popular digital-modes program. You read what it prints, type your side of the QSO, and log it.</p>
+      <h3>Receiving</h3>
+      <ol>
+        <li>Set the radio to USB (or USB-D / DATA) with a wide filter, so the CW is a tone in the audio, and press <b>Start listening</b>. (With the radio in CW mode and a narrow filter, the signal sits at the radio's CW pitch, often 600–700 Hz: set <b>Frequency</b> to that.)</li>
+        <li>A CW signal is a thin dashed line on the waterfall. <b>Click it.</b> The red mark moves there; its width is the receive filter. The text appears in the receive pane.</li>
+        <li><b>WPM heard</b> shows the speed the decoder follows. It finds the speed by itself, from the dots and dashes; give it a few letters, and a few more if the station suddenly sends twice as fast or slow.</li>
+      </ol>
+      <p><b>Bandwidth</b> is the receive filter: 150 Hz suits most signals, narrower helps on a crowded band, wider is easier to tune. <b>Matched</b> makes it twice the speed in Hz (40 Hz at 20 WPM), the best for a steady signal. The <b>Signal</b> bar shows how far the signal stands above the noise. Between signals the decoder prints noise as random letters; tick <b>Squelch</b> and move its slider (the red mark on the bar) just above the noise to stop that.</p>
+      <p>Prosigns print as <b>&lt;AR&gt;</b> (end of message), <b>&lt;SK&gt;</b> (end of contact), <b>&lt;BT&gt;</b> (break, also =), <b>&lt;KN&gt;</b> (go ahead, named station only) and so on. Callsigns are underlined: click one to put it in <b>Call</b>.</p>
+      <h3>Sending</h3>
+      <ol>
+        <li>Set <b>WPM sent</b>. To send at the speed of the station you work, copy <b>WPM heard</b>. <b>Farnsworth</b> sends the letters at that speed but spaces them out as at a slower one, which is easier to copy while learning; 0 turns it off.</li>
+        <li>Type in the box below the controls, or press <b>CQ</b> ("CQ CQ CQ DE your call ×3 K") or <b>Call DE me</b> ("their call DE your call"), then press <b>Send</b> (or Ctrl+Enter).</li>
+        <li>Keep typing while it sends: each word goes out as you finish typing it, and moves from the box to the receive pane, in grey. The transmission ends 3 seconds after you stop typing. <b>Stop</b> ends it at once; what was still in the box stays there.</li>
+      </ol>
+      <p>You transmit on the frequency you receive on, so the station you answer hears you where it is listening. The keying has smooth edges, so it is clean and narrow on the air. Type prosigns as <b>&lt;AR&gt;</b>, <b>&lt;SK&gt;</b>, <b>&lt;BT&gt;</b>, <b>&lt;KN&gt;</b>, or with fldigi's shortcut keys (<b>&gt;</b> AR, <b>%</b> SK, <b>=</b> BT, <b>+</b> KN). A character with no Morse code is named under the box and skipped. The CW ID and waterfall text are not added to CW transmissions: you send your call yourself.</p>
+      <h3>Logging</h3>
+      <p>Fill in <b>Call</b> (click it in the receive pane), and the reports: <b>RST sent</b> and <b>RST rcvd</b> start at 599. <b>Log QSO</b> puts the contact in the station log as mode CW, with the time you filled in the call as the start, and the frequency when CAT reports the dial (the dial plus the audio frequency).</p>
     </section>
 
     <section class="panel wide" id="log">
-      <h2>6. The station log</h2>
-      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4, PSK ones as PSK / PSK31 (or PSK63, PSK125), with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
+      <h2>7. The station log</h2>
+      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4, PSK ones as PSK / PSK31 (or PSK63, PSK125), CW ones as CW with the RST reports, with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
       <p>The log, received files and settings live in this browser on this computer. Clearing the browser's site data removes them, so export the log now and then.</p>
     </section>
 
     <section class="panel wide" id="offline">
-      <h2>7. Offline use and installing</h2>
+      <h2>8. Offline use and installing</h2>
       <p>After the first visit the page keeps a copy of itself, so it opens without an internet connection: useful in the field or during an emergency net. Everything works offline except hybrid mode. In Chrome and Edge, <b>Install app</b> in the header puts it on your computer like any other program; in Safari use Share → Add to Dock (or Add to Home Screen).</p>
     </section>
 
     <section class="panel wide" id="trouble">
-      <h2>8. Troubleshooting</h2>
+      <h2>9. Troubleshooting</h2>
       <dl class="faq">
         <dt>The sound card list only says "Default"</dt>
         <dd>The browser shows device names only after you allow the microphone: press Start listening and allow it. If the radio's audio device is missing, check it is plugged in; the list updates by itself.</dd>

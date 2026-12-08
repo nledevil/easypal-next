@@ -20,6 +20,8 @@ const FILES = [
   'modes/ft8/logentry.js', 'modes/ft8/log-dialog.js', 'modes/ft8/freetext.js', 'modes/ft8/ft8-worker.js', 'modes/ft8/vendor/ft8ts.js',
   // the PSK mode
   'modes/psk/index.js', 'modes/psk/defaults.js', 'modes/psk/psk-core.js', 'modes/psk/psk-worker.js', 'modes/psk/psk.css', 'wasm/psk.mjs', 'wasm/psk.wasm',
+  // the CW mode
+  'modes/cw/index.js', 'modes/cw/defaults.js', 'modes/cw/text.js', 'modes/cw/cw-engine.js', 'modes/cw/cw-worker.js', 'wasm/cw.mjs', 'wasm/cw.wasm',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
 

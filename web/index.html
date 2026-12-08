@@ -177,6 +177,41 @@
           <p class="hint">Decode a recording: <input id="psk-file" type="file" accept="audio/*,.wav" aria-label="Decode a recording" title="Decode a recording (WAV or other audio) at the RX frequency"></p>
         </div>
       </div>
+    <section id="cw-panel" class="panel wide" data-mode="cw" hidden>
+      <div class="row">
+        <h2>CW</h2>
+        <span id="cw-idle" class="cw-idle" hidden>Not listening. <button title="Open the sound card input and decode the CW at the receive frequency" id="cw-listen" class="secondary">Start listening</button></span>
+        <span id="cw-status" class="status grow"></span>
+        <button id="cw-rx-clear" class="secondary" title="Empty the receive text">Clear</button>
+      </div>
+      <div id="cw-rx" class="cw-rx" role="log" aria-live="polite" tabindex="0" title="What the decoder reads at the receive frequency (fldigi's CW decoder). What you send is shown too, in grey. Click a callsign to copy it into the Call field."></div>
+      <div class="row cw-controls">
+        <label class="inline" title="Your sending speed, words per minute (PARIS timing). The decoder also starts from this speed when it changes, as fldigi does.">WPM sent <input type="number" min="5" max="60" step="1" data-setting="cwTxWpm" data-number class="small"></label>
+        <label class="inline" title="Farnsworth spacing: characters at the speed above, spaced out as if sent at this slower speed. 0 or blank: off.">Farnsworth <input type="number" min="0" max="60" step="1" data-setting="cwFarnsworth" data-number class="small"></label>
+        <span class="meter" title="The speed the decoder hears and follows (fldigi's speed tracking)">WPM heard <b id="cw-wpm-heard">–</b></span>
+        <label class="inline" title="The receive filter's width around the frequency: narrower rejects nearby signals and noise, wider is easier to tune">Bandwidth <select data-setting="cwBandwidth" data-number id="cw-bw"><option value="50">50 Hz</option><option value="100">100 Hz</option><option value="150">150 Hz</option><option value="250">250 Hz</option><option value="400">400 Hz</option><option value="600">600 Hz</option></select></label>
+        <label class="inline" title="Matched filter (fldigi's): the bandwidth follows the speed, twice the WPM in Hz, the best for a steady signal"><input type="checkbox" data-setting="cwMatched"> Matched</label>
+        <label class="inline" title="Where the CW is in the audio, Hz: you receive and transmit here. Click a signal on the waterfall to set it.">Frequency <input type="number" min="200" max="3000" step="1" data-setting="cwFreq" data-number class="small"> Hz</label>
+        <label class="inline cw-sql" title="Squelch: when ticked, nothing is printed unless the signal's quality (the level bar) is above the slider. Stops the decoder printing noise between signals."><input type="checkbox" data-setting="cwSquelchOn"> Squelch <input type="range" min="0" max="100" step="1" data-setting="cwSquelch"></label>
+        <span class="meter cw-level" title="Signal quality at the frequency (fldigi's metric, 0 to 100, from the signal over the noise). The mark is the squelch level.">Signal <span class="cw-bar"><span id="cw-level"></span><span id="cw-sql-mark"></span></span></span>
+      </div>
+      <textarea id="cw-tx" class="cw-tx" rows="3" spellcheck="false" autocapitalize="characters" placeholder="Type here, then Send. Keep typing while it sends: it goes on as you type. Prosigns: <AR> <SK> <BT> <KN>" title="Text to send. While sending, what you type goes out after what is already queued; sent text moves to the receive pane in grey. Ctrl+Enter sends."></textarea>
+      <div class="row">
+        <button id="cw-send" class="needs-tx" title="Send the text above in CW at the WPM set (Ctrl+Enter)">Send</button>
+        <button id="cw-stop" class="secondary" title="Stop sending now; what wasn't sent stays in the box">Stop</button>
+        <button id="cw-tx-clear" class="secondary" title="Empty the text to send">Clear</button>
+        <button id="cw-cq" class="secondary" title="Put a CQ in the box: CQ CQ CQ DE your call (3 times) K">CQ</button>
+        <button id="cw-de" class="secondary" title="Put &quot;their call DE your call&quot; in the box">Call DE me</button>
+        <button id="cw-tune" class="secondary needs-tx" title="A steady 1500 Hz tone, to set the TX level">Tune</button>
+        <span id="cw-tx-note" class="hint grow"></span>
+      </div>
+      <div class="row cw-log">
+        <label class="inline" title="The station you are working. Click a callsign in the receive text to fill it in.">Call <input id="cw-call" maxlength="13" autocapitalize="characters" spellcheck="false" autocomplete="off"></label>
+        <label class="inline" title="The report you sent (RST: readability, strength, tone)">RST sent <input id="cw-rst-sent" maxlength="3" class="small" value="599" spellcheck="false" autocomplete="off"></label>
+        <label class="inline" title="The report they sent you">RST rcvd <input id="cw-rst-rcvd" maxlength="3" class="small" value="599" spellcheck="false" autocomplete="off"></label>
+        <button id="cw-log" class="secondary" title="Log this QSO: the call, both reports, the frequency (the dial plus the audio frequency) and mode CW">Log QSO</button>
+      </div>
+      <p id="cw-tx-status" class="status"></p>
     </section>
 
     <section id="tx-panel" class="panel" data-mode="easypal">

@@ -25,16 +25,27 @@ export function tonePcm({ seconds = 10, hz = 1500, sampleRate = SAMPLE_RATE, amp
   return pcm;
 }
 
+// The Morse table: fldigi's (src/cw/morse.cxx), which the CW mode's keyer and decoder use, so the
+// CW ID and the CW mode key every character alike (test/cw.test.mjs checks it against the built
+// modem). Prosigns are written <AR>, <SK>, ... in text, and each also has fldigi's one-character
+// shortcut: = <BT>, ~ <AA>, < <AS>, > <AR>, % <SK>, + <KN>, & <INT>, { <HM>, } <VE>.
 export const MORSE = {
   A: '.-', B: '-...', C: '-.-.', D: '-..', E: '.', F: '..-.', G: '--.', H: '....', I: '..', J: '.---',
   K: '-.-', L: '.-..', M: '--', N: '-.', O: '---', P: '.--.', Q: '--.-', R: '.-.', S: '...', T: '-',
   U: '..-', V: '...-', W: '.--', X: '-..-', Y: '-.--', Z: '--..',
   0: '-----', 1: '.----', 2: '..---', 3: '...--', 4: '....-', 5: '.....', 6: '-....', 7: '--...', 8: '---..', 9: '----.',
-  '/': '-..-.', '?': '..--..', '.': '.-.-.-', ',': '--..--', '=': '-...-', '+': '.-.-.', '-': '-....-',
+  '"': '.-..-.', "'": '.----.', $: '...-..-', '(': '-.--.', ')': '-.--.-', ',': '--..--', '-': '-....-',
+  '.': '.-.-.-', '/': '-..-.', ':': '---...', ';': '-.-.-.', '?': '..--..', _: '..--.-', '@': '.--.-.', '!': '-.-.--',
+  '=': '-...-', '~': '.-.-', '<': '.-...', '>': '.-.-.', '%': '...-.-', '+': '-.--.', '&': '..-.-', '{': '....--', '}': '...-.',
 };
+export const PROSIGNS = { BT: '=', AA: '~', AS: '<', AR: '>', SK: '%', KN: '+', INT: '&', HM: '{', VE: '}' };
+// "<AR>" -> ">" and so on: text as fldigi's keyer takes it.
+export const prosignChars = (text) =>
+  String(text).replace(/<(BT|AA|AS|AR|SK|KN|INT|HM|VE)>/gi, (_, p) => PROSIGNS[p.toUpperCase()]);
 
 // Text -> on/off keying in dot units (PARIS timing: dot 1, dash 3, gap 1, letter 3, word 7).
-// -> [{ on: boolean, units }]. Characters Morse has no code for are left out.
+// -> [{ on: boolean, units }]. Prosigns as <AR> or its shortcut (see MORSE). Characters Morse has
+// no code for are left out.
 export function morseElements(text) {
   const out = [];
   const gap = (units) => {
@@ -43,7 +54,7 @@ export function morseElements(text) {
     if (!last.on) last.units = Math.max(last.units, units);
     else out.push({ on: false, units });
   };
-  for (const word of text.toUpperCase().split(/\s+/).filter(Boolean)) {
+  for (const word of prosignChars(text.toUpperCase()).split(/\s+/).filter(Boolean)) {
     gap(7);
     for (const ch of word) {
       const code = MORSE[ch];

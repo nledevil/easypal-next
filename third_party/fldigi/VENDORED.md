@@ -17,3 +17,15 @@ Replacements for fldigi's GUI and globals are in modem/modes/<id>/.
 - `src/misc/misc.cxx`, `src/include/misc.h`
 - `src/include/globals.h` (the mode numbers)
 - `COPYING`
+
+## CW (`modem/modes/cw/`)
+
+- `src/cw/cw.cxx`: the CW modem: receive filter, speed tracking, decoder, keyer
+- `src/cw/morse.cxx`, `src/include/morse.h`: the Morse table
+- `src/include/cw.h`
+- `src/filters/filters.cxx`, `src/include/filters.h`: FIR filter and moving average
+- `src/include/fftfilt.h`, `src/include/gfft.h`, `src/include/complex.h`, `src/include/mbuffer.h`, `src/include/misc.h`: headers `cw.h` and `cw.cxx` include
+- `COPYING`
+
+Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/cw/` (`shim/`: the modem
+base class, settings, waterfall, text panes and the hardware keying back ends, all stubs).
