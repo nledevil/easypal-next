@@ -1,0 +1,18 @@
+// Stand-in for Qt's QObject: no event loop, no moc. connect() only records which object listens to
+// which; the few signals QSSTV's SSTV code emits are written out by hand in ../sstv_shim.cpp and
+// look their listener up here. See ../build.sh.
+#ifndef SSTV_QOBJECT_SHIM_H
+#define SSTV_QOBJECT_SHIM_H
+#include "qglobal_shim.h"
+#include "QString"
+
+class QObject {
+public:
+  explicit QObject(QObject *parent = 0) { (void)parent; }
+  virtual ~QObject();
+  // connect(sender, SIGNAL(x), SLOT(y)): this object listens to sender.
+  bool connect(const QObject *sender, const char *signal, const char *slot);
+  // The listener a signal of this object goes to (null: none).
+  QObject *listener() const;
+};
+#endif

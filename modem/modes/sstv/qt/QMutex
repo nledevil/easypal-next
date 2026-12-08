@@ -1,0 +1,5 @@
+// Stand-in for QMutex: the modem runs on one thread (a Web Worker). See ../build.sh.
+#ifndef SSTV_QMUTEX_SHIM_H
+#define SSTV_QMUTEX_SHIM_H
+class QMutex { public: void lock() {} void unlock() {} };
+#endif

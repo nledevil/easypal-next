@@ -1,13 +1,14 @@
 // Received files, kept in the browser (IndexedDB). JPEG 2000 pictures come with a PNG preview made
 // by the mode's worker. Modes add files with addToGallery, and can add links to a file's card
-// (addGalleryLink: EasyPal's "open form").
+// (addGalleryLink: EasyPal's "open form"); a link with a mode shows only while that mode is active
+// (EasyPal's "send again" and SSTV's each put the picture in their own transmitter).
 import { formatFrequency } from './cat.js';
 import { addReceived, allReceived, deleteReceived, clearReceived } from './store.js';
 import { $ } from './ui.js';
 
 export const IMAGE_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp' };
 
-const links = [];   // { test(rec), text, title?, open(rec) }
+const links = [];   // { test(rec), text, title?, open(rec), mode? (a mode's id) }
 export function addGalleryLink(link) { links.push(link); }
 
 // rec: { name, callsign, time, freqHz, data: Blob, preview: Blob | null }
@@ -41,7 +42,11 @@ function showInGallery(rec) {
   for (const link of links.filter((l) => l.test(rec))) {
     const a = Object.assign(document.createElement('a'), { href: '#', textContent: link.text, title: link.title || '' });
     a.onclick = (e) => { e.preventDefault(); link.open(rec); };
-    fig.querySelector('a.save').before(a, ' · ');
+    // data-mode: app.js shows it only in that mode, as it does the panels.
+    const item = document.createElement('span');
+    if (link.mode) { item.dataset.mode = link.mode; item.hidden = document.body.dataset.activeMode !== link.mode; }
+    item.append(a, ' · ');
+    fig.querySelector('a.save').before(item);
   }
   fig.querySelector('a.del').onclick = async (e) => {
     e.preventDefault();

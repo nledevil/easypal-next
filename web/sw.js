@@ -34,6 +34,8 @@ const FILES = [
   'modes/thor/index.js', 'modes/thor/defaults.js', 'modes/thor/thor-core.js', 'modes/thor/thor-worker.js', 'wasm/thor.mjs', 'wasm/thor.wasm',
   // the MT63 mode
   'modes/mt63/index.js', 'modes/mt63/defaults.js', 'modes/mt63/mt63-core.js', 'modes/mt63/mt63-worker.js', 'wasm/mt63.mjs', 'wasm/mt63.wasm',
+  // the SSTV mode
+  'modes/sstv/index.js', 'modes/sstv/defaults.js', 'modes/sstv/sstv-core.js', 'modes/sstv/sstv-worker.js', 'modes/sstv/sstv.css', 'wasm/sstv.mjs', 'wasm/sstv.wasm',
   // the WSPR mode
   'modes/wspr/index.js', 'modes/wspr/defaults.js', 'modes/wspr/wspr.js', 'modes/wspr/signal.js', 'modes/wspr/wspr-worker.js', 'modes/wspr/wsprnet.js', 'modes/wspr/hopping.js', 'wasm/wspr.mjs', 'wasm/wspr.wasm',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',

@@ -22,6 +22,7 @@
         <li><a href="#start">Getting started</a></li>
         <li><a href="#screen">The screen</a></li>
         <li><a href="#easypal">EasyPal mode: pictures, files, messages and forms</a></li>
+        <li><a href="#sstv">SSTV (analog pictures)</a></li>
         <li><a href="#ft8">FT8 and FT4</a></li>
         <li><a href="#wspr">WSPR beacons</a></li>
         <li><a href="#psk">PSK31 and PSK63</a></li>
@@ -35,7 +36,7 @@
         <li><a href="#offline">Offline use and installing</a></li>
         <li><a href="#trouble">Troubleshooting</a></li>
       </ol>
-      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a>, <a href="./?tour=ft4">FT4</a>, <a href="./?tour=wspr">WSPR</a>, <a href="./?tour=psk">PSK</a>, <a href="./?tour=rtty">RTTY</a>, <a href="./?tour=mfsk">MFSK</a>, <a href="./?tour=olivia">Olivia</a>, <a href="./?tour=thor">THOR</a>, <a href="./?tour=mt63">MT63</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
+      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=sstv">SSTV</a>, <a href="./?tour=ft8">FT8</a>, <a href="./?tour=ft4">FT4</a>, <a href="./?tour=wspr">WSPR</a>, <a href="./?tour=psk">PSK</a>, <a href="./?tour=rtty">RTTY</a>, <a href="./?tour=mfsk">MFSK</a>, <a href="./?tour=olivia">Olivia</a>, <a href="./?tour=thor">THOR</a>, <a href="./?tour=mt63">MT63</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
     </nav>
 
     <section class="panel wide" id="start">
@@ -65,11 +66,11 @@
     <section class="panel wide" id="screen">
       <h2>2. The screen</h2>
       <ul>
-        <li><b>Mode tabs</b> (EasyPal, FT8, FT4, WSPR, PSK, RTTY, MFSK, Olivia, THOR, MT63, CW): one mode has the radio at a time. You can't switch while transmitting.</li>
+        <li><b>Mode tabs</b> (EasyPal, SSTV, FT8, FT4, WSPR, PSK, RTTY, MFSK, Olivia, THOR, MT63, CW): one mode has the radio at a time. You can't switch while transmitting.</li>
         <li><b>Mode tabs</b> become a drop-down when the window is too narrow for them and the pills on one line, and on a phone.</li>
         <li><b>The header pills:</b> your callsign (red until it is set), the dial frequency and band when CAT reports it (dashed if you picked it by hand, without CAT), RX or TX (red while on the air; <b>Wait</b> while a transmission waits for a clear channel, see <a href="#busy">above</a>), and whether the mode is ready.</li>
         <li><b>Receive:</b> <b>Start listening</b> opens the sound card. Until then nothing is decoded.</li>
-        <li><b>Waterfall:</b> the radio's audio from 0 to 3 kHz, newest at the top. Hover over it to see the frequency and what a click does there: in most modes a click tunes to a signal, or sets where you transmit (FT8, FT4, WSPR); in EasyPal it does nothing, as a HamDRM signal fills the passband. If it is too dark or washed out, move <b>Gain</b> and <b>Zero</b> beside Start listening (as WSJT-X's): Zero makes it all brighter or darker, Gain makes weak signals stand out more. <b>Auto</b> keeps the band noise a dark blue however loud the radio's audio is.</li>
+        <li><b>Waterfall:</b> the radio's audio from 0 to 3 kHz, newest at the top. Hover over it to see the frequency and what a click does there: in most modes a click tunes to a signal, or sets where you transmit (FT8, FT4, WSPR); in EasyPal and SSTV it does nothing, as a HamDRM signal fills the passband and SSTV needs no tuning. If it is too dark or washed out, move <b>Gain</b> and <b>Zero</b> beside Start listening (as WSJT-X's): Zero makes it all brighter or darker, Gain makes weak signals stand out more. <b>Auto</b> keeps the band noise a dark blue however loud the radio's audio is.</li>
         <li><b>Help:</b> the tour of the mode shown, this guide, and About.</li>
       </ul>
     </section>
@@ -131,8 +132,35 @@
       <p>With <b>Hybrid</b> ticked, the picture is uploaded to an FTP server and only a short (about 20 s) announcement goes over the air; receiving stations fetch the picture from the server. Set the server under Station setup → Hybrid mode. Browsers can't use FTP, so on easypal.org you run a small relay on your own computer: download <code>easypal-relay.mjs</code> from Station setup and run it with Node.js. The login is sent over the air scrambled, not encrypted, as EasyPal does: use an account made for this.</p>
     </section>
 
+    <section class="panel wide" id="sstv">
+      <h2>4. SSTV (analog pictures)</h2>
+      <p>Analog slow-scan TV, the pictures most SSTV stations send: Martin, Scottie, Robot, PD, Wraase, Pasokon and MMSSTV's modes. The receiver and transmitter are QSSTV's, so it works with QSSTV, MMSSTV, Robot36 apps and the rest. A picture takes from a few seconds to a few minutes, and comes through however noisy the band: you see it, noise and all, rather than getting all of it or nothing as with EasyPal. Most activity is around 14.230 MHz USB, and 3.730, 7.171, 21.340 and 28.680 MHz.</p>
+      <h3>Receiving</h3>
+      <ol>
+        <li>Set the radio to USB (or USB-D / DATA) with a filter of about 3 kHz, on an SSTV frequency, and press <b>Start listening</b>. No tuning: SSTV sits between 1200 and 2300 Hz, the band shaded on the waterfall.</li>
+        <li>Leave <b>Receive</b> on <b>Auto</b>. A picture starts with a VIS code, a short burst that names the mode; the receiver also finds the mode from the line syncs (a bright line at 1200 Hz on the waterfall) when the start was missed. Pick one mode to receive only that.</li>
+        <li>The picture fills in, line by line, under <b>Receiving</b>. When it ends it goes in <b>Received</b> below, named by its mode and the UTC time (<code>M1_20261208_1405Z.png</code>), with the sender's call when an FSK ID follows the picture (QSSTV and MMSSTV send one), and in the station log.</li>
+      </ol>
+      <p><b>Sensitivity</b> is QSSTV's: how sure the receiver must be of the line syncs to start and keep a picture. Normal suits most bands; High and DX find weaker pictures and start more false ones in noise; Low for a strong local signal on a busy band. A picture lost part way, or with fewer than a quarter of its lines, isn't kept: <b>Save</b> keeps the picture shown as far as it came. <b>Reset</b> drops the picture coming in, and waits for the next.</p>
+      <p><b>Auto slant</b> straightens a picture that leans because the sender's sound card (or yours) runs a little fast or slow: the receiver measures the line syncs as they come and redraws the picture square at the end. Untick <b>Save pictures</b> to keep only the ones you save yourself. <b>Decode a recording</b> runs a WAV file through the same receiver.</p>
+      <h3>Sending</h3>
+      <ol>
+        <li>Pick a <b>Picture</b>, or click <b>send again</b> under one in Received.</li>
+        <li>Choose the <b>Mode</b>. Martin 1 (in Europe) and Scottie 1 (in America) are the usual ones on HF, about 2 minutes each; Robot 36 is quick (36 s), and PD modes give larger, sharper pictures. Each mode has a fixed size (Martin 1: 320x256): <b>Fit</b> fills it, cropping the edges of a picture of another shape, or shows the whole picture with black bars. The preview shows what goes out.</li>
+        <li><b>Add text to the picture</b> draws your call, the date or other text on it, as in EasyPal mode (with settings of its own). <b>FSK ID</b> sends your callsign after the picture, which QSSTV and MMSSTV show with it.</li>
+        <li>The line above <b>Transmit</b> gives the time on the air. Press <b>Transmit</b>: a leader tone, the VIS code, the picture and the FSK ID go out, after waiting for a clear channel when "wait while busy" is on in Station setup (a picture being received counts as busy), with the waterfall text before and your callsign in Morse after if those are on. <b>Download WAV</b> saves the audio instead.</li>
+      </ol>
+      <h3>Logging</h3>
+      <p>A picture's FSK ID puts the sender's call in <b>Call</b> in the QSO row. Add the reports, RSV (readability 1–5, signal 1–9, video 1–5: 595 for a perfect picture), and press <b>Log QSO</b>: it goes in the station log as ADIF mode SSTV, with the dial frequency when it is known. Pictures received and sent are in the log too, but not in the ADIF file: a picture alone isn't a QSO.</p>
+      <h3>Tips</h3>
+      <ul>
+        <li>SSTV is a steady full-power signal for the whole picture: set the level with <b>Tune</b> so the radio shows little or no ALC, and mind the transmitter's duty cycle on the long modes.</li>
+        <li>The narrow MMSSTV modes, AVT and FAX480 are not sent. The receiver takes AVT and narrow pictures only when you pick their mode under Receive.</li>
+      </ul>
+    </section>
+
     <section class="panel wide" id="ft8">
-      <h2>4. FT8 and FT4</h2>
+      <h2>5. FT8 and FT4</h2>
       <p>Weak-signal QSO modes, compatible with WSJT-X and other FT8/FT4 programs. FT8 runs in 15 second periods; FT4 in 7.5 second periods, for faster contacts. Each QSO is a set exchange of callsigns, grids, signal reports and a sign-off, and is logged when it ends.</p>
       <h3>Getting on the band</h3>
       <ol>
@@ -184,7 +212,7 @@
     </section>
 
     <section class="panel wide" id="wspr">
-      <h2>5. WSPR beacons</h2>
+      <h2>6. WSPR beacons</h2>
       <p>WSPR ("whisper") sends a beacon, your callsign, grid square and power, so slowly that it is heard far below the noise. Stations everywhere decode it and see how far your signal gets; you see who you hear. It is compatible with WSJT-X: the decoder is WSJT-X's own. There are no QSOs.</p>
       <h3>Listening</h3>
       <ol>
@@ -218,7 +246,7 @@
     </section>
 
     <section class="panel wide" id="psk">
-      <h2>6. PSK31 and PSK63</h2>
+      <h2>7. PSK31 and PSK63</h2>
       <p>Keyboard-to-keyboard QSOs: you type, the other station reads it as you send it, and the other way round. The modem is fldigi's, so the page works with fldigi and every other PSK31 program. <b>PSK31</b> (31 baud, about 50 words a minute) is the usual one; <b>PSK63</b> is twice as fast and <b>PSK125</b> four times, for stronger signals. Pick it under <b>Mode</b>; both stations must use the same.</p>
       <h3>Getting on the band</h3>
       <ol>
@@ -247,7 +275,7 @@
     </section>
 
     <section class="panel wide" id="rtty">
-      <h2>7. RTTY</h2>
+      <h2>8. RTTY</h2>
       <p>Radioteletype: typed text, sent as two tones (mark and space) at 45.45 baud, 170 Hz apart. It is the classic keyboard mode for contests and DX, and works with fldigi, MMTTY and every other RTTY program; the modem here is fldigi's own. There are no time slots: you read what the other station types as it arrives, and type back.</p>
       <h3>Receiving</h3>
       <ol>
@@ -278,7 +306,7 @@
     </section>
 
     <section class="panel wide" id="mfsk">
-      <h2>8. MFSK (MFSK16)</h2>
+      <h2>9. MFSK (MFSK16)</h2>
       <p>MFSK16 is a keyboard mode for poor conditions: one tone at a time out of 16, with error correction spread over several seconds of signal, so it gets through fading, static crashes and noise that break up PSK31 and RTTY, and copies signals you can barely hear. It sends about 4 characters a second in 250 Hz. The modem is fldigi's, so it works with fldigi and the other MFSK programs. The <b>Mode</b> drop-down has fldigi's other MFSK modes too: MFSK8 and MFSK4 are slower and narrower, for the weakest signals and long paths; MFSK11 and MFSK22 are used on some nets; MFSK31 has 8 tones; MFSK32, MFSK64 and MFSK128 are faster and wider (MFSK128 is 2000 Hz wide), for good conditions; MFSK64L and MFSK128L interleave much deeper, for long fades, and print about 25 seconds late. Both stations must use the same one.</p>
       <h3>Receiving</h3>
       <ol>
@@ -305,7 +333,7 @@
     </section>
 
     <section class="panel wide" id="olivia">
-      <h2>9. Olivia and Contestia</h2>
+      <h2>10. Olivia and Contestia</h2>
       <p>Olivia is a slow keyboard mode built to get through when nothing else does: weak signals, deep fading, noise and static. A few characters at a time go out as a block of tones, each character spread over the whole block, so the block still decodes when many of its tones are lost. Olivia 8/250 (8 tones in 250 Hz) copies a signal well below the noise you can hear: in testing here, 16 dB under the noise in a 2500 Hz channel, where PSK31 and RTTY print nothing. The price is speed, about 1.5 characters a second, and a delay: text appears some seconds after it is sent. The modem is fldigi's, so it works with fldigi and the other Olivia programs.</p>
       <p><b>Contestia</b>, in the same drop-down, is Olivia's faster cousin: twice the speed, capitals, figures and punctuation only, and a few dB less sensitive.</p>
       <h3>Receiving</h3>
@@ -332,7 +360,7 @@
     </section>
 
     <section class="panel wide" id="thor">
-      <h2>10. THOR and DominoEX</h2>
+      <h2>11. THOR and DominoEX</h2>
       <p>THOR and DominoEX are keyboard modes that ride out the things that upset PSK and RTTY: drift, Doppler and the smeared signals of a long path or NVIS. Each character goes out as a few steps between 18 tones, and the receiver follows the steps rather than the tones themselves, so a signal that wanders a little still prints. They are faster than Olivia and easy to tune. The modems are fldigi's, so they work with fldigi and the other programs that have them.</p>
       <p><b>THOR</b> adds error correction, like Olivia's in spirit: it copies through static crashes and fades that would drop characters in DominoEX. <b>DominoEX</b>, in the same drop-down, has no error correction (unless both ends turn on <b>FEC</b>), but prints at once, with no delay.</p>
       <h3>Receiving</h3>
@@ -359,7 +387,7 @@
     </section>
 
     <section class="panel wide" id="mt63">
-      <h2>11. MT63</h2>
+      <h2>12. MT63</h2>
       <p>MT63 is the keyboard mode of ARES, RACES, SHARES and many other emergency and traffic nets. It sends each character on 64 carriers at once, spread over all of them and over several seconds, so fading, static crashes and a carrier on top of it cost nothing, and you don't have to tune it carefully. At MT63-1000 it sends 10 characters a second: a whole message form goes through quickly and exactly. The price is width (500 to 2000 Hz) and a delay of a few seconds before text appears. The modem is fldigi's, so it works with fldigi, NBEMS and the other MT63 programs.</p>
       <h3>Receiving</h3>
       <ol>
@@ -385,7 +413,7 @@
     </section>
 
     <section class="panel wide" id="cw">
-      <h2>12. CW (Morse)</h2>
+      <h2>13. CW (Morse)</h2>
       <p>Morse code, read and sent with the CW decoder and keyer of fldigi, the popular digital-modes program. You read what it prints, type your side of the QSO, and log it.</p>
       <h3>Receiving</h3>
       <ol>
@@ -407,18 +435,18 @@
     </section>
 
     <section class="panel wide" id="log">
-      <h2>13. The station log</h2>
-      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4 (WSPR beacons are kept in the log but not in the ADIF, since there is no QSO), PSK ones as PSK / PSK31 (or PSK63, PSK125), RTTY ones as RTTY, MFSK ones as MFSK with the submode (MFSK16 and so on), Olivia ones as OLIVIA with the submode (OLIVIA 8/250 and so on), Contestia ones as CONTESTI, THOR ones as THOR and DominoEX ones as DOMINO (each with its submode), MT63 ones as MT63, CW ones as CW, with the RST reports, with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
+      <h2>14. The station log</h2>
+      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4 (WSPR beacons are kept in the log but not in the ADIF, since there is no QSO), PSK ones as PSK / PSK31 (or PSK63, PSK125), RTTY ones as RTTY, MFSK ones as MFSK with the submode (MFSK16 and so on), Olivia ones as OLIVIA with the submode (OLIVIA 8/250 and so on), Contestia ones as CONTESTI, THOR ones as THOR and DominoEX ones as DOMINO (each with its submode), MT63 ones as MT63, CW ones as CW, SSTV ones as SSTV (with RSV reports), with the RST reports, with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
       <p>The log, received files and settings live in this browser on this computer. Clearing the browser's site data removes them, so export the log now and then.</p>
     </section>
 
     <section class="panel wide" id="offline">
-      <h2>14. Offline use and installing</h2>
+      <h2>15. Offline use and installing</h2>
       <p>After the first visit the page keeps a copy of itself, so it opens without an internet connection: useful in the field or during an emergency net. Everything works offline except hybrid mode. In Chrome and Edge, <b>Install app</b> in the header puts it on your computer like any other program; in Safari use Share → Add to Dock (or Add to Home Screen).</p>
     </section>
 
     <section class="panel wide" id="trouble">
-      <h2>15. Troubleshooting</h2>
+      <h2>16. Troubleshooting</h2>
       <dl class="faq">
         <dt>The sound card list only says "Default"</dt>
         <dd>The browser shows device names only after you allow the microphone: press Start listening and allow it. If the radio's audio device is missing, check it is plugged in; the list updates by itself.</dd>

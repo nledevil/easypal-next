@@ -49,6 +49,7 @@ import { initStation } from './station.js';
 import { initTour, setTourMode } from './tour.js';
 import { $, setStatus, showHeaderState } from './ui.js';
 import easypal from './modes/easypal/index.js';
+import sstv from './modes/sstv/index.js';
 import { ft8, ft4 } from './modes/ft8/index.js';
 import psk from './modes/psk/index.js';
 import rtty from './modes/rtty/index.js';
@@ -59,7 +60,7 @@ import thor from './modes/thor/index.js';
 import cw from './modes/cw/index.js';
 import wspr from './modes/wspr/index.js';
 
-const MODES = [easypal, ft8, ft4, wspr, psk, rtty, mfsk, olivia, thor, mt63, cw];
+const MODES = [easypal, sstv, ft8, ft4, wspr, psk, rtty, mfsk, olivia, thor, mt63, cw];
 for (const m of MODES) addLogLabels(m.logLabels);
 let mode = null;
 

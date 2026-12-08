@@ -1,0 +1,10 @@
+// Stand-in for Qt's qDebug(): output goes nowhere. See ../build.sh.
+#ifndef SSTV_QDEBUG_SHIM_H
+#define SSTV_QDEBUG_SHIM_H
+#include "QString"
+struct QDebugSink {
+  template <class T> QDebugSink &operator<<(const T &) { return *this; }
+};
+inline QDebugSink qDebug() { return QDebugSink(); }
+inline QDebugSink errorOut() { return QDebugSink(); }
+#endif

@@ -394,6 +394,7 @@ onFrequency(() => { if (overlayHas('freq')) prepareTxSoon(); });
 
 // EasyPal's ">>Tx": a received picture or file into the Transmit panel, to send on or back.
 addGalleryLink({
+  mode: 'easypal',
   test: (rec) => !isFormFile(rec.name) && !isMessageFile(rec.name),
   text: 'send again',
   title: 'Put this in the Transmit panel, to send it on (EasyPal\'s >>Tx)',
@@ -402,6 +403,7 @@ addGalleryLink({
 loadRecent();
 
 addGalleryLink({
+  mode: 'easypal',
   test: (rec) => isFormFile(rec.name),
   text: 'open form',
   async open(rec) {
