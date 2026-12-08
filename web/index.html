@@ -219,6 +219,20 @@
       </div>
     </section>
 
+    <!-- The MFSK mode's panel (MFSK16 and fldigi's other MFSK submodes): its controls row here, the rest from the kbd-panel template (modes/keyboard/panel.js) -->
+    <section id="mfsk-panel" class="panel wide kbd-panel" data-mode="mfsk" hidden>
+      <div class="row kbd-controls mfsk-controls">
+        <label class="inline" title="The submode, which both stations must share. MFSK16 is the usual one; MFSK8 and MFSK4 are slower and narrower, for weak signals and long paths; MFSK32, 64 and 128 faster and wider; the L modes interleave deeper, for long fades, and print about 25 s late.">Mode <select data-setting="mfskSubmode"><option value="MFSK16">MFSK16</option><option value="MFSK4">MFSK4</option><option value="MFSK8">MFSK8</option><option value="MFSK11">MFSK11</option><option value="MFSK22">MFSK22</option><option value="MFSK31">MFSK31</option><option value="MFSK32">MFSK32</option><option value="MFSK64">MFSK64</option><option value="MFSK128">MFSK128</option><option value="MFSK64L">MFSK64L</option><option value="MFSK128L">MFSK128L</option></select></label>
+        <label class="inline" title="The audio frequency you listen and transmit on: the middle of the tones (fldigi's). Click a signal on the waterfall to set it; it must be within about half a tone spacing of the signal (8 Hz in MFSK16), and the AFC follows from there.">Frequency <span class="inline-input"><input type="number" min="200" max="3000" step="1" data-setting="mfskFreq" data-number class="small"> Hz</span></label>
+        <label class="inline" title="Tones descending instead of ascending: try it when a strong signal prints nothing (a station on LSB, or a radio in reverse)"><input type="checkbox" data-setting="mfskReverse"> Reverse</label>
+        <label class="inline" title="Automatic frequency control: the receiver follows a signal that drifts, or that you clicked a little off (within a quarter of a tone spacing, 4 Hz in MFSK16). Transmitting stays at the frequency set here."><input type="checkbox" data-setting="mfskAfc"> AFC</label>
+        <label class="inline" title="Print nothing while the signal metric is under the level, so noise doesn't fill the screen. Noise alone reads up to about 18 (MFSK31: 45); turn it down for the weakest signals and the L modes."><input type="checkbox" data-setting="mfskSquelch"> Squelch <input type="range" min="0" max="60" step="1" data-setting="mfskSquelchLevel" class="mfsk-sql" title="Squelch level: the signal metric below which nothing prints (0 to 60)"></label>
+        <span class="meter" title="Signal metric (fldigi's): how sure the error correction is, 0 to 100">Signal <meter id="mfsk-level" class="mfsk-level" min="0" max="100" low="20" high="50" optimum="100" value="0"></meter></span>
+        <span class="meter" title="Signal to noise, as fldigi's status bar shows it">s/n <b id="mfsk-snr">–</b> dB</span>
+        <span id="mfsk-afc-hz" class="meter" title="How far the AFC has moved the receiver from your frequency to follow the signal"></span>
+      </div>
+    </section>
+
     <!-- The Olivia mode's panel (Olivia and Contestia): its controls row here, the rest from the kbd-panel template (modes/keyboard/panel.js) -->
     <section id="olivia-panel" class="panel wide kbd-panel" data-mode="olivia" hidden>
       <div class="row kbd-controls olivia-controls">

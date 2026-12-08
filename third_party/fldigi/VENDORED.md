@@ -5,7 +5,7 @@
 - Licence: GPL-3.0-or-later (`COPYING`), the same as EasyPal Next.
 
 The files below are copied unchanged, at their original paths. Several modes use them (PSK, RTTY,
-CW, Olivia), each adding the files it needs; identical copies merge cleanly, so never edit one here.
+CW, Olivia, MFSK), each adding the files it needs; identical copies merge cleanly, so never edit one here.
 Replacements for fldigi's GUI and globals are in modem/modes/<id>/.
 
 ## PSK (modem/modes/psk/)
@@ -68,3 +68,19 @@ One fix to `pj_mfsk.h`, an out-of-bounds read in the receiver's S/N, is a patch 
 
 Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/mt63/` (`fldigi/`: the
 modem base class and one-line stand-ins for the other headers; `fldigi_shim.h`, `fldigi_shim.cpp`).
+
+## MFSK (modem/modes/mfsk/)
+
+- `src/mfsk/mfsk.cxx`, `src/include/mfsk.h`: the MFSK modem (MFSK4 to MFSK128L)
+- `src/mfsk/interleave.cxx`, `src/include/interleave.h`: the interleaver
+- `src/mfsk/mfskvaricode.cxx`, `src/include/mfskvaricode.h`: IZ8BLY's varicode
+- `src/filters/viterbi.cxx`, `src/include/viterbi.h`: the convolutional encoder and Viterbi decoder
+- `src/filters/filters.cxx`, `src/include/filters.h`: FIR filters, the sliding DFT and the moving average
+- `src/misc/misc.cxx`, `src/include/misc.h`: Gray code, parity, decayavg
+- `src/include/complex.h`, `src/include/mbuffer.h`, `src/include/globals.h` (the mode numbers)
+- `COPYING`
+
+Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/mfsk/` (`fldigi/`: the
+modem base class and one-line stand-ins for the other headers, FLTK's among them; `fldigi_shim.h`,
+`fldigi_shim.cpp`). `src/mfsk/mfsk-pic.cxx` (MFSK pictures), which mfsk.cxx includes, is left out:
+`modem/modes/mfsk/fldigi/mfsk-pic.cxx` stands in for it with the few names mfsk.cxx uses, inert.
