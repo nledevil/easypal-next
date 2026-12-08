@@ -162,3 +162,7 @@ picture *thorRxPicture();
 class modem;
 void thorPicSetReceiver(modem *m);   // the receiver whose pictures these are (its counters)
 void thorPicSetImage(const unsigned char *rgb, int sizeIndex);
+// Our avatar (59 x 74, RGB) to send, as fldigi's avatar box does on a right click
+// (cb_thor_send_avatar): it fills the avatar and sets thor::avatarheader ("\npic%A"), so the
+// transmitter's next TX_STATE_DATA sends the header and the avatar.
+void thorPicSetAvatar(const unsigned char *rgb);

@@ -51,8 +51,9 @@
 // The result is the mode object, plus: worker ({ post, request }), panel (the section), part(x)
 // (an element of the panel), addText(kind, text) ('rx' or 'tx'), addBlock(el) (an element in the
 // received pane after the text so far, the text going on after it: MFSK's and THOR's pictures),
-// callIn(), the Call box's callsign, setHeading(text), setStatus(text, kind), setTxStatus(text,
-// kind), showTxState(), showMacros(), showTxNote() and isActive().
+// callIn(), the Call box's callsign, onCall(fn) (fn(call) when it changes: THOR's avatars),
+// setHeading(text), setStatus(text, kind), setTxStatus(text, kind), showTxState(), showMacros(),
+// showTxNote() and isActive().
 import { settings, onSettingsChange } from '../../settings.js';
 import { currentFrequency } from '../../ptt.js';
 import { formatFrequency } from '../../cat.js';
@@ -211,8 +212,10 @@ export function keyboardMode(spec) {
 
   // ---------------------------------------------------------------- the QSO
   let timeOn = null;   // when the station in the Call box was put there
+  const callListeners = new Set();   // onCall(fn): the Call box changed (THOR shows their avatar)
+  const callChanged = () => callListeners.forEach((fn) => fn(part('call').value.trim().toUpperCase()));
   function setCall(call) {
-    if (call !== part('call').value) { part('call').value = call; timeOn = Date.now(); }
+    if (call !== part('call').value) { part('call').value = call; timeOn = Date.now(); callChanged(); }
     showMacros();
   }
   part('call').addEventListener('input', () => {
@@ -220,6 +223,7 @@ export function keyboardMode(spec) {
     if (v !== part('call').value) part('call').value = v;
     timeOn = v ? timeOn ?? Date.now() : null;
     showMacros();
+    callChanged();
   });
   // The frequency logged is the dial plus the audio frequency, as fldigi logs it (the radio on USB).
   part('log').onclick = () => {
@@ -234,6 +238,7 @@ export function keyboardMode(spec) {
     part('rst-sent').value = part('rst-rcvd').value = '599';
     timeOn = null;
     showMacros();
+    callChanged();
   };
 
   // ---------------------------------------------------------------- macros
@@ -499,6 +504,7 @@ export function keyboardMode(spec) {
   return Object.assign(mode, {
     worker, panel, part, addText, addBlock, setStatus, setTxStatus, showTxState, showMacros, showTxNote,
     callIn: () => part('call').value.trim().toUpperCase(),
+    onCall: (fn) => callListeners.add(fn),
     setHeading: (text) => { part('title').textContent = text; },
     isActive: () => active,
   });

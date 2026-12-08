@@ -1422,6 +1422,24 @@
   "Morse speed, WPM": "Morsehastighed, WPM",
   "Waterfall text": "Tekst i vandfaldet",
   "Beacon every, minutes": "Fyr hvert, minutter",
-  "Beacon preview": "Forhåndsvisning af fyret"
+  "Beacon preview": "Forhåndsvisning af fyret",
+  "{1}'s avatar, received in {2}": "{1}s avatar, modtaget i {2}",
+  "{1}'s avatar": "{1}s avatar",
+  "None: pick one to send it. Nothing is sent unless you press Send avatar.": "Ingen: vælg en for at sende den. Intet sendes, medmindre du trykker Send avatar.",
+  "About {1} in {2}": "Omkring {1} i {2}",
+  "Sending my avatar in {1}…": "Sender min avatar i {1}…",
+  "Keep for the Call box's call": "Gem til kaldesignalet i Call-feltet",
+  "Keep this avatar for the station in the Call box, and show it there": "Gem denne avatar til stationen i Call-feltet, og vis den der",
+  ": not kept": ": ikke gemt",
+  ": kept as {1}'s avatar": ": gemt som {1}s avatar",
+  ": no callsign heard": ": intet kaldesignal hørt",
+  "Sent my avatar in {1}": "Min avatar sendt i {1}",
+  "Stopped sending my avatar in {1}": "Afsendelse af min avatar i {1} stoppet",
+  "My avatar": "Min avatar",
+  "Your avatar as it will be sent, 59×74": "Din avatar, som den sendes, 59×74",
+  "A picture of you or your station: cropped to fldigi's avatar size, 59×74, and kept in this browser": "Et billede af dig eller din station: beskåret til fldigis avatarstørrelse, 59×74, og gemt i denne browser",
+  "Forget your avatar": "Glem din avatar",
+  "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "Send din avatar nu, som fldigi gør fra sit avatarfelt: THOR-stationer viser den ved dit kaldesignal",
+  "Send avatar": "Send avatar"
  }
 }

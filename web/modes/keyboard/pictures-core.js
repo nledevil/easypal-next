@@ -79,3 +79,51 @@ export function psnr(a, b, bytes = Math.min(a.length, b.length)) {
   const mse = se / bytes;
   return mse ? 10 * Math.log10(255 * 255 / mse) : Infinity;
 }
+
+// ---------------------------------------------------------------- avatars (THOR)
+// fldigi's THOR stations exchange a small picture of themselves, 59 x 74 in colour, sent after
+// "pic%A" (thor.cxx). fldigi keeps the ones received in its avatars folder as <call>.png (a left
+// click on its avatar box saves the one shown under the Call box's call) and shows the one for the
+// call in its Call box. Here they are kept in the browser, by call, as they come.
+export const AVATAR_SIZE = { w: 59, h: 74 };
+
+// The call an avatar is kept under: upper case, without a portable prefix or suffix (fldigi drops
+// what follows the last "/"; here the part that is the callsign is kept, so VE3/K1ABC is K1ABC).
+const BASE_CALL = /^(?:[A-Z]{1,2}|[0-9][A-Z]{1,2}|[A-Z][0-9][A-Z]?)[0-9][A-Z]{1,4}$/;
+export function avatarCall(call) {
+  const parts = String(call || '').toUpperCase().replace(/[^A-Z0-9/]/g, '').split('/').filter(Boolean);
+  return parts.find((p) => BASE_CALL.test(p)) || parts.sort((a, b) => b.length - a.length)[0] || '';
+}
+
+// The avatars received, by call, in a Storage (localStorage, or any object with getItem and
+// setItem): { [call]: { url (the picture, a PNG data URL as the page makes it), time, mode } }.
+// The newest `keep` are kept; if the storage is full, older ones go until it fits.
+export class AvatarStore {
+  constructor(storage, { key = 'easypal-next.avatars', keep = 40 } = {}) { this.storage = storage; this.key = key; this.keep = keep; }
+  all() {
+    try { return JSON.parse(this.storage?.getItem(this.key)) || {}; } catch { return {}; }
+  }
+  get(call) { return this.all()[avatarCall(call)] || null; }
+  // Returns the call it was kept under, or '' if none (no call, or it could not be stored).
+  put(call, url, { time = Date.now(), mode = '' } = {}) {
+    const c = avatarCall(call);
+    if (!c || !url || !this.storage) return '';
+    const all = this.all();
+    all[c] = { url, time, mode };
+    let calls = Object.keys(all).sort((a, b) => all[b].time - all[a].time).slice(0, this.keep);
+    for (;;) {
+      try {
+        this.storage.setItem(this.key, JSON.stringify(Object.fromEntries(calls.map((k) => [k, all[k]]))));
+        return c;
+      } catch {
+        if (calls.length <= 1) return '';
+        calls = calls.slice(0, -1);   // full: drop the oldest and try again
+      }
+    }
+  }
+  remove(call) {
+    const all = this.all();
+    delete all[avatarCall(call)];
+    try { this.storage.setItem(this.key, JSON.stringify(all)); } catch { /* as it was */ }
+  }
+}

@@ -98,6 +98,7 @@ export async function sendAudio(item) {
   const ac = audioContext();
   await ac.resume();
   let completed = false;
+  let tick = null;   // the status line's countdown
   const run = { sources: [], stopped: false, stop: () => { run.stopped = true; for (const src of run.sources) src.stop(); } };
   txRun = run;
   txChanged();
@@ -137,7 +138,7 @@ export async function sendAudio(item) {
       play(item.pcm);
       const startAt = endAt - item.pcm.length / SAMPLE_RATE;
       let seconds = item.seconds, ticks = 0;
-      const tick = setInterval(() => {
+      tick = setInterval(() => {
         if (ticks++ === 1) quietStatus(txStatusElement(), true);   // the first is read, not each one after
         const queued = Math.max(0, endAt - ac.currentTime);
         if (!item.total) { setTxStatus(`Transmitting ${item.name}: ${fmtTime(queued)} left`); return; }
@@ -175,8 +176,13 @@ export async function sendAudio(item) {
       }
     }
   } catch (err) {
+    // An error part way (a mode's more() failing): the audio scheduled and the countdown end too.
+    clearInterval(tick);
+    quietStatus(txStatusElement(), false);   // the error is read out
+    for (const src of run.sources) { try { src.stop(); } catch { /* not started */ } }
     setTxStatus(err.message, err.quiet ? '' : 'bad');
   } finally {
+    clearInterval(tick);
     quietStatus(txStatusElement(), false);
     try { await setPtt(false); } catch (err) { setTxStatus(`Could not release PTT: ${err.message}`, 'bad'); }
     setTxState(false);

@@ -98,11 +98,15 @@ public:
 	// submode). picturePull: its next piece at 48 kHz, at most max samples; empty at the end.
 	bool canPicture() const;
 	size_t pictureStart(const uint8_t *rgb, int sizeIndex, bool color, double hz);
+	// Our avatar (59 x 74 RGB) as fldigi sends it (its avatar box's right click): the over's
+	// start, "pic%A", the avatar in colour, the end. Pulled and ended as a picture; 0 as above.
+	size_t avatarStart(const uint8_t *rgb, double hz);
 	std::vector<float> picturePull(size_t max);
 	void pictureEnd();
 
 	struct Tx;   // a transmitter and its resampler
 private:
+	size_t imageOver(const uint8_t *rgb, int sizeIndex, bool color, bool avatar, double hz);
 	std::unique_ptr<Tx> picTx_;        // a picture being sent
 	std::vector<float> picOut_;        // its over at the modem's rate
 	size_t picPos_ = 0;                // put out so far

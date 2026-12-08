@@ -1422,6 +1422,24 @@
   "Morse speed, WPM": "莫尔斯速度，WPM",
   "Waterfall text": "瀑布图文字",
   "Beacon every, minutes": "信标间隔，分钟",
-  "Beacon preview": "信标预览"
+  "Beacon preview": "信标预览",
+  "{1}'s avatar, received in {2}": "{1} 的头像，以 {2} 接收",
+  "{1}'s avatar": "{1} 的头像",
+  "None: pick one to send it. Nothing is sent unless you press Send avatar.": "无：选择一张图片即可发送。除非按“发送头像”，否则不会发送任何内容。",
+  "About {1} in {2}": "在 {2} 中约 {1}",
+  "Sending my avatar in {1}…": "正在以 {1} 发送我的头像…",
+  "Keep for the Call box's call": "保存给呼号框中的呼号",
+  "Keep this avatar for the station in the Call box, and show it there": "将此头像保存给呼号框中的电台，并在那里显示",
+  ": not kept": "：未保存",
+  ": kept as {1}'s avatar": "：已保存为 {1} 的头像",
+  ": no callsign heard": "：未听到呼号",
+  "Sent my avatar in {1}": "已以 {1} 发送我的头像",
+  "Stopped sending my avatar in {1}": "已停止以 {1} 发送我的头像",
+  "My avatar": "我的头像",
+  "Your avatar as it will be sent, 59×74": "将要发送的头像，59×74",
+  "A picture of you or your station: cropped to fldigi's avatar size, 59×74, and kept in this browser": "你或你电台的图片：裁剪为 fldigi 的头像尺寸 59×74，并保存在此浏览器中",
+  "Forget your avatar": "删除你的头像",
+  "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "立即发送你的头像，就像 fldigi 从其头像框发送一样：THOR 电台会在你的呼号旁显示它",
+  "Send avatar": "发送头像"
  }
 }

@@ -1422,6 +1422,24 @@
   "Morse speed, WPM": "Vitesse Morse, WPM",
   "Waterfall text": "Texte dans la chute d'eau",
   "Beacon every, minutes": "Balise toutes les, minutes",
-  "Beacon preview": "Aperçu de la balise"
+  "Beacon preview": "Aperçu de la balise",
+  "{1}'s avatar, received in {2}": "Avatar de {1}, reçu en {2}",
+  "{1}'s avatar": "Avatar de {1}",
+  "None: pick one to send it. Nothing is sent unless you press Send avatar.": "Aucun : choisissez-en un pour l'envoyer. Rien n'est envoyé tant que vous n'appuyez pas sur Envoyer l'avatar.",
+  "About {1} in {2}": "Environ {1} en {2}",
+  "Sending my avatar in {1}…": "Envoi de mon avatar en {1}…",
+  "Keep for the Call box's call": "Garder pour l'indicatif de la case Indicatif",
+  "Keep this avatar for the station in the Call box, and show it there": "Garder cet avatar pour la station de la case Indicatif, et l'y afficher",
+  ": not kept": " : non gardé",
+  ": kept as {1}'s avatar": " : gardé comme avatar de {1}",
+  ": no callsign heard": " : aucun indicatif entendu",
+  "Sent my avatar in {1}": "Mon avatar envoyé en {1}",
+  "Stopped sending my avatar in {1}": "Envoi de mon avatar en {1} arrêté",
+  "My avatar": "Mon avatar",
+  "Your avatar as it will be sent, 59×74": "Votre avatar tel qu'il sera envoyé, 59×74",
+  "A picture of you or your station: cropped to fldigi's avatar size, 59×74, and kept in this browser": "Une photo de vous ou de votre station : recadrée à la taille d'avatar de fldigi, 59×74, et gardée dans ce navigateur",
+  "Forget your avatar": "Oublier votre avatar",
+  "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "Envoyer votre avatar maintenant, comme fldigi depuis sa case avatar : les stations THOR l'affichent à côté de votre indicatif",
+  "Send avatar": "Envoyer l'avatar"
  }
 }

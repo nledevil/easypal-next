@@ -1422,6 +1422,24 @@
   "Morse speed, WPM": "Morsetempo, WPM",
   "Waterfall text": "Text im Wasserfall",
   "Beacon every, minutes": "Bake alle, Minuten",
-  "Beacon preview": "Vorschau der Bake"
+  "Beacon preview": "Vorschau der Bake",
+  "{1}'s avatar, received in {2}": "Avatar von {1}, empfangen in {2}",
+  "{1}'s avatar": "Avatar von {1}",
+  "None: pick one to send it. Nothing is sent unless you press Send avatar.": "Keiner: wähle einen, um ihn zu senden. Gesendet wird nur, wenn du „Avatar senden“ drückst.",
+  "About {1} in {2}": "Etwa {1} in {2}",
+  "Sending my avatar in {1}…": "Sende meinen Avatar in {1}…",
+  "Keep for the Call box's call": "Für das Rufzeichen im Call-Feld behalten",
+  "Keep this avatar for the station in the Call box, and show it there": "Diesen Avatar für die Station im Call-Feld behalten und dort anzeigen",
+  ": not kept": ": nicht behalten",
+  ": kept as {1}'s avatar": ": behalten als Avatar von {1}",
+  ": no callsign heard": ": kein Rufzeichen gehört",
+  "Sent my avatar in {1}": "Mein Avatar in {1} gesendet",
+  "Stopped sending my avatar in {1}": "Senden meines Avatars in {1} gestoppt",
+  "My avatar": "Mein Avatar",
+  "Your avatar as it will be sent, 59×74": "Dein Avatar, wie er gesendet wird, 59×74",
+  "A picture of you or your station: cropped to fldigi's avatar size, 59×74, and kept in this browser": "Ein Bild von dir oder deiner Station: auf fldigis Avatargröße 59×74 zugeschnitten und in diesem Browser gespeichert",
+  "Forget your avatar": "Deinen Avatar vergessen",
+  "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "Deinen Avatar jetzt senden, wie fldigi aus seinem Avatarfeld: THOR-Stationen zeigen ihn neben deinem Rufzeichen",
+  "Send avatar": "Avatar senden"
  }
 }

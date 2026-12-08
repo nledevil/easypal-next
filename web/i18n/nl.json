@@ -1422,6 +1422,24 @@
   "Morse speed, WPM": "Morsesnelheid, WPM",
   "Waterfall text": "Tekst in de waterval",
   "Beacon every, minutes": "Baken elke, minuten",
-  "Beacon preview": "Voorbeeld van het baken"
+  "Beacon preview": "Voorbeeld van het baken",
+  "{1}'s avatar, received in {2}": "Avatar van {1}, ontvangen in {2}",
+  "{1}'s avatar": "Avatar van {1}",
+  "None: pick one to send it. Nothing is sent unless you press Send avatar.": "Geen: kies er een om te verzenden. Er wordt niets verzonden tenzij je op Avatar verzenden drukt.",
+  "About {1} in {2}": "Ongeveer {1} in {2}",
+  "Sending my avatar in {1}…": "Mijn avatar verzenden in {1}…",
+  "Keep for the Call box's call": "Bewaren voor de roepnaam in het Call-vak",
+  "Keep this avatar for the station in the Call box, and show it there": "Deze avatar bewaren voor het station in het Call-vak en daar tonen",
+  ": not kept": ": niet bewaard",
+  ": kept as {1}'s avatar": ": bewaard als avatar van {1}",
+  ": no callsign heard": ": geen roepnaam gehoord",
+  "Sent my avatar in {1}": "Mijn avatar verzonden in {1}",
+  "Stopped sending my avatar in {1}": "Verzenden van mijn avatar in {1} gestopt",
+  "My avatar": "Mijn avatar",
+  "Your avatar as it will be sent, 59×74": "Je avatar zoals hij wordt verzonden, 59×74",
+  "A picture of you or your station: cropped to fldigi's avatar size, 59×74, and kept in this browser": "Een foto van jou of je station: bijgesneden tot fldigi's avatargrootte, 59×74, en bewaard in deze browser",
+  "Forget your avatar": "Je avatar vergeten",
+  "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "Je avatar nu verzenden, zoals fldigi vanuit zijn avatarvak: THOR-stations tonen hem naast je roepnaam",
+  "Send avatar": "Avatar verzenden"
  }
 }

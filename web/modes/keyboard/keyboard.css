@@ -35,3 +35,7 @@ textarea.kbd-tx { width: 100%; box-sizing: border-box; font: 14px/1.45 ui-monosp
 .kbd-pic-tx input[type=file] { max-width: 210px; }
 .kbd-pic-preview { height: 40px; width: auto; image-rendering: pixelated; border: 1px solid var(--line); }
 .kbd-pic-tx .hint { flex: 1 1 150px; min-width: 130px; }
+/* THOR avatars (fldigi's 59x74): theirs beside Log QSO, ours in the Picture row */
+.kbd-avatar { margin: 0 0 0 auto; }
+.kbd-avatar canvas { display: block; width: 59px; height: 74px; image-rendering: pixelated; border: 1px solid var(--line); }
+.kbd-rx figure.kbd-pic button { margin: 2px 0 0; }
