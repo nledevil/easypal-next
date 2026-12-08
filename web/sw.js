@@ -26,6 +26,8 @@ const FILES = [
   'modes/cw/index.js', 'modes/cw/defaults.js', 'modes/cw/text.js', 'modes/cw/cw-engine.js', 'modes/cw/cw-worker.js', 'wasm/cw.mjs', 'wasm/cw.wasm',
   // the RTTY mode
   'modes/rtty/index.js', 'modes/rtty/defaults.js', 'modes/rtty/text.js', 'modes/rtty/receiver.js', 'modes/rtty/rtty-worker.js', 'wasm/rtty.mjs', 'wasm/rtty.wasm',
+  // the MFSK mode
+  'modes/mfsk/index.js', 'modes/mfsk/defaults.js', 'modes/mfsk/mfsk-core.js', 'modes/mfsk/mfsk-worker.js', 'wasm/mfsk.mjs', 'wasm/mfsk.wasm',
   // the Olivia mode (Olivia and Contestia)
   'modes/olivia/index.js', 'modes/olivia/defaults.js', 'modes/olivia/olivia-core.js', 'modes/olivia/olivia-worker.js', 'wasm/olivia.mjs', 'wasm/olivia.wasm',
   // the WSPR mode
