@@ -88,8 +88,8 @@
         <li>RSID is heard down to about -12 dB S/N (in 2500 Hz), a little better than most of the modes it names. Its frequency is good to about 3 Hz, close enough for every mode to copy.</li>
       </ul>
       <h3 id="language">Language</h3>
-      <p>The page comes in the languages EasyPal had: English, Chinese, Danish, Dutch, French, German, Italian, Japanese, Polish, Portuguese, Russian and Spanish. It starts in your browser's language if it is one of these, else English; pick another under <b>Language</b> at the top of Station setup, and it is remembered. Callsigns, grids, mode names, frequencies, what you receive and your log are never translated. This guide stays in English.</p>
-      <p>The translations are <b>machine drafts</b>, written with an AI model for EasyPal Next (not taken from EasyPal), and have not yet been checked by hams who speak each language. Wording that is wrong or odd on the air is likely: corrections are very welcome (an issue or pull request on GitHub with the file <code>web/i18n/&lt;language&gt;.json</code>).</p>
+      <p>The page comes in the languages EasyPal had: English, Chinese, Danish, Dutch, French, German, Italian, Japanese, Polish, Portuguese, Russian and Spanish. It starts in your browser's language if it is one of these, else English; pick another under <b>Language</b> at the top of Station setup, and it is remembered. Callsigns, grids, mode names, frequencies, what you receive and your log are never translated. This guide and the About page follow the same choice (or the <b>Language</b> list at their top), paragraph by paragraph: a paragraph added since the last translation shows in English until it is translated.</p>
+      <p>The translations are <b>machine drafts</b>, written with an AI model for EasyPal Next (not taken from EasyPal), and have not yet been checked by hams who speak each language. Wording that is wrong or odd on the air is likely: corrections are very welcome (an issue or pull request on GitHub with the file <code>web/i18n/&lt;language&gt;.json</code>, or <code>web/i18n/guide/&lt;language&gt;.json</code> for this guide and About).</p>
       <p><b>Your own language</b>: <b>Export template</b> saves every English string of the page in a JSON file, <code>{"English": "translation"}</code>. Fill in the translations (leave one empty to keep the English; keep <code>{1}</code>, <code>{2}</code>… where the numbers and names go), then <b>Load my own…</b> picks the file. It is kept in this browser and shows as "User-defined" in the list. Loading it again replaces it.</p>
     </section>
 
@@ -614,5 +614,6 @@
   </main>
 
   <footer>EasyPal Next by Ryan Schultz, W9UEY · GPL-3.0 · <a href="about.html">About and credits</a> · <a href="./">Back to the app</a></footer>
+  <script type="module" src="i18n-pages.js"></script>
 </body>
 </html>

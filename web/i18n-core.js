@@ -312,3 +312,170 @@ export function createTranslator({ contentSelector = '', shown: madeShown = () =
     original(node, attr) { return attr ? attrMemo.get(node)?.[attr]?.orig ?? node.getAttribute(attr) : textMemo.get(node)?.orig ?? node.data; },
   };
 }
+
+// ------------------------------------------------------------ pages of prose (the guide, About)
+// The user guide and the About page are translated a block at a time, not a text node at a time:
+// a paragraph's sentences run around its links and bold words, which a translation must be free to
+// move. A unit is an element holding only text and inline elements (a paragraph, a list item, a
+// heading, a table cell). Its key is its inner HTML written out the same way from the file (the
+// extractor, scripts/i18n-pages.mjs) and from the page's DOM: tags lower-case, attributes in order
+// with double quotes, &, <, > and no-break spaces escaped, white space collapsed. Its translation is
+// HTML with the same tags, which it may move: the same links to the same places, the same <code>
+// and <kbd> word for word, and each element marked translate="no" (the About page's version) as a
+// place, {1}, {2}, filled with that element. A translation whose tags differ is not used, so the
+// English stays. The dictionaries are i18n/guide/<code>.json, loaded only by those pages
+// (i18n-pages.js); the HTML stays plain English, as index.html does.
+const PHRASING = new Set(['a', 'abbr', 'b', 'bdi', 'br', 'cite', 'code', 'em', 'i', 'img', 'kbd', 'mark', 'q', 's', 'samp', 'small', 'span', 'strong', 'sub', 'sup', 'time', 'u', 'var', 'wbr']);
+const PROSE_VOID = new Set(['br', 'img', 'wbr']);
+const PROSE_SKIP = new Set(['script', 'style', 'template', 'pre', 'svg', 'canvas', 'noscript', 'textarea', 'select', 'option']);
+const PROSE_ATTRS = new Set(ATTRS);
+const tagOf = (el) => String(el.tagName || '').toLowerCase();
+const keeps = (el) => el.getAttribute?.('translate') === 'no';
+const escText = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/ /g, '&nbsp;');
+const escAttr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/ /g, '&nbsp;');
+
+function serialize(nodes, state) {
+  let out = '';
+  for (const n of Array.from(nodes || [])) {
+    if (n.nodeType === 3) out += escText(n.data);
+    else if (n.nodeType === 1) {
+      if (keeps(n)) { out += `{${++state.n}}`; continue; }
+      const tag = tagOf(n);
+      out += `<${tag}${Array.from(n.attributes || [], (a) => ` ${a.name}="${escAttr(a.value)}"`).join('')}>`;
+      if (!PROSE_VOID.has(tag)) out += serialize(n.childNodes, state) + `</${tag}>`;
+    }
+  }
+  return out;
+}
+
+// The key of a unit: its inner HTML, written out canonically.
+export const proseKey = (el) => normalize(serialize(el.childNodes, { n: 0 }));
+// The words of a key or translation, without its tags and places.
+export const proseText = (html) => normalize(String(html).replace(/<[^>]*>/g, ' ').replace(/\{\d+\}/g, ' ')
+  .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+
+const inline = (n) => n.nodeType !== 1 || (PHRASING.has(tagOf(n)) && (keeps(n) || Array.from(n.childNodes || []).every(inline)));
+const hasText = (n) => (n.nodeType === 3 ? /\S/.test(n.data) : n.nodeType === 1 && Array.from(n.childNodes || []).some(hasText));
+
+// Every unit under root, and every tooltip, aria-label and alt text outside them: unit(el, key),
+// attr(el, name, key). A unit is an element, or { el, run } for a run of text and inline elements
+// beside blocks in el (mixed(el) is told of such an el).
+export function proseWalk(root, { unit = () => {}, attr = () => {}, mixed = () => {} } = {}) {
+  const visit = (el) => {
+    if (el.nodeType !== 1 && el.nodeType !== 9 && el.nodeType !== 11) return;
+    const kids = Array.from(el.childNodes || []);
+    if (el.nodeType === 1) {
+      if (PROSE_SKIP.has(tagOf(el)) || keeps(el)) return;
+      for (const a of ATTRS) {
+        const v = el.getAttribute?.(a);
+        if (v != null && isTranslatable(v)) attr(el, a, normalize(v));
+      }
+      if (kids.length && kids.some(hasText) && kids.every(inline)) {
+        const key = proseKey(el);
+        if (isTranslatable(proseText(key))) unit(el, key);
+        return;
+      }
+      if (kids.some((k) => k.nodeType === 3 && /\S/.test(k.data))) {
+        // Its own text beside blocks (a list item holding a list): each run of text and inline
+        // elements between the blocks is a unit of its own, { el, run: [nodes] }.
+        mixed(el);
+        let run = [];
+        const end = () => {
+          if (run.some(hasText)) {
+            const key = normalize(serialize(run, { n: 0 }));
+            if (isTranslatable(proseText(key))) unit({ el, run }, key);
+          }
+          run = [];
+        };
+        for (const c of kids) {
+          if (inline(c)) { run.push(c); continue; }
+          end();
+          visit(c);
+        }
+        end();
+        return;
+      }
+    }
+    for (const c of kids) visit(c);
+  };
+  visit(root);
+}
+
+// What a key or translation must share with the other: its opening and closing tags (their
+// attributes, less the translatable ones), its <code>, <kbd> and <samp> word for word, and its
+// places. null if it has a "<" that is none of these (a translation must write &lt;).
+const PROSE_TAG = /<(\/?)([a-z][a-z0-9-]*)((?:\s+[a-z][a-z0-9:-]*(?:="[^"<>]*")?)*)\s*\/?>/g;
+export function proseShape(html) {
+  const parts = [];
+  let rest = String(html).replace(/<(code|kbd|samp)>[^<]*<\/\1>/g, (m) => { parts.push(m); return ' '; });
+  rest = rest.replace(PROSE_TAG, (m, close, tag, attrs) => {
+    parts.push(close ? `</${tag}>` : `<${tag}${attrs.replace(/\s+([a-z][a-z0-9:-]*)="[^"]*"/g, (a, name) => (PROSE_ATTRS.has(name) ? '' : ' ' + a.trim()))}>`);
+    return ' ';
+  });
+  if (rest.includes('<')) return null;
+  for (const m of rest.matchAll(/\{\d+\}/g)) parts.push(m[0]);
+  return parts.sort().join('\n');
+}
+export function sameShape(key, translation) {
+  const a = proseShape(key);
+  return a != null && a === proseShape(translation);
+}
+
+// The translator for such a page. parse(html) gives a node holding a piece of HTML (a <template>'s
+// content in the page). collect(root) once, on the English page; then apply(strings) with a dictionary's strings
+// (dictStrings), or null for English, as often as the language changes: each unit gets its
+// original nodes back first, so English is exactly what was there. Returns what it translated.
+export function createProseTranslator({ parse }) {
+  const units = [], attrs = [];
+  // A unit's nodes: all its element's, or its run's (put where the run is now).
+  const put = (u, nodes) => {
+    if (!u.run) { u.el.replaceChildren(...nodes); return; }
+    for (const n of nodes) u.el.insertBefore(n, u.current[0]);
+    for (const n of u.current) if (!nodes.includes(n)) u.el.removeChild(n);
+    u.current = nodes;
+  };
+  return {
+    collect(root) {
+      proseWalk(root, {
+        unit: (u, key) => units.push(u.run ? { el: u.el, run: true, key, orig: u.run, current: u.run } : { el: u, key, orig: Array.from(u.childNodes) }),
+        attr: (el, name, key) => attrs.push({ el, name, key, orig: el.getAttribute(name) }),
+      });
+    },
+    get units() { return units; },
+    apply(strings) {
+      let done = 0;
+      for (const u of units) {
+        const tr = strings?.[u.key];
+        const ok = tr != null && sameShape(u.key, tr);
+        if (!ok) { if (u.translated) { put(u, u.orig); u.translated = false; } continue; }
+        // The elements kept as they are, in the order of their places.
+        const kept = [];
+        const find = (nodes) => { for (const n of Array.from(nodes)) if (n.nodeType === 1) { if (keeps(n)) kept.push(n); else find(n.childNodes); } };
+        find(u.orig);
+        const box = parse(tr.replace(/<(code|kbd|samp)>[^<]*<\/\1>|\{(\d+)\}/g, (m, c, i) => (i && kept[i - 1] ? `<span data-prose-place="${i}"></span>` : m)));
+        const fill = (parent) => {
+          for (const n of Array.from(parent.childNodes)) {
+            if (n.nodeType !== 1) continue;
+            const p = n.getAttribute('data-prose-place');
+            if (p != null) parent.replaceChild(kept[p - 1].cloneNode(true), n);
+            else fill(n);
+          }
+        };
+        fill(box);
+        const top = Array.from(box.childNodes);
+        if (!top.length) continue;
+        put(u, top);
+        u.translated = true;
+        done++;
+      }
+      for (const a of attrs) {
+        const tr = strings?.[a.key];
+        a.el.setAttribute(a.name, tr != null ? tr : a.orig);
+      }
+      return done;
+    },
+  };
+}
+
+// The language picker's words on those pages (i18n-pages.js), in their dictionaries too.
+export const PAGE_STRINGS = ['Language', 'Automatic ({1})'];
