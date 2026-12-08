@@ -97,9 +97,10 @@ function showFrequencies() {
   tx.disabled = !settings.pskSplit;
   if (!kb.isActive()) return;
   const bw = sub().bw;
+  // a mark's hz is its left edge: centre each box on the signal's frequency
   const marks = settings.pskSplit
-    ? [{ hz: rxHz, bw, kind: 'dx', label: `RX ${Math.round(rxHz)}` }, { hz: settings.pskTxHz, bw, kind: 'tx', label: `TX ${settings.pskTxHz}` }]
-    : [{ hz: rxHz, bw, kind: 'tx', label: `RX/TX ${Math.round(rxHz)}` }];
+    ? [{ hz: rxHz - bw / 2, bw, kind: 'dx', label: `RX ${Math.round(rxHz)}` }, { hz: settings.pskTxHz - bw / 2, bw, kind: 'tx', label: `TX ${settings.pskTxHz}` }]
+    : [{ hz: rxHz - bw / 2, bw, kind: 'tx', label: `RX/TX ${Math.round(rxHz)}` }];
   const key = JSON.stringify(marks.map((m) => [Math.round(m.hz), m.kind, m.bw]));
   if (key !== lastMarks) { lastMarks = key; setWaterfallMarks(marks); }
 }

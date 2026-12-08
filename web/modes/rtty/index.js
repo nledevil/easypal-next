@@ -101,8 +101,9 @@ function showMarks() {
   const f = rxHz ?? settings.rttyFreq, half = settings.rttyShift / 2, bw = settings.rttyBaud * 1.5;
   const mark = settings.rttyReverse ? f - half : f + half, space = settings.rttyReverse ? f + half : f - half;
   setWaterfallMarks([
-    { hz: mark, bw, kind: 'rtty-mark', label: 'M' },
-    { hz: space, bw, kind: 'rtty-space', label: 'S' },
+    // a mark's hz is its left edge: centre each box on its tone
+    { hz: mark - bw / 2, bw, kind: 'rtty-mark', label: 'M' },
+    { hz: space - bw / 2, bw, kind: 'rtty-space', label: 'S' },
   ]);
 }
 function waterfallClick(hz) {
