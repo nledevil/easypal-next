@@ -354,6 +354,10 @@ table.ft8-list tr.cq.worked-other td:last-child::after { content: 'new band'; bo
 .ft8-legend .cq-band { color: var(--ok); }
 .ft8-legend .cq-worked { color: var(--muted); }
 .ft8-legend .ft8-tag.dashed { border-style: dashed; }
+/* JT65's VHF pass: WSJT-X's flags after the message (f, d, a and the periods averaged). */
+table.ft8-list .ft8-flags { color: var(--muted); font-size: 11px; }
+table.ft8-list tr.cq.new-call .ft8-flags { font-weight: 400; }
+#jt65-vhf-opts { gap: 4px 12px; flex-wrap: wrap; }
 table.ft8-list tr.to-me td { background: color-mix(in srgb, var(--bad) 18%, transparent); }
 table.ft8-list tr.mine td { color: var(--muted); font-style: italic; }
 table.ft8-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, transparent); }

@@ -9,6 +9,11 @@
 //   {type:'config', proto, myCall, depth, clockOffset, rxHz, shorthand, submode}   proto 'ft8' | 'ft4' | 'jt65' | 'jt9';
 //                                            clockOffset: seconds added to Date.now(); rxHz, shorthand, submode
 //                                            ('A' | 'B' | 'C'): JT65/JT9 (jt.js)
+//                                            vhf: JT65's VHF features, null or {avg, deep, ap}; qsoProgress
+//                                            (WSJT-X's nQSOProgress, for AP)
+//   {type:'jtContext', myCall, hisCall, hisGrid, calls}   JT65 deep search and AP: the calls they use
+//                                            (calls: [[call, grid], ...], for WSJT-X's CALL3.TXT)
+//   {type:'clearAvg'}                        JT65: empty the average (WSJT-X's "Clear Avg") -> an 'avg' message
 //   {type:'txActive', on}                    we're transmitting: don't decode this period
 //   {type:'stop'}                            the receiver is off (another mode is active)
 //   {type:'ping', id, proto}                 -> result: 'ready' (the decoder has loaded)
@@ -16,7 +21,10 @@
 //   {type:'tones', id, text}                 -> result: JT65/JT9 {tones, sent, itype} or null (can't be sent)
 //   {type:'decodeFile', id, samples}         -> result: [{offset (s), list}] for each period of a recording
 // Messages out:
-//   {type:'decodes', proto, slot, list: [{freq, dt, snr, msg, ap}], ms, audioSeconds}
+//   {type:'decodes', proto, slot, list: [{freq, dt, snr, msg, ap, flags?, doubt?, nsum?}], ms, audioSeconds, avg?}
+//                                            avg: JT65 with averaging, {saved, nsum} (periods saved, and
+//                                            how many the last average took)
+//   {type:'avg', saved, nsum}                after clearAvg
 //   {type:'result', id, result} | {type:'error', id, message}
 import { HashCallBook, FT8History } from './vendor/ft8ts.js';
 import { onAir, decode } from './signal.js';
@@ -31,7 +39,15 @@ const jt = () => (jtModule ??= import('../../wasm/jt65.mjs').then((m) => m.defau
 
 const book = new HashCallBook();
 let history = new FT8History();   // FT8 only: last period's decodes, for a7 decoding
-const cfg = { proto: 'ft8', myCall: '', depth: 3, clockOffset: 0, rxHz: 0, shorthand: false, submode: 'A' };
+const cfg = { proto: 'ft8', myCall: '', depth: 3, clockOffset: 0, rxHz: 0, shorthand: false, submode: 'A', vhf: null, qsoProgress: 0 };
+let jtContext = '';         // the last JT65 context given to the module (JSON), and one waiting to be
+let jtContextNext = null;   // given before the next decode
+// JT65's VHF features for a decode: the context first, if it changed.
+function jtVhf(m) {
+  if (cfg.proto !== 'jt65' || !cfg.vhf) return {};
+  if (jtContextNext && jtContextNext !== jtContext) { m.context65(JSON.parse(jtContextNext)); jtContext = jtContextNext; }
+  return { vhf: cfg.vhf, qsoProgress: cfg.qsoProgress };
+}
 const P = () => PROTOCOLS[cfg.proto];
 
 // ---------------------------------------------------------------- live audio, with its times
@@ -101,21 +117,27 @@ function tick() {
 setInterval(tick, 100);
 
 async function decodeJt(p, s, out, real) {
-  let list = [];
+  let list = [], avg = null;
   const t1 = performance.now();
   try {
-    list = jtDecode(await jt(), out, p.id, { rxHz: cfg.rxHz, depth: cfg.depth, shorthand: cfg.shorthand, submode: cfg.submode });
+    const m = await jt();
+    list = jtDecode(m, out, p.id, { rxHz: cfg.rxHz, depth: cfg.depth, shorthand: cfg.shorthand, submode: cfg.submode, ...jtVhf(m), utc: s });
+    if (p.id === 'jt65' && cfg.vhf?.avg) avg = m.avgInfo65();
   } catch (err) {
     console.warn(`${p.name} decode failed:`, err);
   }
-  postMessage({ type: 'decodes', proto: p.id, slot: s, list: list.map(clean), ms: Math.round(performance.now() - t1), audioSeconds: real });
+  postMessage({ type: 'decodes', proto: p.id, slot: s, list: list.map(clean), ms: Math.round(performance.now() - t1), audioSeconds: real, ...(avg ? { avg } : {}) });
 }
 
-const clean = (d) => ({ freq: Math.round(d.freq), dt: Math.round(d.dt * 10) / 10, snr: Math.round(d.snr), msg: d.msg.trim(), ap: d.ap || 0 });
+const clean = (d) => ({
+  freq: Math.round(d.freq), dt: Math.round(d.dt * 10) / 10, snr: Math.round(d.snr), msg: d.msg.trim(), ap: d.ap || 0,
+  ...(d.flags ? { flags: d.flags, doubt: !!d.doubt, nsum: d.nsum } : {}),
+});
 
 // ---------------------------------------------------------------- requests
 // A recording: decode each period from its start (WSJT-X saves one file per period, so a saved
-// period decodes right; a longer recording may cut signals between pieces).
+// period decodes right; a longer recording may cut signals between pieces). JT65's VHF features
+// apply, but not averaging: the average belongs to the periods heard live.
 async function decodeFile({ samples }) {
   const p = P(), per = Math.round(SR * p.periodMs / 1000), win = Math.round(SR * p.windowMs / 1000), out = [];
   const fileBook = new HashCallBook();
@@ -124,7 +146,10 @@ async function decodeFile({ samples }) {
     let piece = samples.subarray(o, o + win);
     if (piece.length < SR * p.minAudioSec) break;
     if (piece.length < win) { const z = new Float32Array(win); z.set(piece); piece = z; }
-    const list = p.jt ? jtDecode(await jt(), piece, p.id, { rxHz: cfg.rxHz, depth: cfg.depth, shorthand: cfg.shorthand, submode: cfg.submode })
+    const list = p.jt ? await jt().then((m) => {
+      const v = jtVhf(m);
+      return jtDecode(m, piece, p.id, { rxHz: cfg.rxHz, depth: cfg.depth, shorthand: cfg.shorthand, submode: cfg.submode, ...v, ...(v.vhf ? { vhf: { ...v.vhf, avg: false } } : {}) });
+    })
       : decode(piece, { sampleRate: SR, depth: cfg.depth, hashCallBook: fileBook }, cfg.proto);
     out.push({ offset: Math.round((o / SR) * 10) / 10, list: list.map(clean) });
   }
@@ -158,7 +183,14 @@ globalThis.onmessage = (e) => {
       Object.assign(cfg, {
         myCall: msg.myCall ?? cfg.myCall, depth: msg.depth ?? cfg.depth, clockOffset: msg.clockOffset ?? cfg.clockOffset,
         rxHz: msg.rxHz ?? cfg.rxHz, shorthand: msg.shorthand ?? cfg.shorthand, submode: msg.submode ?? cfg.submode,
+        vhf: msg.vhf !== undefined ? msg.vhf : cfg.vhf, qsoProgress: msg.qsoProgress ?? cfg.qsoProgress,
       });
+      break;
+    case 'jtContext':
+      jtContextNext = JSON.stringify({ myCall: msg.myCall || '', hisCall: msg.hisCall || '', hisGrid: msg.hisGrid || '', calls: msg.calls || [] });
+      break;
+    case 'clearAvg':
+      jt().then((m) => { m.clearAvg65(); postMessage({ type: 'avg', ...m.avgInfo65() }); }, () => {});
       break;
     case 'txActive':
       txOn = !!msg.on;

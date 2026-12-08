@@ -1453,6 +1453,26 @@
   "APT check": "APT チェック",
   "IOC and LPM must match the station: almost all send IOC 576 at 120 lines a minute. The filter is fldigi's input filter. APT check listens for the APT tones beside fldigi, so a picture ends at the stop tone even through noise. Auto-centre moves the picture's margin to the left edge. Station names the saved pictures.": "IOC と LPM は局に合わせます：ほぼすべての局が IOC 576、毎分 120 ラインで送ります。フィルターは fldigi の入力フィルターです。APT チェックは fldigi と並んで APT トーンを聞くので、ノイズの中でも停止トーンで画像が終わります。自動センタリングは画像の余白を左端へ移します。局名は保存する画像の名前に使われます。",
   "Noise after the fax looked like a new picture to fldigi: not started, as no APT start tone or phasing lines came first.": "FAX の後のノイズが fldigi には新しい画像に見えました：先に APT 開始トーンも位相合わせラインもなかったので、開始しませんでした。",
-  "Kept {1} ({2} x {3}) in Received: ended at the APT stop tone, which fldigi's own check missed.": "{1}（{2} x {3}）を受信に保存しました：fldigi 自身のチェックが聞き逃した APT 停止トーンで終了しました。"
+  "Kept {1} ({2} x {3}) in Received: ended at the APT stop tone, which fldigi's own check missed.": "{1}（{2} x {3}）を受信に保存しました：fldigi 自身のチェックが聞き逃した APT 停止トーンで終了しました。",
+  "WSJT-X's VHF features for JT65: one more decoding pass at the RX frequency, which can average periods, search a list of likely messages and use a priori information. Off, as in WSJT-X, unless you need them (VHF, UHF, EME).": "JT65 用の WSJT-X の VHF 機能：RX 周波数でもう一度デコードを行い、複数の周期の平均化、ありそうなメッセージの一覧からの検索、事前情報（AP）の利用ができます。WSJT-X と同じく、必要なとき（VHF、UHF、EME）以外はオフです。",
+  "VHF features": "VHF 機能",
+  "Message averaging, as WSJT-X's: a message that doesn't decode is added to the same message heard in earlier periods (same odd or even minute, time and frequency), and the sum is decoded. Gets through a few dB weaker over several periods. Marked with the number of periods.": "WSJT-X と同じメッセージ平均化：デコードできなかったメッセージを、以前の周期で受けた同じメッセージ（同じ偶数・奇数の分、時刻、周波数）に加え、その合計をデコードします。複数の周期で数 dB 弱い信号まで届きます。周期の数が付きます。",
+  "Average": "平均化",
+  "Empty the average, as WSJT-X's Clear Avg: do it when the station you listen to changes": "WSJT-X の Clear Avg と同じく平均を空にします：聞いている局が変わったときに使ってください",
+  "Clear avg": "平均クリア",
+  "Deep search, as WSJT-X's: a message that doesn't decode is matched against a list of likely ones, made from the DX call and grid, your callsign and the calls heard here or in your log (WSJT-X uses its CALL3.TXT). Marked d with a quality digit; under 3 is doubtful.": "WSJT-X と同じディープサーチ：デコードできなかったメッセージを、DX のコールとグリッド、あなたのコールサイン、ここで受けた・ログにあるコールから作ったありそうなメッセージの一覧と照合します（WSJT-X は CALL3.TXT を使います）。d と品質の数字が付き、3 未満は疑わしいものです。",
+  "Deep search": "ディープサーチ",
+  "A priori decoding, as WSJT-X's: tries again with the parts of the message the QSO makes likely (CQ, your callsign, the DX call). Marked a with its type. More often wrong than a plain decode.": "WSJT-X と同じ事前情報（AP）デコード：QSO からありそうなメッセージの部分（CQ、あなたのコールサイン、DX のコール）を使って再試行します。a と種類の番号が付きます。通常のデコードより誤りが多くなります。",
+  "Average empty": "平均は空です",
+  "Average: {1} period": "平均：{1} 周期",
+  "Average: {1} periods": "平均：{1} 周期",
+  "{1} period saved": "{1} 周期を保存",
+  "{1} periods saved": "{1} 周期を保存",
+  "AP decoding, from the average of several periods (the last digit): more often wrong than a plain decode.": "複数の周期の平均からの AP デコード（最後の数字）：通常のデコードより誤りが多くなります。",
+  "AP decoding (the digit: which likely message it was matched to): more often wrong than a plain decode.": "AP デコード（数字：照合したありそうなメッセージの種類）：通常のデコードより誤りが多くなります。",
+  "Deep search, from the average of several periods (the last digit): matched against a list of likely messages; the first digit is its quality, under 3 doubtful.": "複数の周期の平均からのディープサーチ（最後の数字）：ありそうなメッセージの一覧と照合。最初の数字は品質で、3 未満は疑わしいものです。",
+  "Deep search: matched against a list of likely messages; the digit is its quality, 0 to 9, under 3 doubtful.": "ディープサーチ：ありそうなメッセージの一覧と照合。数字は品質（0〜9）で、3 未満は疑わしいものです。",
+  "Decoded from the average of several periods (the digit; * for 10 or more).": "複数の周期の平均からデコード（数字。10 以上は *）。",
+  "Decoded by the VHF pass.": "VHF パスでデコード。"
  }
 }

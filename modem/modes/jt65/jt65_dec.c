@@ -11,15 +11,26 @@
  *                               soft symbols into the KV-style soft Reed-Solomon decoder
  *   subtract65.f90              subtracting a decoded signal before the next pass
  *   sh65.f90, sh65snr.f90       the shorthand messages RO, RRR and 73
+ *   avg65 (jt65_decode.f90), hint65.f90, lorentzian.f90, fchisq0.f90, and the VHF parts of
+ *   sync65, decode65a and extract   the VHF features (below)
  *
  * The Reed-Solomon soft decoder itself is WSJT-X's C (lib/ftrsd/ftrsdap.c with Phil Karn's
  * codec, compiled unchanged); getpp_(), which it calls back, is ported here from extract.f90.
  *
- * Like WSJT-X on HF (no "VHF features"): no message averaging, no deep search (hint65, which
- * needs CALL3.TXT), no a priori decoding. The shorthand option (WSJT-X's "Sh", a VHF feature)
+ * The HF passes decode as WSJT-X does on HF (no "VHF features"): no message averaging, no deep
+ * search, no a priori decoding. The shorthand option (WSJT-X's "Sh", a VHF feature)
  * adds what WSJT-X's VHF decoder does for them: messages with the inverted sync ("OOO") are
  * decoded, and a shorthand RO, RRR or 73 is looked for at the RX frequency (sh65), checked
  * after the passes rather than as one more candidate.
+ *
+ * VHF features (o->vhf; WSJT-X's "Enable VHF and submode features", jt65_decode.f90 with bVHF):
+ * one more pass after the HF ones, on the minute as received, as WSJT-X's VHF decoder: the
+ * strongest sync at the RX frequency (sync65's VHF mode), the Lorentzian width of the spectrum
+ * there (lorentzian.f90) for B's and C's smoothing (decode65a.f90's loop), a priori decoding
+ * (extract.f90's AP passes, o->ap), the deep search (hint65.f90, o->deep: a list of likely
+ * messages, from jt65_set_context's calls instead of CALL3.TXT), and message averaging (avg65 of
+ * jt65_decode.f90, o->avg). See vhf_pass for where it differs from WSJT-X. With o->vhf 0 the
+ * decoder is the HF one, unchanged.
  *
  * JT65B and JT65C (o->mode65 2 and 4, WSJT-X's mode65 = 2**nsubmode) are decoded as WSJT-X's
  * decoder does them when its VHF features are off: the same sync search; afc65b looks 2 or 4 times
@@ -227,22 +238,24 @@ static void xcor(int ipk, int nsteps, int nsym, int lag1, int lag2, float *ccf, 
     }
 }
 
-static void sync65(int nfa, int nfb, int nqsym, candidate *ca, int *ncand, int nrobust)
+/* bvhf: WSJT-X's VHF decoder, which takes only the strongest sync of all (if over thresh0), with no
+ * slope removed (so ccfblue keeps its own scale) and the sync in dB, db(ccfred) - 16. */
+static void sync65(int nfa, int nfb, int nqsym, candidate *ca, int *ncand, int nrobust, int bvhf)
 {
     static float ccfred[NSZ + 2];
     const int lag1 = -32, lag2 = 82, nsym = 126;
     float ccfblue[82 + 32 + 1], ccf0, flip, ccfmax = 0;
     float df = 12000.0f / NFFT;
-    int ia = (int)lroundf(nfa / df), ib = (int)lroundf(nfb / df), lagpk0 = 0, lagpk = 0;
+    int ia = (int)lroundf(nfa / df), ib = (int)lroundf(nfb / df), lagpk0 = 0, lagpk = 0, ipk = 0;
     if (ia < 2) ia = 2;
     if (ib > NSZ - 1) ib = NSZ - 1;
     *ncand = 0;
     memset(ccfred, 0, sizeof ccfred);
     for (int i = ia; i <= ib; i++) {
         xcor(i, nqsym, nsym, lag1, lag2, ccfblue, &ccf0, &lagpk0, &flip, nrobust);
-        slope(ccfblue, lag2 - lag1 + 1, lagpk0 - lag1 + 1.0f);
+        if (!bvhf) slope(ccfblue, lag2 - lag1 + 1, lagpk0 - lag1 + 1.0f);
         ccfred[i] = ccfblue[lagpk0 - lag1];
-        if (ccfred[i] > ccfmax) ccfmax = ccfred[i];
+        if (ccfred[i] > ccfmax) { ccfmax = ccfred[i]; ipk = i; }
     }
     float xmed = jt_pctile(&ccfred[ia], ib - ia + 1, 35);
     for (int i = ia; i <= ib; i++) ccfred[i] -= xmed;
@@ -250,10 +263,12 @@ static void sync65(int nfa, int nfb, int nqsym, candidate *ca, int *ncand, int n
     ccfred[ib + 1] = ccfred[ib];
     for (int i = ia; i <= ib; i++) {
         float freq = i * df;
-        if (ccfred[i] >= thresh0 && ccfred[i] > ccfred[i - 1] && ccfred[i] > ccfred[i + 1]) {
+        int itry = bvhf ? (i == ipk && ccfmax >= thresh0)
+                        : (ccfred[i] >= thresh0 && ccfred[i] > ccfred[i - 1] && ccfred[i] > ccfred[i + 1]);
+        if (itry) {
             candidate *c = &ca[(*ncand)++];
             xcor(i, nqsym, nsym, lag1, lag2, ccfblue, &ccf0, &lagpk, &flip, nrobust);
-            slope(ccfblue, lag2 - lag1 + 1, lagpk - lag1 + 1.0f);
+            if (!bvhf) slope(ccfblue, lag2 - lag1 + 1, lagpk - lag1 + 1.0f);
             float xlag = (float)lagpk, dx2;
             if (lagpk > lag1 && lagpk < lag2) {
                 /* As in sync65.f90: the middle point is ccfmax (the best of all frequencies). */
@@ -263,7 +278,7 @@ static void sync65(int nfa, int nfb, int nqsym, candidate *ca, int *ncand, int n
             c->freq = freq;
             c->dt = xlag * 1024.0f / 11025.0f;
             c->flip = flip;
-            c->sync = ccfred[i];
+            c->sync = bvhf ? jt_db(ccfred[i]) - 16.0f : ccfred[i];
         }
         if (*ncand == MAXCAND) break;
     }
@@ -553,11 +568,200 @@ void getpp_(int workdat[], float *p)
     *p = psum / 63.0f;
 }
 
-/* s3(64,63), normalised in place. nft: 0 no decode, 1 decoded. */
-static void extract(float *s3, int nadd, int ntrials, int naggressive, int *ncount, int *nhist,
+/* ---------------------------------------------------------------- VHF features: the context
+ * What WSJT-X's VHF decoder knows besides the audio: mycall, the DX's call and grid (its Tx
+ * boxes), and CALL3.TXT for the deep search. vhf_on is set only while the VHF pass runs, so the
+ * HF passes decode exactly as without VHF features. */
+#define MAXCALLS 10000
+#define MAXRPT 63
+static struct {
+    int on, ap, deep, qso_progress;
+    char mycall[7], hiscall[7], hisgrid[5];
+    int ncalls;
+    char (*call2)[7];
+    char (*grid2)[5];
+    int apsymbols[8][12];     /* apsymbols(7,12) of extract.f90, 1-based in the type */
+    int hint_dirty;
+} vhf;
+
+static void rs_encode(const int *dgen, int *sent);
+
+/* packmsg of a message, or -1s unless it is a standard one (itype 1), as extract.f90. */
+static void ap_pack(const char *msg, int ap[12])
+{
+    int itype;
+    jt_packmsg(msg, ap, &itype);
+    if (itype != 1) for (int i = 0; i < 12; i++) ap[i] = -1;
+}
+
+/* extract.f90's apsymbols, made when the calls change:
+ *   1 CQ ??? ???   2 MyCall ??? ???   3 MyCall DxCall ???   4 MyCall DxCall RRR
+ *   5 MyCall DxCall 73   6 MyCall DxCall DxGrid   7 CQ DxCall DxGrid */
+static void ap_setup(void)
+{
+    int ap[12];
+    char m[64];
+    for (int t = 0; t < 8; t++) for (int i = 0; i < 12; i++) vhf.apsymbols[t][i] = -1;
+    vhf.apsymbols[1][0] = 62; vhf.apsymbols[1][1] = 32; vhf.apsymbols[1][2] = 32; vhf.apsymbols[1][3] = 49;
+    if (!vhf.mycall[0]) return;
+    snprintf(m, sizeof m, "%s %s RRR", vhf.mycall, vhf.mycall);
+    ap_pack(m, ap);
+    for (int i = 0; i < 4; i++) vhf.apsymbols[2][i] = ap[i];
+    if (!vhf.hiscall[0]) return;
+    snprintf(m, sizeof m, "%s %s RRR", vhf.mycall, vhf.hiscall);
+    ap_pack(m, ap);
+    for (int i = 0; i < 9; i++) vhf.apsymbols[3][i] = ap[i];
+    for (int i = 0; i < 12; i++) vhf.apsymbols[4][i] = ap[i];
+    snprintf(m, sizeof m, "%s %s 73", vhf.mycall, vhf.hiscall);
+    ap_pack(m, ap);
+    for (int i = 0; i < 12; i++) vhf.apsymbols[5][i] = ap[i];
+    if (strlen(vhf.hisgrid) == 4) {
+        snprintf(m, sizeof m, "%s %s %s", vhf.mycall, vhf.hiscall, vhf.hisgrid);
+        ap_pack(m, ap);
+        for (int i = 0; i < 12; i++) vhf.apsymbols[6][i] = ap[i];
+        snprintf(m, sizeof m, "CQ %s %s", vhf.hiscall, vhf.hisgrid);
+        ap_pack(m, ap);
+        for (int i = 0; i < 12; i++) vhf.apsymbols[7][i] = ap[i];
+    }
+}
+
+/* Up to 6 characters, upper case, from s up to a blank, comma or the end: character*6 as WSJT-X. */
+static void field6(char *dst, int n, const char **s)
+{
+    int k = 0;
+    while (**s == ' ' || **s == ',' || **s == '\t') (*s)++;
+    while (**s && **s != ' ' && **s != ',' && **s != '\t' && **s != '\n' && **s != '\r') {
+        if (k < n) { char c = **s; dst[k++] = (c >= 'a' && c <= 'z') ? c - 32 : c; }
+        (*s)++;
+    }
+    dst[k] = 0;
+}
+
+void jt65_set_context(const char *mycall, const char *hiscall, const char *hisgrid, const char *calls)
+{
+    const char *p;
+    if (!vhf.call2) { vhf.call2 = calloc(MAXCALLS, 7); vhf.grid2 = calloc(MAXCALLS, 5); }
+    p = mycall ? mycall : ""; field6(vhf.mycall, 6, &p);
+    p = hiscall ? hiscall : ""; field6(vhf.hiscall, 6, &p);
+    p = hisgrid ? hisgrid : ""; field6(vhf.hisgrid, 4, &p);
+    vhf.ncalls = 0;
+    for (p = calls ? calls : ""; *p && vhf.ncalls < MAXCALLS;) {
+        char c[7], g[5];
+        field6(c, 6, &p);
+        while (*p == ' ' || *p == ',' || *p == '\t') p++;
+        g[0] = 0;
+        if (*p && *p != '\n' && *p != '\r') field6(g, 4, &p);
+        while (*p && *p != '\n') p++;
+        if (*p == '\n') p++;
+        if (strlen(c) >= 3) { strcpy(vhf.call2[vhf.ncalls], c); strcpy(vhf.grid2[vhf.ncalls], g); vhf.ncalls++; }
+    }
+    ap_setup();
+    vhf.hint_dirty = 1;
+}
+
+/* ---------------------------------------------------------------- hint65 (deep search)
+ * hint65.f90: the symbol spectra matched against every message of a list, the best taken if it
+ * stands out enough from the second best. WSJT-X's list is made from CALL3.TXT (for each call
+ * "MYCALL CALL GRID" and "CQ CALL GRID") and the DX's call (its grid, CQ, and the 63 reports
+ * from -01 to R-30, RO, RRR and 73), led by a dummy free text. Here jt65_set_context's calls
+ * stand in for CALL3.TXT; a call with no grid makes "MYCALL CALL" and "CQ CALL". */
+static int hint_nused;
+static char (*hint_msg)[23];
+static unsigned char (*hint_sym2)[63];
+
+static void hint_add(const char *msg0)
+{
+    char msg[23];
+    int dgen[12], sym[63], itype;
+    snprintf(msg, sizeof msg, "%-22.22s", msg0);
+    jt_fmtmsg(msg);
+    int n = (int)strlen(msg);
+    while (n > 0 && msg[n - 1] == ' ') msg[--n] = 0;
+    jt_packmsg(msg, dgen, &itype);
+    rs_encode(dgen, sym);           /* sym_rev */
+    interleave63(sym, 1);
+    graycode65(sym, 63, 1);         /* graycode(sym_rev,63,1,sym_rev): the channel symbols */
+    for (int j = 0; j < 63; j++) hint_sym2[hint_nused][j] = (unsigned char)sym[j];
+    strcpy(hint_msg[hint_nused], msg);
+    hint_nused++;
+}
+
+static void hint_setup(void)
+{
+    static const char *rpt[MAXRPT] = {
+        "-01","-02","-03","-04","-05","-06","-07","-08","-09","-10","-11","-12","-13","-14","-15",
+        "-16","-17","-18","-19","-20","-21","-22","-23","-24","-25","-26","-27","-28","-29","-30",
+        "R-01","R-02","R-03","R-04","R-05","R-06","R-07","R-08","R-09","R-10","R-11","R-12","R-13","R-14","R-15",
+        "R-16","R-17","R-18","R-19","R-20","R-21","R-22","R-23","R-24","R-25","R-26","R-27","R-28","R-29","R-30",
+        "RO","RRR","73" };
+    char m[64];
+    const int maxmsg = 2 * MAXCALLS + 2 + MAXRPT;
+    if (!hint_msg) { hint_msg = malloc((size_t)maxmsg * 23); hint_sym2 = malloc((size_t)maxmsg * 63); }
+    hint_nused = 0;
+    hint_add("0123456789ABC");
+    /* Messages to mycall only if there is one (WSJT-X would pack " CALL GRID", which is another
+     * message); a call with no grid leaves it out ("MYCALL CALL"). */
+    const char *me = vhf.mycall;
+    if (vhf.hiscall[0] || vhf.hisgrid[0]) {
+        if (me[0]) { snprintf(m, sizeof m, "%s %s %s", me, vhf.hiscall, vhf.hisgrid); hint_add(m); }
+        snprintf(m, sizeof m, "CQ %s %s", vhf.hiscall, vhf.hisgrid); hint_add(m);
+        if (me[0]) for (int r = 0; r < MAXRPT; r++) { snprintf(m, sizeof m, "%s %s %s", me, vhf.hiscall, rpt[r]); hint_add(m); }
+    }
+    for (int i = 0; i < vhf.ncalls; i++) {
+        if (strcmp(vhf.call2[i], vhf.hiscall) == 0) continue;   /* already there, with its reports */
+        if (me[0]) { snprintf(m, sizeof m, "%s %s %s", me, vhf.call2[i], vhf.grid2[i]); hint_add(m); }
+        snprintf(m, sizeof m, "CQ %s %s", vhf.call2[i], vhf.grid2[i]); hint_add(m);
+    }
+    vhf.hint_dirty = 0;
+}
+
+static void hint65(const float *s3, const int *mrs, const int *mrs2, int nadd, int nflip, float *qual,
+                   char decoded[23])
+{
+    if (vhf.hint_dirty || !hint_msg) hint_setup();
+    float ref0 = 0, u1 = -99.0f, u2 = -99.0f;
+    for (int j = 1; j <= 63; j++) ref0 += s3[(j - 1) * 64 + mrs[j - 1]];
+    int ipk = 0;
+    const char *msg00 = "";
+    for (int k = 1; k <= hint_nused; k++) {
+        /* hint65.f90 skips k = 2..64 for nflip < 0: the DX's messages in WSJT-X's list (which has
+         * the DX's call, grid and 63 reports there) */
+        if (k >= 2 && k <= 64 && nflip < 0) continue;
+        const char *mk = hint_msg[k - 1];
+        if (nflip > 0 || strncmp(mk, "CQ ", 3) != 0) {
+            float psum = 0, ref = ref0;
+            for (int j = 1; j <= 63; j++) {
+                int i = hint_sym2[k - 1][j - 1] + 1;
+                psum += s3[(j - 1) * 64 + i - 1];
+                if (i == mrs[j - 1] + 1) ref = ref - s3[(j - 1) * 64 + i - 1] + s3[(j - 1) * 64 + mrs2[j - 1]];
+            }
+            float p = psum / ref;
+            if (p > u1) {
+                if (strcmp(mk, msg00) != 0) u2 = u1;
+                u1 = p;
+                ipk = k;
+                msg00 = mk;
+            }
+            if (strcmp(mk, msg00) != 0 && p > u2) u2 = p;
+        }
+    }
+    decoded[0] = 0;
+    float bias = fmaxf(1.12f * u2, 0.35f);
+    if (nadd >= 4) bias = fmaxf(1.08f * u2, 0.45f);
+    if (nadd >= 8) bias = fmaxf(1.04f * u2, 0.60f);
+    *qual = 100.0f * (u1 - bias);
+    if (*qual >= 1.0f && ipk > 0) strcpy(decoded, hint_msg[ipk - 1]);
+}
+
+/* s3(64,63), normalised in place. nft: 0 no decode, 1 decoded, 1 + 4 x the AP type with AP, 2 by
+ * the deep search (extract.f90). AP and deep search only while the VHF pass runs (vhf.on). */
+static void extract(float *s3, int nadd, int ntrials, int naggressive, int nflip, int *ncount, int *nhist,
                     char decoded[23], int *ltext, int *nft, float *qual)
 {
-    int mrsym[63], mr2sym[63], mrprob[63], mr2prob[63], ap[12], dat4[12], tmp[63];
+    static const int nappasses[6] = { 3, 4, 2, 3, 3, 4 };
+    static const int naptypes[6][4] = { { 1, 2, 6, 0 }, { 2, 3, 6, 7 }, { 2, 3, 0, 0 }, { 3, 4, 5, 0 },
+                                        { 3, 4, 5, 0 }, { 2, 3, 4, 5 } };
+    int mrsym[63], mr2sym[63], mrprob[63], mr2prob[63], ap[12], dat4[12], tmp[63], mrs[63], mrs2[63];
     int ntest, nlow, ipk = 1, nfail = 0, ntry = 0, nhard = 0;
     const int nbirdie = 20, npct = 50;
     const float afac1 = 1.1f;
@@ -576,6 +780,8 @@ static void extract(float *s3, int nadd, int ntrials, int naggressive, int *ncou
         for (int j = 1; j <= 63; j++) s3[(j - 1) * 64 + ipk - 1] = base;
         if (nfail > 30) { decoded[0] = 0; *ncount = -1; return; }
     }
+    memcpy(mrs, mrsym, sizeof mrs);
+    memcpy(mrs2, mr2sym, sizeof mrs2);
     graycode65(mrsym, 63, -1);
     interleave63(mrsym, -1);
     interleave63(mrprob, -1);
@@ -583,17 +789,37 @@ static void extract(float *s3, int nadd, int ntrials, int naggressive, int *ncou
     interleave63(mr2sym, -1);
     interleave63(mr2prob, -1);
 
-    for (int i = 0; i < 12; i++) ap[i] = -1;   /* no a priori decoding (a VHF feature in WSJT-X) */
-    memset(param, 0, sizeof param);
-    ftrsdap_(mrsym, mrprob, mr2sym, mr2prob, ap, &ntrials, correct_, param, &ntry);
-    nhard = param[1];
-    float rtt = 0.001f * param[4];
-    int ntotal = param[5];
-    *qual = 0.001f * param[7];
-    int nd0 = 81;
-    float r0 = 0.87f;
-    if (naggressive == 10) { nd0 = 83; r0 = 0.90f; }
-    if (ntotal <= nd0 && rtt <= r0) *nft = 1;
+    int npass = 1;   /* AP decoding off, as on HF */
+    int qp = vhf.qso_progress < 0 ? 0 : vhf.qso_progress > 5 ? 5 : vhf.qso_progress;
+    if (vhf.on && vhf.ap && vhf.mycall[0]) npass = 1 + nappasses[qp];
+    for (int ipass = 1; ipass <= npass; ipass++) {
+        int ntype = 0, nap = 0;
+        for (int i = 0; i < 12; i++) ap[i] = -1;
+        if (ipass > 1) {
+            ntype = naptypes[qp][ipass - 2];
+            if (ntype > 0) for (int i = 0; i < 12; i++) { ap[i] = vhf.apsymbols[ntype][i]; if (ap[i] >= 0) nap++; }
+            if (nap == 0) continue;   /* don't bother if all ap symbols are -1 */
+        }
+        memset(param, 0, sizeof param);
+        ftrsdap_(mrsym, mrprob, mr2sym, mr2prob, ap, &ntrials, correct_, param, &ntry);
+        nhard = param[1];
+        float rtt = 0.001f * param[4];
+        int ntotal = param[5];
+        *qual = 0.001f * param[7];
+        int nd0 = 81;
+        float r0 = 0.87f;
+        if (naggressive == 10) { nd0 = 83; r0 = 0.90f; }
+        if (ntotal <= nd0 && rtt <= r0) *nft = 1 + (ntype << 2);
+        if (*nft > 0) break;
+    }
+    if (*nft == 0 && vhf.on && vhf.deep) {
+        float qmin = 2.0f - 0.1f * naggressive;
+        hint65(s3, mrs, mrs2, nadd, nflip, qual, decoded);
+        if (*qual >= qmin && decoded[0]) { *nft = 2; *ncount = 0; }
+        else decoded[0] = 0;
+        *ltext = 0;
+        return;
+    }
 
     *ncount = -1;
     decoded[0] = 0;
@@ -616,12 +842,12 @@ static void decode65b(const float *s2, int nflip, int nadd, int ntrials, int nag
                       int *nhist, char decoded[23])
 {
     static float s3[64 * 63];
-    int ncount, ltext;
+    int ncount = -1, ltext = 0;
     for (int j = 1; j <= 63; j++) {
         int k = nflip < 0 ? mdat2[j] : mdat[j];
         for (int i = 1; i <= 64; i++) s3[(j - 1) * 64 + i - 1] = s2[(k - 1) * 66 + (i + 2) - 1];
     }
-    extract(s3, nadd, ntrials, naggressive, &ncount, nhist, decoded, &ltext, nft, qual);
+    extract(s3, nadd, ntrials, naggressive, nflip, &ncount, nhist, decoded, &ltext, nft, qual);
     if (strncmp(decoded, "000AAA ", 7) == 0) ncount = -1;
     if (strncmp(decoded, "0L6MWK ", 7) == 0) ncount = -1;
     if (nflip < 0 && ltext) ncount = -1;
@@ -634,10 +860,13 @@ static float complex *c5x_;  /* c5x(NMAX/32) */
 
 static float complex *cx1_;  /* cx1(NMAX/8): JT65C's second downconversion, 355.3 Hz up */
 
+static float vhf_width;   /* jt65_mod's width: the Lorentzian fitted in the VHF pass, Hz (0 on HF) */
+
 static void decode65a(const float *dd, int npts, int *newdat, float f0, int nflip, int mode65, int ntrials,
                       int naggressive, float *sync2, float *a, float *dt, int *nft, float *qual, int *nhist,
-                      char decoded[23])
+                      int *nsmo, char decoded[23])
 {
+    *nsmo = 0;
     static float s2[66 * 126];
     static float complex c5a[512];
     int n5, n6;
@@ -674,17 +903,62 @@ static void decode65a(const float *dd, int npts, int *newdat, float f0, int nfli
             S1(jj, k) = crealf(c5a[i - 1]) * crealf(c5a[i - 1]) + cimagf(c5a[i - 1]) * cimagf(c5a[i - 1]);
         }
     }
-    /* No smoothing: minsmo = maxsmo = 0 for JT65A; for B and C width = 0 without VHF features, so
-     * ismo runs -1..0, both without smoothing, the same decode twice (see the top). */
+    /* HF (no VHF features): no smoothing. minsmo = maxsmo = 0 for JT65A; for B and C width = 0
+     * without VHF features, so ismo runs -1..0, both without smoothing, the same decode twice (see
+     * the top). In the VHF pass, decode65a.f90's loop: for B and C the spectra are smoothed more
+     * at each step, from about the Lorentzian width of the signal (vhf_width) to twice that, while
+     * the soft decoder's quality improves; a Reed-Solomon decode ends it, deep-search decodes keep
+     * the best. */
     const float df = 1378.125f / nfft;
-    for (int i = 1; i <= 66; i++) {
-        int jj = i;
-        if (mode65 == 2) jj = 2 * i - 1;
-        if (mode65 == 4) jj = (int)lroundf((4 * (i - 1) * df - 355.297852f) / df) + 1;
-        for (int k = 1; k <= 126; k++) s2[(k - 1) * 66 + i - 1] = S1(jj, k);
+    int minsmo = 0, maxsmo = 0, nn = 0, nftbest = 0, nsmobest = 0;
+    float qualbest = 0, qual0 = -1.e30f;
+    char decoded_best[23] = "";
+    if (vhf.on && mode65 >= 2) {
+        minsmo = (int)lroundf(vhf_width / df) - 1;
+        maxsmo = 2 * (int)lroundf(vhf_width / df);
     }
-    decode65b(s2, nflip, 0, ntrials, naggressive, nft, qual, nhist, decoded);
-    if (*nft == 1) param[9] = 0;
+    *nsmo = 0;
+    for (int ismo = minsmo; ismo <= maxsmo; ismo++) {
+        if (ismo > 0) {
+            for (int k = 1; k <= 126; k++) {
+                smo121(&S1(-255, k), 512);
+                if (k == 1) nn++;
+                if (nn >= 4) {
+                    smo121(&S1(-255, k), 512);
+                    if (k == 1) nn++;
+                }
+            }
+        }
+        for (int i = 1; i <= 66; i++) {
+            int jj = i;
+            if (mode65 == 2) jj = 2 * i - 1;
+            if (mode65 == 4) jj = (int)lroundf((4 * (i - 1) * df - 355.297852f) / df) + 1;
+            for (int k = 1; k <= 126; k++) s2[(k - 1) * 66 + i - 1] = S1(jj, k);
+        }
+        decode65b(s2, nflip, vhf.on ? ismo : 0, ntrials, naggressive, nft, qual, nhist, decoded);
+        if (!vhf.on) { if (*nft == 1) param[9] = 0; return; }
+        if (*nft == 1 || *nft > 2) {   /* any Reed-Solomon decode, with AP or not (nft 1 + 4 x type) */
+            *nsmo = ismo;
+            param[9] = ismo;
+            break;
+        } else if (*nft == 2) {
+            if (*qual > qualbest) {
+                strcpy(decoded_best, decoded);
+                qualbest = *qual;
+                nsmobest = ismo;
+                nftbest = *nft;
+            }
+        }
+        if (*qual < qual0) break;
+        qual0 = *qual;
+    }
+    if (nftbest == 2 && *nft != 1 && *nft <= 2) {
+        strcpy(decoded, decoded_best);
+        *qual = qualbest;
+        *nsmo = nsmobest;
+        param[9] = nsmobest;
+        *nft = 2;
+    }
 }
 
 /* ---------------------------------------------------------------- subtract65 */
@@ -865,6 +1139,278 @@ static void sh65(const float complex *cx, int n5, int mode65, int ntol, float *x
 #undef SSH
 }
 
+/* ---------------------------------------------------------------- lorentzian, fchisq0 */
+static float fchisq0(const float *y, int npts, const float *a)
+{
+    float chisq = 0;
+    for (int i = 1; i <= npts; i++) {
+        float x = (float)i, z = (x - a[2]) / (0.5f * a[3]), yfit = a[0];
+        if (fabsf(z) < 3.0f) yfit = a[0] + a[1] * (1.0f / (1.0f + z * z) - 0.1f);
+        chisq += (y[i - 1] - yfit) * (y[i - 1] - yfit);
+    }
+    return chisq;
+}
+
+/* lorentzian.f90: a(0) baseline, a(1) amplitude, a(2) x0, a(3) width (in bins of y), a(4) chisqr. */
+static void lorentzian(const float *y, int npts, float a[5])
+{
+    float deltaa[4] = { 0.1f, 0.1f, 1.0f, 1.0f };
+    float ymax = -1.e30f, width;
+    int ipk = 1;
+    for (int i = 0; i < 5; i++) a[i] = 0;
+    for (int i = 1; i <= npts; i++) if (y[i - 1] > ymax) { ymax = y[i - 1]; ipk = i; }
+    float base = 0;
+    for (int i = 1; i <= 20; i++) base += y[i - 1] + y[npts - 20 + i - 1];
+    base /= 40.0f;
+    float stest = ymax - 0.5f * (ymax - base), ssum = y[ipk - 1];
+    for (int i = 1; i <= 50; i++) { if (ipk + i > npts || y[ipk + i - 1] < stest) break; ssum += y[ipk + i - 1]; }
+    for (int i = 1; i <= 50; i++) { if (ipk - i < 1 || y[ipk - i - 1] < stest) break; ssum += y[ipk - i - 1]; }
+    float ww = ssum / y[ipk - 1];
+    width = 2;
+    float t = ww * ww - 5.67f;
+    if (t > 0.0f) width = sqrtf(t);
+    a[0] = base; a[1] = ymax - base; a[2] = (float)ipk; a[3] = width;
+    float chisqr = 0, chisqr0 = 1.e6f;
+    for (int iter = 1; iter <= 5; iter++) {
+        for (int j = 0; j < 4; j++) {
+            float chisq1 = fchisq0(y, npts, a), chisq2, chisq3, fn = 0, delta = deltaa[j];
+            int guard = 0;
+            do { a[j] += delta; chisq2 = fchisq0(y, npts, a); } while (chisq2 == chisq1 && ++guard < 1000);
+            if (chisq2 > chisq1) {
+                delta = -delta;
+                a[j] += delta;
+                float tmp = chisq1; chisq1 = chisq2; chisq2 = tmp;
+            }
+            for (guard = 0;; guard++) {
+                fn += 1.0f;
+                a[j] += delta;
+                chisq3 = fchisq0(y, npts, a);
+                if (chisq3 < chisq2 && guard < 1000) { chisq1 = chisq2; chisq2 = chisq3; } else break;
+            }
+            delta = delta * (1.0f / (1.0f + (chisq1 - chisq2) / (chisq3 - chisq2)) + 0.5f);
+            a[j] -= delta;
+            deltaa[j] = deltaa[j] * fn / 3.0f;
+        }
+        chisqr = fchisq0(y, npts, a);
+        if (chisqr / chisqr0 > 0.99f) break;
+        chisqr0 = chisqr;
+    }
+    a[4] = chisqr;
+}
+
+/* ---------------------------------------------------------------- avg65 (message averaging)
+ * avg65 of jt65_decode.f90: each period's symbol spectra s1 (after decode65a's DF, drift and DT
+ * fit) are saved, up to 64; those of the same odd/even period, DT within 0.2 s, frequency within
+ * ntol and the same sync (normal or OOO) are added and decoded again (extract: Reed-Solomon, AP
+ * and the deep search as set). */
+#define MAXAVE 64
+static struct {
+    int first, clear;
+    int iutc[MAXAVE], nfsave[MAXAVE], nflipsave[MAXAVE];
+    float dtsave[MAXAVE], syncsave[MAXAVE];
+    float *s1save;       /* s1save(-255:256,126,MAXAVE) */
+    int nsum_last;
+    int nsave, nutc0, nfreq0;
+} av = { 1, 1, { 0 }, { 0 }, { 0 }, { 0 }, { 0 }, NULL, 0, 0, -999, -999 };
+
+void jt65_clear_avg(void) { av.clear = 1; av.nsave = 0; av.nsum_last = 0; for (int i = 0; i < MAXAVE; i++) av.iutc[i] = -1; }
+
+void jt65_avg_info(int *nsaved, int *nsum)
+{
+    int n = 0;
+    if (!av.first && !av.clear) for (int i = 0; i < MAXAVE && av.iutc[i] >= 0; i++) n++;
+    *nsaved = n;
+    *nsum = av.nsum_last;
+}
+
+static void avg65(int nutc, int nsave, float snrsync, float dtxx, int nflip, int nfreq, int mode65, int ntol,
+                  int ntrials, int naggressive, int *nftt, char avemsg[23], float *qave, int *nsum, int *nsmo)
+{
+    static float s1b[512 * 126], s2[66 * 126], s3c[64 * 63];
+    const float dtdiff = 0.2f;
+    char deepbest[23] = "";
+    int nfttbest = 0, nsmobest = 0, nhist, ncount, ltext;
+    float qualbest = 0, qual = 0;
+    if (!av.s1save) av.s1save = malloc(sizeof(float) * 512 * 126 * MAXAVE);
+    if (av.first || av.clear) {
+        for (int i = 0; i < MAXAVE; i++) { av.iutc[i] = -1; av.nfsave[i] = 0; }
+        nsave = 1;
+        av.nsave = 1;
+        av.first = 0;
+        av.clear = 0;
+    }
+    *nftt = 0;
+    avemsg[0] = 0;
+    int saved = 0;
+    for (int i = 0; i < MAXAVE; i++) {
+        if (av.iutc[i] < 0) break;
+        if (nutc == av.iutc[i] && abs(nfreq - av.nfsave[i]) <= ntol) { saved = 1; break; }
+    }
+    if (!saved) {   /* save data for message averaging */
+        int k = nsave - 1;
+        av.iutc[k] = nutc;
+        av.syncsave[k] = snrsync;
+        av.dtsave[k] = dtxx;
+        av.nfsave[k] = nfreq;
+        av.nflipsave[k] = nflip;
+        memcpy(av.s1save + (size_t)k * 512 * 126, s1_, sizeof(float) * 512 * 126);
+    }
+    *nsum = 0;
+    memset(s1b, 0, sizeof s1b);
+    for (int i = 0; i < MAXAVE; i++) {   /* consider all saved spectra */
+        if (av.iutc[i] < 0) break;
+        if ((av.iutc[i] & 1) != (nutc & 1)) continue;         /* only the same (odd/even) sequence */
+        if (fabsf(dtxx - av.dtsave[i]) > dtdiff) continue;    /* DT must match */
+        if (abs(nfreq - av.nfsave[i]) > ntol) continue;       /* frequency must match */
+        if (av.nflipsave[i] == 0) continue;                    /* no sync */
+        if (nflip != av.nflipsave[i]) continue;                /* sync type must match */
+        const float *src = av.s1save + (size_t)i * 512 * 126;
+        for (int k = 0; k < 512 * 126; k++) s1b[k] += src[k];
+        (*nsum)++;
+    }
+    av.nsum_last = *nsum;
+    if (*nsum < 2) return;
+
+    const float df = 1378.125f / 512.0f;
+    int minsmo = 0, maxsmo = 0, nn = 0;
+    if (mode65 >= 2) { minsmo = (int)lroundf(vhf_width / df); maxsmo = 2 * minsmo; }
+#define S1B(jj, k) s1b[((k) - 1) * 512 + (jj) + 255]
+    for (int ismo = minsmo; ismo <= maxsmo; ismo++) {
+        *nftt = 0;
+        if (ismo > 0) {
+            for (int k = 1; k <= 126; k++) {
+                smo121(&S1B(-255, k), 512);
+                if (k == 1) nn++;
+                if (nn >= 4) { smo121(&S1B(-255, k), 512); if (k == 1) nn++; }
+            }
+        }
+        for (int i = 1; i <= 66; i++) {
+            int jj = i;
+            if (mode65 == 2) jj = 2 * i - 1;
+            if (mode65 == 4) jj = (int)lroundf((4 * (i - 1) * df - 355.297852f) / df) + 1;
+            for (int k = 1; k <= 126; k++) s2[(k - 1) * 66 + i - 1] = S1B(jj, k);
+        }
+        for (int j = 1; j <= 63; j++) {
+            int k = nflip < 0 ? mdat2[j] : mdat[j];
+            for (int i = 1; i <= 64; i++) s3c[(j - 1) * 64 + i - 1] = 4.e-5f * s2[(k - 1) * 66 + (i + 2) - 1];
+        }
+        int nadd = *nsum * ismo;
+        extract(s3c, nadd, ntrials, naggressive, nflip, &ncount, &nhist, avemsg, &ltext, nftt, &qual);
+        if (*nftt == 1 || *nftt > 2) {   /* Reed-Solomon, with AP or not: done (avg65 stops at nftt 1) */
+            *nsmo = ismo;
+            *qave = 0;
+            return;
+        } else if (*nftt == 2 && qual > qualbest) {
+            strcpy(deepbest, avemsg);
+            qualbest = qual;
+            nsmobest = ismo;
+            nfttbest = *nftt;
+        }
+    }
+#undef S1B
+    if (nfttbest == 2) {
+        strcpy(avemsg, deepbest);
+        *qave = qualbest;
+        *nsmo = nsmobest;
+        *nftt = 2;
+    } else {
+        *nftt = 0;
+        avemsg[0] = 0;
+    }
+}
+
+/* ---------------------------------------------------------------- the VHF pass
+ * WSJT-X's JT65 decoder with its VHF features on (jt65_decode.f90 with bVHF, one pass): the
+ * strongest sync at nfqso +- ntol (sync65's VHF mode), the Lorentzian width of the average
+ * spectrum there (the smoothing for B and C), decode65a with AP and deep search as set, and when
+ * that gives no plain Reed-Solomon decode, message averaging (avg65). Here it runs after the HF
+ * passes, on the minute as received (they subtract what they decode), so the whole band is
+ * still decoded as before; what it finds that they did not is added. Differences from WSJT-X:
+ * one pass (WSJT-X's "Two pass" would subtract and look again), no subtraction, no shorthand (the
+ * Sh option does that, as before), the S/N from the HF formula (tested within 1 dB; WSJT-X's VHF
+ * formula is fitted to EME's spread signals), and an AP decode is taken as a Reed-Solomon one in
+ * the smoothing loops (WSJT-X's decode65a and avg65 stop only at nft 1, so for B and C a later,
+ * smoother attempt could throw an AP decode away; for A, with no smoothing, the same). Decodes
+ * are flagged as WSJT-X does (ft, qual, nsum: see jt_decode). */
+static int vhf_pass(float *dd0, int npts, const jt65_options *o, int mode65, jt_decode *out, int nout, int maxout)
+{
+    static candidate ca[MAXCAND];
+    static float savg[NSZ + 2];
+    const int minsync = 0, ntrials = 1000;   /* WSJT-X's defaults: MinSync 0, nTrials 6 (10^3) */
+    float a[6] = { 0 }, a5[5];
+    int nqsym, ncand = 0, first_time = 1;
+    int nfa = o->nfa, nfb = o->nfb;
+    thresh0 = 2.0f;
+    if (o->nfqso > 0 && o->ntol < 1000) {
+        nfa = o->nfqso - o->ntol > 200 ? o->nfqso - o->ntol : 200;
+        nfb = o->nfqso + o->ntol < 4000 ? o->nfqso + o->ntol : 4000;
+        thresh0 = 1.0f;
+    }
+    memset(ss_, 0, sizeof(float) * (size_t)MAXQSYM * NSZ);
+    symspec65(dd0, npts, &nqsym, savg);
+    const float df = 12000.0f / 8192.0f;
+    int ia = (int)lroundf((nfa - 100) / df), ib = (int)lroundf((nfb + 100) / df);
+    if (ia < 1) ia = 1;
+    if (ib > NSZ) ib = NSZ;
+    int nz = ib - ia + 1;
+    if (nz < 50) return nout;
+    float sum = 0;
+    for (int i = ia; i <= ib; i++) sum += savg[i];
+    if (isnan(sum)) return nout;
+    lorentzian(&savg[ia], nz, a5);
+    vhf_width = a5[3] * df;
+    sync65(nfa, nfb, nqsym, ca, &ncand, 0, 1);
+    for (int icand = 0; icand < ncand; icand++) {
+        float sync1 = ca[icand].sync, dtx = ca[icand].dt, freq = ca[icand].freq, sync2 = 0, qual = 0;
+        int nflip = (int)ca[icand].flip, nft = 0, nhist = 0, nsmo = 0;
+        char decoded[23] = "";
+        if (sync1 < (float)minsync) nflip = 0;
+        decode65a(dd0, npts, &first_time, freq, nflip, mode65, ntrials, o->naggressive, &sync2, a, &dtx, &nft, &qual,
+                  &nhist, &nsmo, decoded);
+        if (nflip == 0) continue;
+        int nfreq = (int)lroundf(freq + a[1]);
+        int ndrift = (int)lroundf(2.0f * a[2]);
+        int nsnr = sync2 > 0 ? (int)lroundf(10.0f * log10f(sync2) - 35) : -30;
+        if (nsnr < -30) nsnr = -30;
+        if (nsnr > -1) nsnr = -1;
+        char got[2][23] = { "", "" };
+        int ft[2] = { 0, 0 }, q[2] = { 0, 0 }, ns[2] = { 0, 0 };
+        if (o->avg && nft != 1 && sync1 >= (float)minsync && (o->nutc != av.nutc0 || abs(nfreq - av.nfreq0) > o->ntol)) {
+            int nftt = 0, nsum = 0, nsmoa = 0;
+            float qave = 0;
+            av.nutc0 = o->nutc;
+            av.nfreq0 = nfreq;
+            av.nsave = (av.nsave % MAXAVE) + 1;
+            avg65(o->nutc, av.nsave, sync1, dtx, nflip, nfreq, mode65, o->ntol, ntrials, o->naggressive, &nftt, got[0],
+                  &qave, &nsum, &nsmoa);
+            if (nftt >= 1 && nsum >= 2 && got[0][0]) { ft[0] = nftt; q[0] = (int)qave; ns[0] = nsum; }
+            else got[0][0] = 0;
+        }
+        if (decoded[0]) { strcpy(got[1], decoded); ft[1] = nft; q[1] = qual > 9999 ? 9999 : (int)qual; ns[1] = 1; }
+        for (int g = 0; g < 2; g++) {
+            if (!got[g][0] || nout >= maxout) continue;
+            if (strcmp(got[g], "0123456789ABC") == 0) continue;   /* hint65's dummy */
+            char msg[28];
+            strcpy(msg, got[g]);
+            if (nflip < 0) {   /* decoder.f90's jt65_decoded: the OOO flag */
+                int n = (int)strlen(msg);
+                if (n > 18) n = 18;
+                msg[n] = 0;
+                strcat(msg, " OOO");
+            }
+            int dupe = 0;
+            for (int i = 0; i < nout; i++) if (strcmp(out[i].msg, msg) == 0) dupe = 1;
+            if (dupe) continue;
+            jt_decode *d = &out[nout++];
+            d->snr = nsnr; d->dt = dtx - 1.0f; d->freq = (float)nfreq; d->drift = ndrift;
+            d->sync = sync1; d->flip = nflip;
+            strcpy(d->msg, msg);
+            d->ft = ft[g]; d->qual = ft[g] == 2 ? q[g] : 0; d->nsum = ns[g];
+        }
+    }
+    return nout;
+}
+
 /* ---------------------------------------------------------------- jt65_decode */
 int jt65_decode(float *dd, int npts, const jt65_options *o, jt_decode *out, int maxout)
 {
@@ -879,6 +1425,15 @@ int jt65_decode(float *dd, int npts, const jt65_options *o, jt_decode *out, int 
         ss_ = malloc(sizeof(float) * (size_t)MAXQSYM * NSZ);
         setup = 1;
     }
+    /* The VHF pass decodes the minute as received: keep a copy before the HF passes subtract. */
+    static float *dd0;
+    vhf.on = 0;
+    vhf_width = 0;
+    if (o->clearave) jt65_clear_avg();
+    if (o->vhf) {
+        if (!dd0) dd0 = malloc(sizeof(float) * NMAX);
+        memcpy(dd0, dd, sizeof(float) * (size_t)(npts < NMAX ? npts : NMAX));
+    }
     if (o->ndepth == 1) { npass = 2; nvec = 100; }
     else if (o->ndepth == 2) { npass = 2; nvec = 1000; }
     else { npass = 4; nvec = 1000; }
@@ -891,7 +1446,7 @@ int jt65_decode(float *dd, int npts, const jt65_options *o, jt_decode *out, int 
         if (ipass == 4) { nsubtract = 0; nrob = 1; }
         memset(ss_, 0, sizeof(float) * (size_t)MAXQSYM * NSZ);
         symspec65(dd, npts, &nqsym, savg);
-        sync65(o->nfa, o->nfb, nqsym, ca, &ncand, nrob);
+        sync65(o->nfa, o->nfb, nqsym, ca, &ncand, nrob, 0);
         if (ncand > 50 / ipass) ncand = 50 / ipass;
         int nflip = 1;
         char decoded[23] = "", decoded0[23] = "";
@@ -901,7 +1456,8 @@ int jt65_decode(float *dd, int npts, const jt65_options *o, jt_decode *out, int 
             int nft = 0, nhist;
             if (o->shorthand) nflip = (int)ca[icand].flip;   /* as WSJT-X with VHF features */
             if (sync1 < (float)minsync) nflip = 0;
-            decode65a(dd, npts, &first_time, freq, nflip, mode65, nvec, o->naggressive, &sync2, a, &dtx, &nft, &qual, &nhist, decoded);
+            int nsmo;
+            decode65a(dd, npts, &first_time, freq, nflip, mode65, nvec, o->naggressive, &sync2, a, &dtx, &nft, &qual, &nhist, &nsmo, decoded);
             if (fabsf(a[1]) > 10.0f / ipass) continue;
             int ibad = 0;
             if (fabsf(a[1]) > 5.0f) ibad = 1;
@@ -927,6 +1483,7 @@ int jt65_decode(float *dd, int npts, const jt65_options *o, jt_decode *out, int 
                         jt_decode *d = &out[nout++];
                         d->snr = nsnr; d->dt = dtx - 1.0f; d->freq = (float)nfreq; d->drift = ndrift;
                         d->sync = sync1; d->flip = nflip;
+                        d->ft = 0; d->qual = 0; d->nsum = 0;
                         strcpy(d->msg, decoded);
                         if (nflip < 0) {   /* decoder.f90's jt65_decoded: the OOO flag */
                             int n = (int)strlen(d->msg);
@@ -958,8 +1515,18 @@ int jt65_decode(float *dd, int npts, const jt65_options *o, jt_decode *out, int 
             if (nsnr < -30) nsnr = -30;
             if (nsnr > -1) nsnr = -1;
             d->snr = nsnr; d->dt = 0; d->freq = (float)lroundf(o->nfqso + xdf); d->drift = 0; d->sync = 0; d->flip = 0;
+            d->ft = 0; d->qual = 0; d->nsum = 0;
             strcpy(d->msg, SH[nspecial]);
         }
+    }
+    if (o->vhf && nout < maxout) {
+        vhf.on = 1;
+        vhf.ap = o->ap;
+        vhf.deep = o->deep;
+        vhf.qso_progress = o->qso_progress;
+        nout = vhf_pass(dd0, npts < NMAX ? npts : NMAX, o, mode65, out, nout, maxout);
+        vhf.on = 0;
+        vhf_width = 0;
     }
     return nout;
 }

@@ -10,4 +10,8 @@ addDefaults({
   ft8ClockOffset: 0,
   jt65Submode: 'A',       // JT65: WSJT-X's submode, A (HF), B or C (wider, for VHF and up; jt.js)
   jt65Shorthand: false,   // JT65: WSJT-X's "Sh", the shorthand messages (qso.js)      // seconds added to this computer's clock (a correction, if it is off)
+  jt65Vhf: false,         // JT65: WSJT-X's "Enable VHF and submode features": the VHF pass (jt65.mjs)
+  jt65Avg: false,         // JT65 with VHF features: message averaging (WSJT-X's "Message averaging")
+  jt65Deep: false,        // JT65 with VHF features: deep search (WSJT-X's "Enable deep search")
+  jt65Ap: false,          // JT65 with VHF features: a priori decoding (WSJT-X's "Enable AP")
 });

@@ -59,15 +59,37 @@ export function to12k(samples) {
   return out.subarray(0, n);
 }
 
+// WSJT-X's flags on a decode of JT65's VHF pass (decoder.f90, jt65_decoded): 'f' a plain
+// Reed-Solomon decode, 'd' the deep search with its quality (0-9, '*' for 10 and up), 'a' AP with
+// its type (1-7); a last digit is how many periods were averaged (2-9, '*' for 10 and up). '' for
+// the HF passes, which WSJT-X shows without flags. doubt: a deep-search decode of quality under 3,
+// which WSJT-X marks with '?'.
+export function jtFlags({ ft = 0, qual = 0, nsum = 0 } = {}) {
+  if (!ft) return { flags: '', doubt: false };
+  const digit = (n) => (n >= 10 ? '*' : String(n));
+  const avg = nsum >= 2 ? digit(Math.min(nsum, 10)) : '';
+  const nap = ft >> 2;
+  if (nap) return { flags: `a${nap}${avg}`, doubt: false };
+  if (ft === 2) return { flags: `d${digit(Math.min(qual, 10))}${avg}`, doubt: qual < 3 };
+  return { flags: `f${avg}`, doubt: false };
+}
+
 // A minute of 48 kHz audio from its start: the decodes, as the band activity list wants them
-// ({freq, dt, snr, msg, ap: 0}). opts: {rxHz, depth, shorthand, submode} (rxHz: the frequency we listen on,
-// WSJT-X's RX marker: JT9 looks there first, harder, and JT65 looks for shorthand messages there;
-// submode: JT65's A, B or C).
-export function jtDecode(m, samples, proto, { rxHz = 0, depth = 3, shorthand = false, submode = 'A' } = {}) {
+// ({freq, dt, snr, msg, ap, flags, nsum}). opts: {rxHz, depth, shorthand, submode, vhf, utc,
+// qsoProgress} (rxHz: the frequency we listen on, WSJT-X's RX marker: JT9 looks there first,
+// harder, and JT65 looks for shorthand messages there; submode: JT65's A, B or C; vhf: JT65's VHF
+// features, null or {avg, deep, ap, clear}, see jt65.mjs's api.js; utc: the period's number, for
+// averaging; qsoProgress: WSJT-X's nQSOProgress, for AP). ap is 1 for decodes found with a priori
+// information (AP or the deep search), as FT8's AP decodes: not used for the clock check or spots.
+export function jtDecode(m, samples, proto, { rxHz = 0, depth = 3, shorthand = false, submode = 'A', vhf = null, utc = 0, qsoProgress = 0 } = {}) {
   const jt65 = proto === 'jt65';
   const list = m[JT[proto].decode](to12k(samples), {
     nfqso: Math.round(rxHz), ntol: jt65 ? 50 : 20, depth, shorthand: jt65 && shorthand,
     submode: jt65 ? JT65_SUBMODES[submode]?.nsubmode ?? 0 : 0,
+    ...(jt65 && vhf ? { vhf, utc, qsoProgress } : {}),
   });
-  return list.map((d) => ({ freq: d.freq, dt: d.dt, snr: d.snr, msg: d.msg, ap: 0 }));
+  return list.map((d) => {
+    const { flags, doubt } = jtFlags(d);
+    return { freq: d.freq, dt: d.dt, snr: d.snr, msg: d.msg, ap: d.ft === 2 || d.ft >> 2 ? 1 : 0, ...(flags ? { flags, doubt, nsum: d.nsum } : {}) };
+  });
 }

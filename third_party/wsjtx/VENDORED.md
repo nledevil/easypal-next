@@ -50,3 +50,11 @@ The same WSJT-X commit (b4f9a43), unchanged, at their original paths in `lib/`:
 To update: copy the files above from a newer WSJT-X, compare the Fortran with the previous copy,
 carry any change into the C port, then `OUT=$PWD/modem/build-wasm bash modem/modes/jt65/build.sh
 && node web/test/jt65.test.mjs`.
+
+## JT65's VHF features (added 2026-12-08)
+
+The same commit (b4f9a43), unchanged, in `lib/`: `hint65.f90` (the deep search),
+`lorentzian.f90` and `fchisq0.f90` (the width of the signal, for B's and C's smoothing). Fortran,
+not compiled: the reference for their C port in `modem/modes/jt65/jt65_dec.c`, which also ports
+the VHF parts of files already here (`jt65_decode.f90`'s `avg65` and its VHF path, `sync65.f90`'s
+VHF mode, `decode65a.f90`'s smoothing loop, `extract.f90`'s a priori passes).

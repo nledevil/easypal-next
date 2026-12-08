@@ -34,7 +34,7 @@ emcc -O3 -std=gnu11 -Wall -Wno-unused-but-set-variable \
   -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createJt65 \
   -sENVIRONMENT=web,worker,node \
   -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=64MB -sSTACK_SIZE=1MB \
-  -sEXPORTED_FUNCTIONS=_malloc,_free,_jt_decode65,_jt_decode9,_jt_gen65,_jt_gen9,_jt_decode_size \
-  -sEXPORTED_RUNTIME_METHODS=HEAPF32,HEAP32,UTF8ToString,stringToUTF8 \
+  -sEXPORTED_FUNCTIONS=_malloc,_free,_jt_decode65,_jt_context65,_jt_clear_avg65,_jt_avg_info65,_jt_decode9,_jt_gen65,_jt_gen9,_jt_decode_size \
+  -sEXPORTED_RUNTIME_METHODS=HEAPF32,HEAP32,UTF8ToString,stringToUTF8,lengthBytesUTF8 \
   -o "$out/jt65.mjs"
 ls -l "$out/jt65.mjs" "$out/jt65.wasm"

@@ -1453,6 +1453,26 @@
   "APT check": "Verificação APT",
   "IOC and LPM must match the station: almost all send IOC 576 at 120 lines a minute. The filter is fldigi's input filter. APT check listens for the APT tones beside fldigi, so a picture ends at the stop tone even through noise. Auto-centre moves the picture's margin to the left edge. Station names the saved pictures.": "IOC e LPM devem corresponder à estação: quase todas transmitem IOC 576 a 120 linhas por minuto. O filtro é o filtro de entrada do fldigi. A verificação APT escuta os tons APT ao lado do fldigi, de modo que uma imagem termina no tom de parada mesmo com ruído. A centragem automática leva a margem da imagem à borda esquerda. Estação dá nome às imagens guardadas.",
   "Noise after the fax looked like a new picture to fldigi: not started, as no APT start tone or phasing lines came first.": "O ruído após o fax pareceu ao fldigi uma nova imagem: não iniciada, pois antes não veio tom de início APT nem linhas de fase.",
-  "Kept {1} ({2} x {3}) in Received: ended at the APT stop tone, which fldigi's own check missed.": "{1} ({2} x {3}) guardada em Recebidos: terminada no tom de parada APT, que a verificação do próprio fldigi perdeu."
+  "Kept {1} ({2} x {3}) in Received: ended at the APT stop tone, which fldigi's own check missed.": "{1} ({2} x {3}) guardada em Recebidos: terminada no tom de parada APT, que a verificação do próprio fldigi perdeu.",
+  "WSJT-X's VHF features for JT65: one more decoding pass at the RX frequency, which can average periods, search a list of likely messages and use a priori information. Off, as in WSJT-X, unless you need them (VHF, UHF, EME).": "As funções VHF do WSJT-X para JT65: mais uma passagem de decodificação na frequência de RX, que pode fazer a média de períodos, procurar numa lista de mensagens prováveis e usar informação a priori. Desligadas, como no WSJT-X, a não ser que precise delas (VHF, UHF, EME).",
+  "VHF features": "Funções VHF",
+  "Message averaging, as WSJT-X's: a message that doesn't decode is added to the same message heard in earlier periods (same odd or even minute, time and frequency), and the sum is decoded. Gets through a few dB weaker over several periods. Marked with the number of periods.": "Média de mensagens, como no WSJT-X: uma mensagem que não decodifica é somada à mesma mensagem ouvida em períodos anteriores (mesmo minuto par ou ímpar, tempo e frequência), e a soma é decodificada. Passa alguns dB mais fraca ao longo de vários períodos. Marcada com o número de períodos.",
+  "Average": "Média",
+  "Empty the average, as WSJT-X's Clear Avg: do it when the station you listen to changes": "Esvaziar a média, como o Clear Avg do WSJT-X: faça-o quando a estação que escuta mudar",
+  "Clear avg": "Limpar média",
+  "Deep search, as WSJT-X's: a message that doesn't decode is matched against a list of likely ones, made from the DX call and grid, your callsign and the calls heard here or in your log (WSJT-X uses its CALL3.TXT). Marked d with a quality digit; under 3 is doubtful.": "Busca profunda, como no WSJT-X: uma mensagem que não decodifica é comparada com uma lista de mensagens prováveis, feita com o indicativo e o locator do DX, o seu indicativo e os indicativos ouvidos aqui ou no seu log (o WSJT-X usa o seu CALL3.TXT). Marcada d com um dígito de qualidade; abaixo de 3 é duvidosa.",
+  "Deep search": "Busca profunda",
+  "A priori decoding, as WSJT-X's: tries again with the parts of the message the QSO makes likely (CQ, your callsign, the DX call). Marked a with its type. More often wrong than a plain decode.": "Decodificação a priori, como no WSJT-X: tenta de novo com as partes da mensagem que o QSO torna prováveis (CQ, o seu indicativo, o do DX). Marcada a com o seu tipo. Erra mais vezes que uma decodificação normal.",
+  "Average empty": "Média vazia",
+  "Average: {1} period": "Média: {1} período",
+  "Average: {1} periods": "Média: {1} períodos",
+  "{1} period saved": "{1} período guardado",
+  "{1} periods saved": "{1} períodos guardados",
+  "AP decoding, from the average of several periods (the last digit): more often wrong than a plain decode.": "Decodificação AP, da média de vários períodos (o último dígito): erra mais vezes que uma decodificação normal.",
+  "AP decoding (the digit: which likely message it was matched to): more often wrong than a plain decode.": "Decodificação AP (o dígito: com que mensagem provável foi comparada): erra mais vezes que uma decodificação normal.",
+  "Deep search, from the average of several periods (the last digit): matched against a list of likely messages; the first digit is its quality, under 3 doubtful.": "Busca profunda, da média de vários períodos (o último dígito): comparada com uma lista de mensagens prováveis; o primeiro dígito é a qualidade, abaixo de 3 duvidosa.",
+  "Deep search: matched against a list of likely messages; the digit is its quality, 0 to 9, under 3 doubtful.": "Busca profunda: comparada com uma lista de mensagens prováveis; o dígito é a qualidade, de 0 a 9, abaixo de 3 duvidosa.",
+  "Decoded from the average of several periods (the digit; * for 10 or more).": "Decodificada da média de vários períodos (o dígito; * para 10 ou mais).",
+  "Decoded by the VHF pass.": "Decodificada pela passagem VHF."
  }
 }
