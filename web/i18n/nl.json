@@ -1416,6 +1416,8 @@
   "The beacon picture's size: a bigger picture looks better but takes longer on air": "De grootte van het bakenbeeld: een groter beeld ziet er beter uit, maar duurt langer in de lucht",
   "Picture up to": "Beeld tot",
   "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Beelden voor het baken, na elkaar gezonden (hoogstens 4; verkleind tot 320 pixels)",
-  "Add pictures…": "Beelden toevoegen…"
+  "Add pictures…": "Beelden toevoegen…",
+  "Submode": "Submodus",
+  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "JT65-submodus, zoals in WSJT-X: A op HF; B en C zetten de tonen 2 en 4 keer zo ver uit elkaar (355 en 711 Hz breed), voor VHF en hoger, waar ze meer drift verdragen. Beide stations moeten dezelfde gebruiken."
  }
 }

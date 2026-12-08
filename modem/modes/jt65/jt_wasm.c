@@ -11,16 +11,17 @@ static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v;
 /* dd: npts samples at 12 kHz from the start of the minute (changed: decoded signals are
  * subtracted). Writes up to maxout decodes (jt_decode, 52 bytes each) to out. */
 EMSCRIPTEN_KEEPALIVE int jt_decode65(float *dd, int npts, int nfa, int nfb, int nfqso, int ntol, int depth, int shorthand,
-                                     jt_decode *out, int maxout)
+                                     int submode, jt_decode *out, int maxout)
 {
-    jt65_options o = { nfa, nfb, nfqso, ntol, clampi(depth, 1, 3), 0, shorthand };
+    /* submode: WSJT-X's nsubmode, 0 A, 1 B, 2 C; mode65 = 2**nsubmode */
+    jt65_options o = { nfa, nfb, nfqso, ntol, clampi(depth, 1, 3), 0, shorthand, 1 << clampi(submode, 0, 2) };
     return jt65_decode(dd, npts, &o, out, maxout);
 }
 
 EMSCRIPTEN_KEEPALIVE int jt_decode9(float *id2, int npts, int nfa, int nfb, int nfqso, int ntol, int depth,
                                     jt_decode *out, int maxout)
 {
-    jt65_options o = { nfa, nfb, nfqso, ntol, clampi(depth, 1, 3), 0, 0 };
+    jt65_options o = { nfa, nfb, nfqso, ntol, clampi(depth, 1, 3), 0, 0, 1 };
     return jt9_decode(id2, npts, &o, out, maxout);
 }
 

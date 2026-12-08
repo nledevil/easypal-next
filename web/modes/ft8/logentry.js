@@ -1,16 +1,17 @@
 // A QSO's log entry, and the Log QSO dialog's fields: built from a QSO, edited, checked, and turned
 // into a station log entry (../../log.js). Pure functions, no page; tested in test/logentry.test.mjs.
 //
-// A draft holds the values: { kind: 'ft8' | 'ft4' | 'jt65' | 'jt9', callsign, grid, timeOn, timeOff (ms, UTC),
+// A draft holds the values: { kind: 'ft8' | 'ft4' | 'jt65' | 'jt9', submode (JT65: 'A', 'B', 'C'), callsign, grid, timeOn, timeOff (ms, UTC),
 // freqHz (or null), rstSent, rstRcvd ('-12', '+03'), opName, comment }. The dialog shows it as
 // text (draftFields) and reads it back (applyEdits), which also says what is wrong.
 import { fmtReport, grid4, validGrid } from './qso.js';
 import { bandOf } from '../../log-format.js';
 
 // The QSO as it stands, with time off now.
-export function draftFromQso(q, { kind = 'ft8', freqHz = null, now = Date.now() } = {}) {
+export function draftFromQso(q, { kind = 'ft8', submode = 'A', freqHz = null, now = Date.now() } = {}) {
   return {
     kind,
+    ...(kind === 'jt65' && ['B', 'C'].includes(submode) ? { submode } : {}),
     callsign: (q?.dx || '').toUpperCase(),
     grid: grid4(q?.dxGrid),
     timeOn: q?.timeOn || now,
@@ -86,11 +87,13 @@ export function applyEdits(dr, f) {
 export const bandText = (freqHz) => (freqHz ? bandOf(freqHz) || 'not a ham band' : '');
 
 // The station log entry. ADIF files FT8, JT65 and JT9 as modes of their own and FT4 as a submode of
-// MFSK, as WSJT-X does; the entry's time is the time off (ops.js toAdif: TIME_OFF), timeOn the time on.
+// MFSK, as WSJT-X does, JT65B and JT65C as submodes of JT65 (ADIF 3.1; JT65A as plain JT65, as
+// WSJT-X logs it); the entry's time is the time off (ops.js toAdif: TIME_OFF), timeOn the time on.
 export function logEntry(dr) {
   const kind = ['ft4', 'jt65', 'jt9'].includes(dr.kind) ? dr.kind : 'ft8';
   return {
     dir: 'qso', kind, ...(kind === 'ft4' ? { adifMode: 'MFSK', adifSubmode: 'FT4' } : { adifMode: kind.toUpperCase() }),
+    ...(kind === 'jt65' && dr.submode ? { adifSubmode: `JT65${dr.submode}` } : {}),
     callsign: dr.callsign, grid: dr.grid, rstSent: dr.rstSent, rstRcvd: dr.rstRcvd,
     time: dr.timeOff, timeOn: dr.timeOn,
     name: [dr.opName, dr.grid || 'no grid', dr.rstSent && `sent ${dr.rstSent}`, dr.rstRcvd && `received ${dr.rstRcvd}`].filter(Boolean).join(', '),

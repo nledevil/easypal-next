@@ -1416,6 +1416,8 @@
   "The beacon picture's size: a bigger picture looks better but takes longer on air": "La taille de l'image de balise : plus grande, elle est plus belle mais plus longue à émettre",
   "Picture up to": "Image jusqu'à",
   "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Images pour la balise, envoyées l'une après l'autre (4 au plus ; réduites à 320 pixels)",
-  "Add pictures…": "Ajouter des images…"
+  "Add pictures…": "Ajouter des images…",
+  "Submode": "Sous-mode",
+  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "Sous-mode JT65, comme dans WSJT-X : A en HF ; B et C espacent les tonalités 2 et 4 fois plus (355 et 711 Hz de large), pour la VHF et au-delà, où ils supportent plus de dérive. Les deux stations doivent utiliser le même."
  }
 }

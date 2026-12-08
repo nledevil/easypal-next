@@ -21,6 +21,16 @@
  * decoded, and a shorthand RO, RRR or 73 is looked for at the RX frequency (sh65), checked
  * after the passes rather than as one more candidate.
  *
+ * JT65B and JT65C (o->mode65 2 and 4, WSJT-X's mode65 = 2**nsubmode) are decoded as WSJT-X's
+ * decoder does them when its VHF features are off: the same sync search; afc65b looks 2 or 4 times
+ * as far in DF and drift; decode65a takes every 2nd bin of the symbol spectra for B and, for C,
+ * whose 711 Hz don't fit in filbig's 1378 Hz, a second downconversion 355.3 Hz higher (as
+ * decode65a.f90); sh65 looks for tones 2 or 4 times as far apart. WSJT-X's spectral smoothing for
+ * B and C (decode65a's ismo, from the width of a Lorentzian fitted to the average spectrum) is a
+ * VHF feature: without it width is 0, so there is none here either. One change from WSJT-X:
+ * subtract65 spaces the data tones by mode65 (WSJT-X's leaves them at JT65A's spacing, which it
+ * never meets: with VHF features on, it does not subtract).
+ *
  * Arrays keep Fortran's 1-based indices through macros: SS(j,i) is ss(j,i) of symspec65.
  */
 #include <stdio.h>
@@ -622,8 +632,11 @@ static void decode65b(const float *s2, int nflip, int nadd, int ntrials, int nag
 static float complex *cx_;   /* cx(NMAX/8) */
 static float complex *c5x_;  /* c5x(NMAX/32) */
 
-static void decode65a(const float *dd, int npts, int *newdat, float f0, int nflip, int ntrials, int naggressive,
-                      float *sync2, float *a, float *dt, int *nft, float *qual, int *nhist, char decoded[23])
+static float complex *cx1_;  /* cx1(NMAX/8): JT65C's second downconversion, 355.3 Hz up */
+
+static void decode65a(const float *dd, int npts, int *newdat, float f0, int nflip, int mode65, int ntrials,
+                      int naggressive, float *sync2, float *a, float *dt, int *nft, float *qual, int *nhist,
+                      char decoded[23])
 {
     static float s2[66 * 126];
     static float complex c5a[512];
@@ -632,22 +645,28 @@ static void decode65a(const float *dd, int npts, int *newdat, float f0, int nfli
     if (!cx_) { cx_ = calloc(NMAX / 8, sizeof(float complex)); c5x_ = calloc(NMAX / 32, sizeof(float complex)); }
     memset(cx_, 0, sizeof(float complex) * (NMAX / 8));
     filbig(dd, npts, f0, newdat, cx_, &n5, &sq0);
+    if (mode65 == 4) {
+        if (!cx1_) cx1_ = calloc(NMAX / 8, sizeof(float complex));
+        memset(cx1_, 0, sizeof(float complex) * (NMAX / 8));
+        filbig(dd, npts, f0 + 355.297852f, newdat, cx1_, &n5, &sq0);   /* sq0 too, as decode65a.f90 */
+    }
     if (nflip == 0) return;
     fil6521(cx_, n5, c5x_, &n6);
     float fsample = 1378.125f / 4.0f;
     dtbest = *dt;
-    afc65b(c5x_, n6, fsample, nflip, 1, a, &ccfbest, &dtbest);
+    afc65b(c5x_, n6, fsample, nflip, mode65, a, &ccfbest, &dtbest);
     dtbest += 0.003628f;
     *dt = dtbest;
     *sync2 = 3.7e-4f * ccfbest / sq0;
+    float complex *cx = mode65 == 4 ? cx1_ : cx_;   /* decode65a.f90: if(mode65.eq.4) cx=cx1 */
     a[3] = 0;
-    twkfreq65(cx_, n5, a);
+    twkfreq65(cx, n5, a);
     const int nsym = 126, nfft = 512;
     int j = (int)(dtbest * 1378.125f);
     for (int k = 1; k <= nsym; k++) {
         for (int i = 1; i <= nfft; i++) {
             j++;
-            c5a[i - 1] = (j >= 1 && j <= NMAX / 8) ? cx_[j - 1] : 0.0f;
+            c5a[i - 1] = (j >= 1 && j <= NMAX / 8) ? cx[j - 1] : 0.0f;
         }
         jt_c2c(c5a, nfft, +1);
         for (int i = 1; i <= 512; i++) {
@@ -655,14 +674,21 @@ static void decode65a(const float *dd, int npts, int *newdat, float f0, int nfli
             S1(jj, k) = crealf(c5a[i - 1]) * crealf(c5a[i - 1]) + cimagf(c5a[i - 1]) * cimagf(c5a[i - 1]);
         }
     }
-    /* mode65 = 1 (JT65A): one pass with no smoothing (minsmo = maxsmo = 0). */
-    for (int i = 1; i <= 66; i++) for (int k = 1; k <= 126; k++) s2[(k - 1) * 66 + i - 1] = S1(i, k);
+    /* No smoothing: minsmo = maxsmo = 0 for JT65A; for B and C width = 0 without VHF features, so
+     * ismo runs -1..0, both without smoothing, the same decode twice (see the top). */
+    const float df = 1378.125f / nfft;
+    for (int i = 1; i <= 66; i++) {
+        int jj = i;
+        if (mode65 == 2) jj = 2 * i - 1;
+        if (mode65 == 4) jj = (int)lroundf((4 * (i - 1) * df - 355.297852f) / df) + 1;
+        for (int k = 1; k <= 126; k++) s2[(k - 1) * 66 + i - 1] = S1(jj, k);
+    }
     decode65b(s2, nflip, 0, ntrials, naggressive, nft, qual, nhist, decoded);
     if (*nft == 1) param[9] = 0;
 }
 
 /* ---------------------------------------------------------------- subtract65 */
-static void subtract65(float *dd, int npts, float f0, float dt)
+static void subtract65(float *dd, int npts, float f0, float dt, int mode65)
 {
     enum { NFILT = 1600, NFFTS = 564480 };
     static float complex *cref, *camp, *cfilt, *cw;
@@ -694,7 +720,7 @@ static void subtract65(float *dd, int npts, float f0, float dt)
     for (int k = 1; k <= nsym; k++) {
         float omega;
         if (jt65_nprc[k - 1] == 1) omega = 2 * pi * f0;
-        else { omega = 2 * pi * (f0 + 2.6917f * (correct_[isym - 1] + 2)); isym++; }
+        else { omega = 2 * pi * (f0 + 2.6917f * mode65 * (correct_[isym - 1] + 2)); isym++; }   /* WSJT-X: no mode65 */
         double dphi = omega / 12000.0f;
         for (int i = 1; i <= ns; i++) {
             cref[ind - 1] = cexpf(I * (float)phi);
@@ -857,6 +883,7 @@ int jt65_decode(float *dd, int npts, const jt65_options *o, jt_decode *out, int 
     else if (o->ndepth == 2) { npass = 2; nvec = 1000; }
     else { npass = 4; nvec = 1000; }
     int minsync = 0;
+    const int mode65 = o->mode65 == 2 || o->mode65 == 4 ? o->mode65 : 1;
     for (int ipass = 1; ipass <= npass; ipass++) {
         int first_time = 1, nsubtract = 1, nrob = 0, ncand = 0, nqsym;
         if (ipass == 1) thresh0 = 2.5f;
@@ -874,7 +901,7 @@ int jt65_decode(float *dd, int npts, const jt65_options *o, jt_decode *out, int 
             int nft = 0, nhist;
             if (o->shorthand) nflip = (int)ca[icand].flip;   /* as WSJT-X with VHF features */
             if (sync1 < (float)minsync) nflip = 0;
-            decode65a(dd, npts, &first_time, freq, nflip, nvec, o->naggressive, &sync2, a, &dtx, &nft, &qual, &nhist, decoded);
+            decode65a(dd, npts, &first_time, freq, nflip, mode65, nvec, o->naggressive, &sync2, a, &dtx, &nft, &qual, &nhist, decoded);
             if (fabsf(a[1]) > 10.0f / ipass) continue;
             int ibad = 0;
             if (fabsf(a[1]) > 5.0f) ibad = 1;
@@ -890,7 +917,7 @@ int jt65_decode(float *dd, int npts, const jt65_options *o, jt_decode *out, int 
             /* nftt = 0 (no averaging on HF): jt65_decode.f90 goes straight to its label 5 */
             if (strcmp(decoded, decoded0) == 0 && fabsf(freq - freq0) < 3.0f && minsync >= 0) continue;
             if (decoded[0]) {
-                if (nsubtract == 1) subtract65(dd, npts, freq, dtx);
+                if (nsubtract == 1) subtract65(dd, npts, freq, dtx, mode65);
                 int ndupe = 0;
                 for (int i = 0; i < ndecoded; i++) if (strcmp(decoded, decs[i]) == 0) { ndupe = 1; break; }
                 if (!ndupe && sync1 >= (float)minsync) {
@@ -923,7 +950,7 @@ int jt65_decode(float *dd, int npts, const jt65_options *o, jt_decode *out, int 
         memset(cx_, 0, sizeof(float complex) * (NMAX / 8));
         /* filbig needs the flattened spectrum of what is left: symspec65 has it from the last pass. */
         filbig(dd, npts, (float)o->nfqso, &newdat, cx_, &n5, &sq0);
-        sh65(cx_, n5, 1, o->ntol, &xdf, &nspecial, &snrdb);
+        sh65(cx_, n5, mode65, o->ntol, &xdf, &nspecial, &snrdb);
         if (nspecial > 0) {
             static const char *SH[] = { "", "", "RO", "RRR", "73" };
             jt_decode *d = &out[nout++];

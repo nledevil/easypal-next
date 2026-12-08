@@ -18,6 +18,7 @@ typedef struct {
     int ndepth;          /* 1 fast, 2 normal, 3 deep */
     int naggressive;     /* 0 */
     int shorthand;       /* JT65 only: WSJT-X's "Sh" (OOO and RO/RRR/73) */
+    int mode65;          /* JT65 only: 1 JT65A, 2 JT65B, 4 JT65C (tone spacing 1, 2 or 4 x 2.69 Hz) */
 } jt65_options;
 
 extern const int jt65_nprc[126];
@@ -27,7 +28,8 @@ extern const int jt65_nprc[126];
 int jt65_decode(float *dd, int npts, const jt65_options *o, jt_decode *out, int maxout);
 int jt9_decode(const float *id2, int npts, const jt65_options *o, jt_decode *out, int maxout);
 
-/* 126 tones (0 sync, 2-65 data; shorthand: 0 and 20, 30 or 40) of a JT65A message, and the
+/* 126 tones (0 sync, 2-65 data; shorthand: 0 and 20, 30 or 40) of a JT65 message (the same for
+ * A, B and C: only the spacing differs, mode65 x 11025/4096 Hz), and the
  * message as it will be decoded. Returns WSJT-X's itype (7 shorthand), or -1. */
 int jt65_gen(const char *msg, int itone[126], char sent[28]);
 /* 85 tones (0 sync, 1-8 data) of a JT9 message. Returns itype, or -1. */

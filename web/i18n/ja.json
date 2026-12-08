@@ -1416,6 +1416,8 @@
   "The beacon picture's size: a bigger picture looks better but takes longer on air": "ビーコン画像のサイズ: 大きいほどきれいですが、送信に時間がかかります",
   "Picture up to": "画像の上限",
   "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "ビーコン用の画像。順番に送ります（最大 4 枚、320 ピクセルに縮小）",
-  "Add pictures…": "画像を追加…"
+  "Add pictures…": "画像を追加…",
+  "Submode": "サブモード",
+  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "WSJT-X と同じ JT65 のサブモード：HF では A。B と C はトーン間隔を 2 倍・4 倍に広げ（幅 355 Hz・711 Hz）、VHF 以上向けで、ドリフトにより強くなります。両局が同じものを使う必要があります。"
  }
 }

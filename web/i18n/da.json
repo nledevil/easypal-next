@@ -1416,6 +1416,8 @@
   "The beacon picture's size: a bigger picture looks better but takes longer on air": "Fyrbilledets størrelse: et større billede ser bedre ud, men tager længere tid i luften",
   "Picture up to": "Billede op til",
   "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Billeder til fyret, sendt ét ad gangen (højst 4; skaleret til 320 pixels)",
-  "Add pictures…": "Tilføj billeder…"
+  "Add pictures…": "Tilføj billeder…",
+  "Submode": "Undertilstand",
+  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "JT65-undertilstand som i WSJT-X: A på HF; B og C placerer tonerne 2 og 4 gange så langt fra hinanden (355 og 711 Hz brede), til VHF og op, hvor de tåler mere drift. Begge stationer skal bruge den samme."
  }
 }

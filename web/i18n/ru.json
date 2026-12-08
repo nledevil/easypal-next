@@ -1416,6 +1416,8 @@
   "The beacon picture's size: a bigger picture looks better but takes longer on air": "Размер картинки маяка: бо́льшая картинка выглядит лучше, но дольше идёт в эфире",
   "Picture up to": "Картинка до",
   "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Картинки для маяка, передаются по одной (не более 4; уменьшаются до 320 пикселей)",
-  "Add pictures…": "Добавить картинки…"
+  "Add pictures…": "Добавить картинки…",
+  "Submode": "Подрежим",
+  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "Подрежим JT65, как в WSJT-X: A на КВ; B и C разносят тоны в 2 и 4 раза дальше (ширина 355 и 711 Гц), для УКВ и выше, где они выдерживают больший дрейф. Обе станции должны использовать один и тот же."
  }
 }

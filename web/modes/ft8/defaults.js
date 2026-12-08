@@ -8,5 +8,6 @@ addDefaults({
   ft8AutoSeq: true,       // move through the QSO by itself, as WSJT-X's "Auto Seq"
   ft8LogPrompt: false,    // open the Log QSO dialog before logging, as WSJT-X's "Prompt me to log QSO"
   ft8ClockOffset: 0,
+  jt65Submode: 'A',       // JT65: WSJT-X's submode, A (HF), B or C (wider, for VHF and up; jt.js)
   jt65Shorthand: false,   // JT65: WSJT-X's "Sh", the shorthand messages (qso.js)      // seconds added to this computer's clock (a correction, if it is off)
 });

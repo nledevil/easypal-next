@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds jt65.mjs + jt65.wasm: JT65A and JT9-1, decoders and encoders, for the browser.
+# Builds jt65.mjs + jt65.wasm: JT65 (A, B and C) and JT9-1, decoders and encoders, for the browser.
 # The decoders are C ports of WSJT-X's Fortran (jt65_dec.c, jt9_dec.c, packjt.c here; the Fortran
 # stays vendored unchanged in ../../../third_party/wsjtx/lib as their reference); WSJT-X's C is
 # compiled unchanged: the soft Reed-Solomon decoder and Phil Karn's codec (lib/ftrsd), igray.c, and

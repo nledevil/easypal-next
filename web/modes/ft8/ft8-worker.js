@@ -6,8 +6,9 @@
 //
 // Messages in:
 //   {type:'rxPort'} + MessagePort transfer   live audio: 48 kHz Float32Array blocks (~100 ms)
-//   {type:'config', proto, myCall, depth, clockOffset, rxHz, shorthand}   proto 'ft8' | 'ft4' | 'jt65' | 'jt9';
-//                                            clockOffset: seconds added to Date.now(); rxHz, shorthand: JT65/JT9 (jt.js)
+//   {type:'config', proto, myCall, depth, clockOffset, rxHz, shorthand, submode}   proto 'ft8' | 'ft4' | 'jt65' | 'jt9';
+//                                            clockOffset: seconds added to Date.now(); rxHz, shorthand, submode
+//                                            ('A' | 'B' | 'C'): JT65/JT9 (jt.js)
 //   {type:'txActive', on}                    we're transmitting: don't decode this period
 //   {type:'stop'}                            the receiver is off (another mode is active)
 //   {type:'ping', id, proto}                 -> result: 'ready' (the decoder has loaded)
@@ -30,7 +31,7 @@ const jt = () => (jtModule ??= import('../../wasm/jt65.mjs').then((m) => m.defau
 
 const book = new HashCallBook();
 let history = new FT8History();   // FT8 only: last period's decodes, for a7 decoding
-const cfg = { proto: 'ft8', myCall: '', depth: 3, clockOffset: 0, rxHz: 0, shorthand: false };
+const cfg = { proto: 'ft8', myCall: '', depth: 3, clockOffset: 0, rxHz: 0, shorthand: false, submode: 'A' };
 const P = () => PROTOCOLS[cfg.proto];
 
 // ---------------------------------------------------------------- live audio, with its times
@@ -103,7 +104,7 @@ async function decodeJt(p, s, out, real) {
   let list = [];
   const t1 = performance.now();
   try {
-    list = jtDecode(await jt(), out, p.id, { rxHz: cfg.rxHz, depth: cfg.depth, shorthand: cfg.shorthand });
+    list = jtDecode(await jt(), out, p.id, { rxHz: cfg.rxHz, depth: cfg.depth, shorthand: cfg.shorthand, submode: cfg.submode });
   } catch (err) {
     console.warn(`${p.name} decode failed:`, err);
   }
@@ -123,7 +124,7 @@ async function decodeFile({ samples }) {
     let piece = samples.subarray(o, o + win);
     if (piece.length < SR * p.minAudioSec) break;
     if (piece.length < win) { const z = new Float32Array(win); z.set(piece); piece = z; }
-    const list = p.jt ? jtDecode(await jt(), piece, p.id, { rxHz: cfg.rxHz, depth: cfg.depth, shorthand: cfg.shorthand })
+    const list = p.jt ? jtDecode(await jt(), piece, p.id, { rxHz: cfg.rxHz, depth: cfg.depth, shorthand: cfg.shorthand, submode: cfg.submode })
       : decode(piece, { sampleRate: SR, depth: cfg.depth, hashCallBook: fileBook }, cfg.proto);
     out.push({ offset: Math.round((o / SR) * 10) / 10, list: list.map(clean) });
   }
@@ -156,7 +157,7 @@ globalThis.onmessage = (e) => {
       }
       Object.assign(cfg, {
         myCall: msg.myCall ?? cfg.myCall, depth: msg.depth ?? cfg.depth, clockOffset: msg.clockOffset ?? cfg.clockOffset,
-        rxHz: msg.rxHz ?? cfg.rxHz, shorthand: msg.shorthand ?? cfg.shorthand,
+        rxHz: msg.rxHz ?? cfg.rxHz, shorthand: msg.shorthand ?? cfg.shorthand, submode: msg.submode ?? cfg.submode,
       });
       break;
     case 'txActive':

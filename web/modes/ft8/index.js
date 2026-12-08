@@ -18,7 +18,7 @@ import { $, setStatus, showHeaderState, openSetup } from '../../ui.js';
 import { plural } from '../../i18n.js';
 import { encodePcm, sameText } from './signal.js';
 import { jtPcm } from './jt.js';
-import { PROTOCOLS, DIALS, txHzFor, slotOf as slotOfP, slotStart as slotStartP, isEven, txSlot, utcLabel, clockError } from './slots.js';
+import { PROTOCOLS, DIALS, signalWidth, txHzFor, slotOf as slotOfP, slotStart as slotStartP, isEven, txSlot, utcLabel, clockError } from './slots.js';
 import { parse, answer, step, sent, messages, newQso, fmtReport, sameCall, bareCall, validGrid } from './qso.js';
 import { addWorked, workedStatus, workedTitle } from './worked.js';
 import { emptyConversation, addDecode, addSent, followQso } from './conversation.js';
@@ -61,8 +61,13 @@ worker.onerror = (e) => {
 const myCall = () => settings.callsign;
 const correctedNow = () => Date.now() + settings.ft8ClockOffset * 1000;
 const sendConfig = () => worker.postMessage({ type: 'config', proto: proto.id, myCall: myCall(), depth: settings.ft8Depth, clockOffset: settings.ft8ClockOffset, ...rxConfig() });
-// JT65/JT9: where we listen (the DX, or our TX frequency, as WSJT-X's RX marker), and JT65's "Sh".
-const rxConfig = () => ({ rxHz: dxHz ?? settings.ft8TxHz, shorthand: proto.id === 'jt65' && settings.jt65Shorthand });
+// JT65's submode (A, B or C: tones 1, 2 or 4 x 2.69 Hz apart); 'A' for the other protocols.
+const submode = () => (proto.id === 'jt65' && ['B', 'C'].includes(settings.jt65Submode) ? settings.jt65Submode : 'A');
+const width = () => signalWidth(proto, submode());
+// What a transmission is called: JT65B and JT65C by their submode, the rest by the protocol.
+const txName = () => (submode() !== 'A' ? `${proto.name}${submode()}` : proto.name);
+// JT65/JT9: where we listen (the DX, or our TX frequency, as WSJT-X's RX marker), JT65's "Sh" and submode.
+const rxConfig = () => ({ rxHz: dxHz ?? settings.ft8TxHz, shorthand: proto.id === 'jt65' && settings.jt65Shorthand, submode: submode() });
 // The message style (qso.js messages): FT8/FT4 RR73, JT65/JT9 RRR, JT65 with Sh the shorthand ones.
 const style = () => (!proto.jt ? '' : proto.id === 'jt65' && settings.jt65Shorthand ? 'sh' : 'jt');
 
@@ -282,7 +287,7 @@ function showMarks() {
   if (!active) return;
   // A frequency is the lowest tone (as WSJT-X), and each tone is one spacing wide centred on its
   // frequency, so the signal starts half a spacing below it: the box starts there too.
-  const bw = proto.bandwidthHz, below = 0.5 / proto.symbolSec;
+  const { bw, spacing } = width(), below = 0.5 * spacing;
   setWaterfallMarks([
     { hz: settings.ft8TxHz - below, bw, kind: 'tx', label: `TX ${settings.ft8TxHz}` },
     ...(qso?.dx && dxHz != null ? [{ hz: dxHz - below, bw, kind: 'dx', label: qso.dx }] : []),
@@ -290,7 +295,7 @@ function showMarks() {
   if (proto.jt) worker.postMessage({ type: 'config', ...rxConfig() });
 }
 function waterfallClick(hz) {
-  save({ ft8TxHz: txHzFor(hz, proto.bandwidthHz) });
+  save({ ft8TxHz: txHzFor(hz, width().bw) });
   refreshBound('ft8TxHz');
 }
 
@@ -432,7 +437,7 @@ async function transmitIn(slot) {
         const r = await request({ type: 'tones', text, proto: proto.id });
         if (!r) throw new Error(`${proto.name} can't carry it`);
         if (!txEnabled || !active) return;
-        pcm = jtPcm(r.tones, settings.ft8TxHz, proto.id, SAMPLE_RATE);
+        pcm = jtPcm(r.tones, settings.ft8TxHz, proto.id, SAMPLE_RATE, { submode: submode() });
       } else pcm = encodePcm(text, settings.ft8TxHz, SAMPLE_RATE, proto.id);
     } catch (err) {
       enableTx(false);
@@ -444,7 +449,7 @@ async function transmitIn(slot) {
     convSent(slot, text);
     const cut = onAirWarning(text);   // shown in the QSO box already; said again as it goes out
     if (cut) setStatus('ft8-status', `Sent anyway: ${cut}`, 'bad');
-    const ok = await sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name: `${proto.name} "${text}"`, kind: proto.id, noWait: true, noId: true, noLog: true });
+    const ok = await sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name: `${txName()} "${text}"`, kind: proto.id, noWait: true, noId: true, noLog: true });
     if (!ok) return;
     if (qso) {
       const r = sent(qso, n, style());
@@ -466,13 +471,13 @@ async function transmitIn(slot) {
 // with "Confirm before logging" on (log-dialog.js). The Log QSO button logs the QSO in the box by
 // hand, always through the dialog, and marks it logged so its RR73 or 73 doesn't log it again.
 function logQso(q) {
-  const draft = draftFromQso(q, { kind: proto.id, freqHz: currentFrequency() });
+  const draft = draftFromQso(q, { kind: proto.id, submode: submode(), freqHz: currentFrequency() });
   if (settings.ft8LogPrompt) confirmLog(draft); else logDraft(draft);
 }
 $('ft8-log').onclick = () => {
   if (!qso?.dx) { setStatus('ft8-status', 'No QSO to log: put the station in the DX call box first.', 'bad'); return; }
   qso = { ...qso, logged: true };
-  confirmLog(draftFromQso(qso, { kind: proto.id, freqHz: currentFrequency() }));
+  confirmLog(draftFromQso(qso, { kind: proto.id, submode: submode(), freqHz: currentFrequency() }));
 };
 
 // ---------------------------------------------------------------- the clock
@@ -544,6 +549,12 @@ onSettingsChange((changes) => {
   if ('ft8CqOnly' in changes || 'callsign' in changes) refilter();
   if ('callsign' in changes || 'grid' in changes || 'jt65Shorthand' in changes) showQso();
   if ('jt65Shorthand' in changes) sendConfig();
+  if ('jt65Submode' in changes && proto.id === 'jt65') {   // wider or narrower: keep the signal inside 3 kHz
+    const hz = txHzFor(settings.ft8TxHz, width().bw);
+    if (hz !== settings.ft8TxHz) { save({ ft8TxHz: hz }); refreshBound('ft8TxHz'); }
+    sendConfig();
+    showMarks();
+  }
   if ('ft8TxHz' in changes) showMarks();
 });
 onTxChange(() => showTxState());
@@ -623,6 +634,7 @@ function makeMode(id, title) {
       $('ft8-title').textContent = p.name;
       $('ft8-panel').dataset.proto = id;
       $('jt65-sh-row').hidden = id !== 'jt65';
+      $('jt65-sub-row').hidden = id !== 'jt65';
       $('ft8-slot').max = p.periodMs / 1000;
       $('ft8-slot').value = 0;
       active = true;

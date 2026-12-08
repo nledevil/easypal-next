@@ -37,7 +37,7 @@ function showWaiting() {
 function show() {
   const dr = queue[0], f = draftFields(dr);
   for (const [k, id] of Object.entries(INPUTS)) { $(id).value = f[k]; $(id).removeAttribute('aria-invalid'); }
-  $('log-mode').value = MODE[dr.kind] || dr.kind.toUpperCase();
+  $('log-mode').value = MODE[dr.kind] || (dr.submode ? `${dr.kind.toUpperCase()}${dr.submode}` : dr.kind.toUpperCase());
   $('log-band').textContent = bandText(dr.freqHz);
   $('log-qso-error').textContent = '';
   showWaiting();
