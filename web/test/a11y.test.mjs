@@ -168,5 +168,107 @@ console.log('Colour contrast (WCAG AA)');
   check(contrast([255, 255, 255], [0, 0, 0]) > 20.9 && Math.abs(contrast(hex('#767676'), hex('#ffffff')) - 4.54) < 0.01, 'the contrast formula (white/black 21, #767676 on white 4.54)');
 }
 
+
+// Text and lines over the waterfall: the picture under them can be any colour of audio.js's palette
+// (dark blue .. blue .. cyan .. yellow .. white), so each palette colour is tried.
+console.log('Over the waterfall');
+{
+  const css = read('style.css');
+  const stops = JSON.parse(read('audio.js').match(/const stops = (\[\[[^;]*\]\]);/)[1]);
+  const palette = Array.from({ length: 256 }, (_, i) => {
+    const x = Math.min(0.999, i / 255) * (stops.length - 1), k = Math.floor(x), t = x - k;
+    return stops[k].map((v, j) => Math.round(v + (stops[k + 1][j] - v) * t));
+  });
+  check(palette.length === 256 && palette[0].join() === '0,0,32' && palette[255][1] > 250, 'the palette from audio.js (dark blue to white)');
+  const rule = (sel) => css.match(new RegExp(`(?:^|\\n)${sel.replace(/[.*]/g, '\\$&')}\\s*\\{([^}]*)\\}`))?.[1] || '';
+  const rgba = (v) => { const m = v?.match(/rgba?\(([^)]*)\)/); if (m) { const n = m[1].split(',').map(Number); return [n.slice(0, 3), n[3] ?? 1]; } return v ? [hex(v.trim()), 1] : null; };
+  const over = ([fg, a], bg) => bg.map((v, i) => Math.round(fg[i] * a + v * (1 - a)));
+  const prop = (block, p) => block.match(new RegExp(`(?:^|[;\\s])${p}:\\s*([^;]+)`))?.[1]?.trim();
+  // Each mark kind with a coloured line: its line and its tint.
+  const kinds = [...css.matchAll(/\n\.wf-mark\.([\w-]+)\s*\{([^}]*)\}/g)].filter(([, , b]) => /border-color:\s*#/.test(b))
+    .map(([, k, b]) => ({ k, line: hex(prop(b, 'border-color')), tint: rgba(prop(b, 'background')) }));
+  check(kinds.length >= 4, `the marks' colours (${kinds.map((x) => x.k).join(', ')})`);
+  for (const sel of ['.wf-mark span', '.wf-row-label']) {
+    const b = rule(sel);
+    const fg = hex(prop(b, 'color') || '#000'), back = rgba(prop(b, 'background'));
+    let worst = Infinity;
+    for (const p of palette) for (const tint of [null, ...(sel === '.wf-row-label' ? [] : kinds.map((x) => x.tint))]) {
+      const under = tint ? over(tint, p) : p;
+      worst = Math.min(worst, contrast(fg, back ? over(back, under) : under));
+    }
+    check(worst >= 4.5, `${sel}: text 4.5:1 over every waterfall colour (worst ${worst.toFixed(2)}${back ? `, on ${Math.round(back[1] * 100)}% backing` : ', no backing'})`);
+  }
+  // A line is seen if it, or the black edge outside it, stands out from the picture at 3:1, and the
+  // line stands out from its edge.
+  const edge = /box-shadow:\s*-1px 0 #000, 1px 0 #000/.test(rule('.wf-mark'));
+  check(edge, 'the marks\' lines have a black edge outside them');
+  const weak = [];
+  for (const { k, line } of kinds) {
+    let worst = Infinity;
+    for (const p of palette) worst = Math.min(worst, Math.max(contrast(line, p), edge ? contrast([0, 0, 0], p) : 0));
+    if (worst < 3 || contrast(line, [0, 0, 0]) < 3) weak.push(`${k} ${worst.toFixed(2)}`);
+  }
+  check(weak.length === 0, `each mark's line or its edge 3:1 against every waterfall colour${weak.length ? ` (under: ${weak.join(', ')})` : ''}`);
+}
+
+console.log('Keyboard alternatives');
+{
+  // ui.js enlargeable(): the keyboard modes' pictures, on fake elements.
+  const { enlargeable } = await import('../ui.js');
+  const fake = () => {
+    const attrs = {}, cls = new Set(), handlers = [];
+    return {
+      attrs, handlers, onclick: null,
+      setAttribute: (k, v) => { attrs[k] = String(v); }, hasAttribute: (k) => k in attrs,
+      classList: { toggle: (c, on) => (on ?? !cls.has(c)) ? cls.add(c) : cls.delete(c), contains: (c) => cls.has(c) },
+      addEventListener: (t, f) => handlers.push(f),
+      click() { this.onclick?.(); },
+    };
+  };
+  const fig = fake(), cv = fake();
+  enlargeable(fig, cv);
+  const key = (k) => { const e = { key: k, target: cv, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} }; for (const f of cv.handlers) f.call(cv, e); return e; };
+  check(cv.tabIndex === 0 && cv.attrs.role === 'button' && cv.ariaLabel && cv.attrs['aria-pressed'] === 'false', 'a picture to enlarge is a named toggle button in the tab order');
+  key('Enter');
+  check(fig.classList.contains('big') && cv.attrs['aria-pressed'] === 'true', 'Enter enlarges it');
+  const esc = key('Escape');
+  check(!fig.classList.contains('big') && cv.attrs['aria-pressed'] === 'false' && esc.defaultPrevented, 'Escape makes it small again');
+  key(' ');
+  cv.click();
+  check(!fig.classList.contains('big') && !key('Escape').defaultPrevented, 'Space and a click toggle it; Escape when small is left to others');
+  const pics = read('modes/keyboard/pictures.js');
+  check(!/\.onclick\s*=\s*\(\)\s*=>\s*fig\.classList\.toggle/.test(pics) && (pics.match(/enlargeable\(fig, /g) || []).length === 2, 'the received and the sent pictures both use it (no click-only toggle left)');
+  // The weather fax picture's alignment: buttons, grouped and named, and its value read when it moves.
+  const els = parse(page);
+  const align = els.find((e) => e.attrs.id === 'wefax-align');
+  check(align?.attrs['aria-live'] === 'polite' && align.parent.attrs.role === 'group' && align.parent.attrs['aria-label'] === 'Align', 'the fax picture\'s Align: a named group, its value polite');
+  // The mode tabs and the part they control: <main>, named by the selected tab.
+  const app = read('app.js');
+  check(els.some((e) => e.tag === 'main' && e.attrs.id === 'mode-view') && /b\.id = `mode-tab-\$\{m\.id\}`/.test(app) && /aria-controls', 'mode-view'/.test(app)
+    && /\$\('mode-view'\)\.setAttribute\('aria-labelledby', `mode-tab-\$\{m\.id\}`\)/.test(app), 'each mode tab controls <main id="mode-view">, which the selected tab names');
+}
+
+console.log('Forced colours (Windows contrast themes)');
+{
+  const css = read('style.css');
+  const i = css.indexOf('@media (forced-colors: active)');
+  let block = '';
+  if (i >= 0) { let depth = 0, j = css.indexOf('{', i); const from = j; for (; j < css.length; j++) { if (css[j] === '{') depth++; else if (css[j] === '}' && --depth === 0) break; } block = css.slice(from + 1, j); }
+  check(block.length > 0, 'style.css has a forced-colors block');
+  const has = (sel, what) => { const r = new RegExp(`${sel.replace(/[.*[\]()=]/g, '\\$&')}[^{]*\\{[^}]*${what}`); return r.test(block) || [...block.matchAll(/([^{}]+)\{([^}]*)\}/g)].some(([, s, b]) => s.split(',').map((x) => x.trim()).includes(sel) && new RegExp(what).test(b)); };
+  check(has(':focus-visible', 'outline:[^;]*Highlight'), 'the focus ring is Highlight');
+  check(has('button:disabled', 'GrayText') && has('.button.disabled', 'GrayText') && has('button:disabled', 'opacity:\\s*1'), 'disabled controls are GrayText (not just faded)');
+  // Every state the themes show with a fill alone has a system colour here.
+  const fills = ['.tabs button[aria-selected="true"]', '.setups button[aria-pressed=true]', '#wefax-manual[aria-pressed=true]', '.fx-open.on', 'button.active', '#tx-state.bad',
+    'table.ft8-list tr.to-me td', '.ft8-conv li.to-me', 'table.navtex-list tr.selected td'];
+  const missing = fills.filter((s) => !has(s, 'background:\\s*Highlight'));
+  check(missing.length === 0, `picked, on and highlighted states use Highlight${missing.length ? ` (not: ${missing.join(', ')})` : ''}`);
+  check(has('.pill.ok', 'border-width') && has('.pill', 'CanvasText'), 'the status pills keep a border, thicker for a state');
+  check(['good', 'warn', 'bad'].every((s) => has(`.lamp[data-state=${s}]::before`, 'background')) && has('.lamp::before', 'forced-color-adjust:\\s*none'), 'EasyPal\'s lamps: outline, filled, Highlight, Mark');
+  check(has('.wf-marks', 'forced-color-adjust:\\s*none') && has('.wf-rows', 'forced-color-adjust:\\s*none'), 'the waterfall\'s marks and labels keep their colours over the picture');
+  const unknown = [...block.matchAll(/:\s*[^;{}]*\b(\w+)\s*[;}]/g)].map((m) => m[1]).filter((w) => /^[A-Z]/.test(w) && !['Canvas', 'CanvasText', 'Highlight', 'HighlightText', 'GrayText', 'ButtonText', 'ButtonFace', 'Mark', 'MarkText', 'LinkText', 'AccentColor', 'AccentColorText'].includes(w));
+  check(unknown.length === 0, `only system colours there${unknown.length ? ` (${unknown.join(', ')})` : ''}`);
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');
 process.exit(failures ? 1 : 0);

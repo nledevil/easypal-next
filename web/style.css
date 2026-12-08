@@ -39,14 +39,18 @@ canvas#waterfall { width: 100%; height: 220px; background: #000; border-radius: 
 .wf-wrap { position: relative; }
 .wf-wrap.clickable canvas { cursor: crosshair; }
 .wf-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: 4px; }
-.wf-mark { position: absolute; top: 0; bottom: 0; min-width: 2px; box-sizing: border-box; border: 0 solid; border-left-width: 2px; border-right-width: 2px; }
-.wf-mark span { position: absolute; top: 2px; left: 3px; font: 11px/1 ui-monospace, Menlo, Consolas, monospace; color: #fff; text-shadow: 0 0 3px #000; white-space: nowrap; }
-.wf-mark.tx { border-color: #ff5a5a; background: rgba(255, 90, 90, 0.15); }
+/* Over a picture that can be any of the waterfall's colours (audio.js PALETTE, dark blue to white):
+   each line has a 1px black edge outside it (black stands out where the line doesn't, on the bright
+   colours; the TX red is light enough to stand out where black doesn't), and the text a dark backing, white on 70% black: at least 8:1 over any colour
+   (web/test/a11y.test.mjs). */
+.wf-mark { position: absolute; top: 0; bottom: 0; min-width: 2px; box-sizing: border-box; border: 0 solid; border-left-width: 2px; border-right-width: 2px; box-shadow: -1px 0 #000, 1px 0 #000; }
+.wf-mark span { position: absolute; top: 2px; left: 2px; padding: 0 2px; border-radius: 2px; background: rgba(0, 0, 0, 0.7); font: 11px/1 ui-monospace, Menlo, Consolas, monospace; color: #fff; white-space: nowrap; }
+.wf-mark.tx { border-color: #ff8888; background: rgba(255, 136, 136, 0.15); }
 .wf-mark.dx { border-color: #4ade80; background: rgba(74, 222, 128, 0.12); }
 .wf-mark.dx span { top: 16px; }
 /* Period lines' UTC labels (markWaterfallRow, audio.js): moved down a row at a time with the picture. */
 .wf-rows { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: 4px; }
-.wf-row-label { position: absolute; top: 0; left: 3px; padding-bottom: 1px; font: 11px/1 ui-monospace, Menlo, Consolas, monospace; color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; white-space: nowrap; will-change: transform; }
+.wf-row-label { position: absolute; top: 0; left: 2px; padding: 0 2px 1px; border-radius: 2px; background: rgba(0, 0, 0, 0.7); font: 11px/1 ui-monospace, Menlo, Consolas, monospace; color: #fff; white-space: nowrap; will-change: transform; }
 /* Waterfall Gain and Zero sliders, in the Receive row. */
 .wf-levels { display: flex; align-items: center; gap: 10px; }
 .wf-levels label { flex-direction: row; align-items: center; gap: 4px; }
@@ -389,7 +393,7 @@ table.ft8-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, t
 /* CW and RTTY have capitals only. */
 #cw-tx, #rtty-tx { text-transform: uppercase; }
 #cw-tx::placeholder, #rtty-tx::placeholder { text-transform: none; }
-.wf-mark.rtty-mark { border-color: #ff5a5a; background: rgba(255, 90, 90, 0.15); }
+.wf-mark.rtty-mark { border-color: #ff8888; background: rgba(255, 136, 136, 0.15); }
 .wf-mark.rtty-space { border-color: #4ade80; background: rgba(74, 222, 128, 0.12); }
 
 /* ---------------------------------------------------------------- WSPR */
@@ -420,7 +424,7 @@ table.wspr-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, 
 .setup .pskr { display: flex; flex-direction: column; gap: 10px; }   /* PSK Reporter, in Station setup: spaced as the dialog */
 .wspr-net-status:empty { display: none; }
 /* WSPR's 200 Hz window on the waterfall, under our TX mark. */
-.wf-mark.wspr-window { border-color: rgba(255, 255, 255, 0.35); border-style: dashed; border-left-width: 1px; border-right-width: 1px; background: rgba(255, 255, 255, 0.06); }
+.wf-mark.wspr-window { border-color: rgba(255, 255, 255, 0.35); border-style: dashed; border-left-width: 1px; border-right-width: 1px; background: rgba(255, 255, 255, 0.06); box-shadow: none; }
 
 /* ---------------------------------------------------------------- Weather fax and NAVTEX */
 .wefax-idle { color: var(--muted); font-size: 13px; }
@@ -464,3 +468,32 @@ html:lang(ja) :is(input, select, button, .button), html:lang(zh) :is(input, sele
 /* The station's web page: the upload list (webpage.js) */
 .web-list { margin: 0; padding-left: 22px; max-height: 220px; overflow: auto; font-size: 12px; word-break: break-all; }
 .web-list li.bad { color: var(--bad); }
+
+/* ---------------------------------------------------------------- forced colours
+   Windows' contrast themes (and other forced-colours modes) replace the page's colours with the
+   user's few system colours and drop backgrounds' tints and shadows: what was shown by a fill or a
+   colour alone gets a system colour or a border here. */
+@media (forced-colors: active) {
+  :focus-visible { outline: 2px solid Highlight; }
+  button, .button { border: 1px solid ButtonText; }
+  /* Greyed out by opacity, which forced colours keep: GrayText instead, at full opacity. */
+  button:disabled, .button.disabled, select:disabled, .tabs button:disabled, button.secondary:disabled { opacity: 1; color: GrayText; border-color: GrayText; }
+  /* On or picked (a fill in the themes): the selection colours. */
+  .tabs button[aria-selected="true"], .setups button[aria-pressed=true], #wefax-manual[aria-pressed=true], .fx-open.on, button.active, #tx-state.bad {
+    forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  .tabs button[aria-selected="true"]:disabled { background: GrayText; color: Canvas; border-color: GrayText; }
+  /* The pills' state was its colour: a thicker border for ok, wait and on the air. */
+  .pill { border-color: CanvasText; }
+  .pill.ok, .pill.bad, .pill.warn { border-width: 2px; }
+  /* EasyPal's lamps were coloured dots: an outline when off, filled when good, the selection colour
+     for warn and Mark for bad. */
+  .lamp::before { forced-color-adjust: none; background: Canvas; border: 1px solid CanvasText; }
+  .lamp[data-state=good]::before { background: CanvasText; }
+  .lamp[data-state=warn]::before { background: Highlight; border-color: Highlight; }
+  .lamp[data-state=bad]::before { background: Mark; border-color: CanvasText; }
+  /* Highlighted rows: "to me" in FT8, the NAVTEX message shown. */
+  table.ft8-list tr.to-me td, .ft8-conv li.to-me, table.navtex-list tr.selected td { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  /* The waterfall is a picture the theme doesn't touch: its marks and labels keep their own colours,
+     black edges and dark backings (made to stand out over any of its colours, see .wf-mark). */
+  .wf-marks, .wf-rows { forced-color-adjust: none; }
+}

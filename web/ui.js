@@ -78,6 +78,25 @@ export function keyActivates(el) {
   });
 }
 
+// A picture shown small that a click makes larger (fig gets .big) and smaller again: from the
+// keyboard too, as a toggle button (Tab to it, Enter or Space), and Escape makes it small again.
+// The keyboard modes' received and sent pictures (modes/keyboard/pictures.js).
+export function enlargeable(fig, canvas) {
+  canvas.tabIndex = 0;
+  canvas.setAttribute('role', 'button');
+  canvas.ariaLabel = 'Enlarge the picture';
+  const set = (big) => { fig.classList.toggle('big', big); canvas.setAttribute('aria-pressed', String(big)); };
+  set(false);
+  canvas.onclick = () => set(!fig.classList.contains('big'));
+  keyActivates(canvas);
+  canvas.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !fig.classList.contains('big')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    set(false);
+  });
+}
+
 // A link styled as a button, greyed out (.disabled stops the mouse): out of the tab order too, and
 // said to be unavailable, so the keyboard can't follow it either.
 export function disableLink(a, off) {

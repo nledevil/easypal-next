@@ -1442,6 +1442,7 @@
   "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "Отправить ваш аватар сейчас, как fldigi из своего окна аватара: станции THOR показывают его рядом с вашим позывным",
   "Send avatar": "Отправить аватар",
   "Submode": "Подрежим",
-  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "Подрежим JT65, как в WSJT-X: A на КВ; B и C разносят тоны в 2 и 4 раза дальше (ширина 355 и 711 Гц), для УКВ и выше, где они выдерживают больший дрейф. Обе станции должны использовать один и тот же."
+  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "Подрежим JT65, как в WSJT-X: A на КВ; B и C разносят тоны в 2 и 4 раза дальше (ширина 355 и 711 Гц), для УКВ и выше, где они выдерживают больший дрейф. Обе станции должны использовать один и тот же.",
+  "Enlarge the picture": "Увеличить изображение"
  }
 }

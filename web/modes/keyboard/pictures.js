@@ -20,7 +20,7 @@ import { SAMPLE_RATE } from '../../audio.js';
 import { sendAudio, transmitting, stopTransmitting, onTxChange, waterfallTextPcm } from '../../transmit.js';
 import { morsePcm, joinPcm } from '../../ops.js';
 import { log } from '../../log.js';
-import { fmtTime, openSetup, flash, setText } from '../../ui.js';
+import { fmtTime, openSetup, flash, setText, enlargeable } from '../../ui.js';
 import { rsidAhead } from '../../rsid.js';
 import { withRsid } from '../../rsid-core.js';
 import { addToGallery, addGalleryLink, IMAGE_TYPES } from '../../gallery.js';
@@ -57,7 +57,7 @@ export function keyboardPictures(kb, spec) {
       const fig = document.createElement('figure');
       fig.className = 'kbd-pic';
       const canvas = Object.assign(document.createElement('canvas'), { width: pic.w, height: pic.h, title: 'Click to see it larger' });
-      canvas.onclick = () => fig.classList.toggle('big');
+      enlargeable(fig, canvas);
       const caption = Object.assign(document.createElement('figcaption'), { translate: true });
       fig.append(canvas, caption);
       kb.addBlock(fig);
@@ -364,7 +364,7 @@ export function keyboardPictures(kb, spec) {
       fig.className = 'kbd-pic kbd-pic-sent';
       const shown = Object.assign(document.createElement('canvas'), { width: c.w, height: c.h, title: 'Click to see it larger' });
       shown.getContext('2d').drawImage(from, 0, 0);
-      shown.onclick = () => fig.classList.toggle('big');
+      enlargeable(fig, shown);
       const caption = Object.assign(document.createElement('figcaption'), { translate: true });   // our words: translated (see what())
       const size = sizeLabel(c);
       caption.textContent = c.avatar ? `Sending my avatar in ${mode}…` : c.color ? `Sending ${size} in ${mode}…` : `Sending ${size} grey in ${mode}…`;
