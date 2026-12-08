@@ -202,6 +202,15 @@ Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfal
 6. Remaining EasyPal features (repeater), then multi-mode phases 2–5.
 7. Desktop wrapper, packaging and signing.
 
+## Future to-do
+
+- **Winlink** (added 2026-12-08, not started). Radio email through the Winlink system, as Winlink Express and Pat do: compose, send and receive messages through a gateway station (RMS) over the air, and over the internet to Winlink's servers (CMS) when a connection is available. Open questions to settle before starting:
+  - **Which over-the-air protocol.** Winlink gateways run VARA (closed source), ARDOP (open source) and Pactor (needs a hardware modem). ARDOP is the one that could be built into the page like the other modems; VARA would mean talking to the user's own VARA program, which a browser can't do without the desktop app.
+  - **Connections the page can't make itself.** Telnet to the CMS and a TCP link to a local modem program are not possible from a web page, so this needs either the desktop wrapper (milestone 7) or the relay the user already runs on their own computer, never a server on easypal.org.
+  - **Sign-in.** Winlink accounts have a password, which the page must keep and use safely (only the user enters it; it is never sent anywhere but to Winlink itself).
+  - **Message format and rules.** Winlink's B2F message format and compression, its forms, and the rules for gateways (third-party traffic, no business use) as the system sets them.
+  - **Prior art to learn from:** Pat (an open-source Winlink client) and ardopcf (an open-source ARDOP modem); check their licences before borrowing code.
+
 ## Reference material in this repo
 
 - `reference/forms/` contains all 19 recovered Delphi form layouts as text DFM. `TFORM1.dfm` is the main window.
