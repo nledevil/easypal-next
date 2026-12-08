@@ -734,6 +734,10 @@
 
   <dialog id="setup" class="setup" aria-labelledby="setup-title">
     <form method="dialog" class="row setup-head"><h2 id="setup-title">Station setup</h2><span class="hint grow">Saved in this browser.</span><button class="secondary" value="close">Done</button></form>
+      <div class="row"><label class="inline" title="The language of the page's words. Callsigns, mode names, frequencies and what you receive are never translated. The translations are machine drafts: corrections from hams who speak the language are welcome.">Language <select id="language"></select></label>
+        <label class="button secondary" title="Use your own translation: a JSON file made from the template below">Load my own… <input id="language-file" type="file" accept=".json,application/json" hidden></label>
+        <button type="button" id="language-export" class="secondary" title="Save every English string of the page in a JSON file, to translate and load as your own language">Export template</button>
+        <span id="language-status" class="status grow"></span></div>
       <div class="grid">
         <label title="Your callsign: sent with every transmission and needed to transmit">Callsign <input id="callsign" data-setting="callsign" maxlength="9" autocapitalize="characters" placeholder="Required to transmit"></label>
         <label>Grid square <input id="grid" data-setting="grid" maxlength="6" spellcheck="false" placeholder="e.g. FN42" title="Maidenhead locator: FT8, FT4 and WSPR send the first 4 characters (WSPR sends all 6 with a compound callsign). WSPR also measures distances from it."></label>
@@ -885,6 +889,7 @@
   </dialog>
 
   <footer>EasyPal Next by Ryan Schultz, W9UEY · version <span id="app-version" data-commit="">development</span> · GPL-3.0 · in memory of EasyPal's author, Erik Sundstrup VK4AES · modem from QSSTV (ON4QZ) and HamDRM (HB9TLK) · <a href="guide.html">User guide</a> · <a href="about.html">About, credits and source code</a></footer>
+  <script type="module" src="i18n.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

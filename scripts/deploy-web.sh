@@ -20,6 +20,7 @@ stage="$(mktemp -d)"; trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/wasm"
 cp "$root"/web/*.html "$root"/web/*.css "$root"/web/*.js "$root"/web/*.webmanifest "$stage/"
 cp -R "$root/web/icons" "$stage/icons"
+cp -R "$root/web/i18n" "$stage/i18n"   # the page's languages (i18n.js)
 (cd "$root/web" && find modes \( -name '*.js' -o -name '*.css' \) -not -path '*/test/*' | while read -r f; do mkdir -p "$stage/$(dirname "$f")"; cp "$f" "$stage/$f"; done)
 # The hybrid relay people run on their own computer (easypal.org runs none), as one file.
 node "$root/scripts/bundle-relay.mjs" "$stage/easypal-relay.mjs"

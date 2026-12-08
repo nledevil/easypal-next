@@ -5,6 +5,7 @@
 import { formatFrequency } from './cat.js';
 import { addReceived, allReceived, deleteReceived, clearReceived } from './store.js';
 import { $ } from './ui.js';
+import { t } from './i18n.js';
 
 export const IMAGE_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp' };
 
@@ -68,7 +69,7 @@ function updateGalleryCount() {
 }
 
 $('gallery-clear').onclick = async () => {
-  if (!confirm('Delete every received file from this browser?')) return;
+  if (!confirm(t('Delete every received file from this browser?'))) return;
   await clearReceived();
   $('gallery').innerHTML = '';
   updateGalleryCount();

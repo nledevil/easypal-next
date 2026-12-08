@@ -38,7 +38,8 @@ function showWaiting(reason) {
   const pill = $('tx-state'), now = $('tx-now');
   if (reason == null) {
     now.hidden = true;
-    if (pill.textContent === 'Wait') { pill.textContent = 'RX'; pill.className = 'pill'; pill.removeAttribute('title'); }
+    // "Wait": by its class, as its text may be translated (i18n.js)
+    if (pill.classList.contains('warn')) { pill.textContent = 'RX'; pill.className = 'pill'; pill.removeAttribute('title'); }
     return;
   }
   const text = `Waiting for a clear channel: hearing ${reason}…`;
