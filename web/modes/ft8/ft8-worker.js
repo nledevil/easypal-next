@@ -1,14 +1,18 @@
-// The FT8 and FT4 receiver, in a worker so a deep decode (about half a second) never holds up
-// the page. Decoding is ft8ts (vendor/ft8ts.js, a TypeScript port of WSJT-X's FT8 and FT4; GPL-3).
+// The FT8, FT4, JT65 and JT9 receiver, in a worker so a deep decode (about half a second, JT65
+// a second or two) never holds up the page. FT8 and FT4 decode with ft8ts (vendor/ft8ts.js, a
+// TypeScript port of WSJT-X's FT8 and FT4; GPL-3); JT65 and JT9 with jt65.mjs (a C port of WSJT-X's
+// decoders, modem/modes/jt65), loaded the first time either is used (jt.js has the audio side).
 // It decodes one protocol at a time, the one the config names (FT8 by default).
 //
 // Messages in:
 //   {type:'rxPort'} + MessagePort transfer   live audio: 48 kHz Float32Array blocks (~100 ms)
-//   {type:'config', proto, myCall, depth, clockOffset}   proto 'ft8' | 'ft4'; clockOffset: seconds added to Date.now()
+//   {type:'config', proto, myCall, depth, clockOffset, rxHz, shorthand}   proto 'ft8' | 'ft4' | 'jt65' | 'jt9';
+//                                            clockOffset: seconds added to Date.now(); rxHz, shorthand: JT65/JT9 (jt.js)
 //   {type:'txActive', on}                    we're transmitting: don't decode this period
 //   {type:'stop'}                            the receiver is off (another mode is active)
-//   {type:'ping', id}                        -> result: 'ready' (the decoder has loaded)
+//   {type:'ping', id, proto}                 -> result: 'ready' (the decoder has loaded)
 //   {type:'check', id, text}                 -> result: the text a receiver will decode from it
+//   {type:'tones', id, text}                 -> result: JT65/JT9 {tones, sent, itype} or null (can't be sent)
 //   {type:'decodeFile', id, samples}         -> result: [{offset (s), list}] for each period of a recording
 // Messages out:
 //   {type:'decodes', proto, slot, list: [{freq, dt, snr, msg, ap}], ms, audioSeconds}
@@ -16,13 +20,17 @@
 import { HashCallBook, FT8History } from './vendor/ft8ts.js';
 import { onAir, decode } from './signal.js';
 import { PROTOCOLS, slotOf, slotStart } from './slots.js';
+import { jtTones, jtDecode } from './jt.js';
 
 const SR = 48000;
-const RING = SR * 40;         // the last 40 s of audio
+const RING = SR * 60;         // the last 60 s of audio (JT65 and JT9 decode 52 s)
+
+let jtModule = null;
+const jt = () => (jtModule ??= import('../../wasm/jt65.mjs').then((m) => m.default()));
 
 const book = new HashCallBook();
 let history = new FT8History();   // FT8 only: last period's decodes, for a7 decoding
-const cfg = { proto: 'ft8', myCall: '', depth: 3, clockOffset: 0 };
+const cfg = { proto: 'ft8', myCall: '', depth: 3, clockOffset: 0, rxHz: 0, shorthand: false };
 const P = () => PROTOCOLS[cfg.proto];
 
 // ---------------------------------------------------------------- live audio, with its times
@@ -66,8 +74,9 @@ function samplesFrom(startMs, ms) {
 
 const now = () => Date.now() + cfg.clockOffset * 1000;
 
+let busy = false;   // a JT decode under way (asynchronous: the module may still be loading)
 function tick() {
-  if (!port || t0 === null) return;
+  if (!port || t0 === null || busy) return;
   const p = P(), t = now(), s = slotOf(t, p.periodMs);
   if (txOn) txSlots.add(s);
   if (t - slotStart(s, p.periodMs) < p.decodeAtMs || s <= lastDecoded) return;
@@ -75,6 +84,7 @@ function tick() {
   if (txSlots.has(s)) return;   // we were on the air: all we'd hear is ourselves
   const { out, real } = samplesFrom(slotStart(s, p.periodMs), p.windowMs);
   if (real < p.minAudioSec) return;   // started listening part way through
+  if (p.jt) { busy = true; decodeJt(p, s, out, real).finally(() => { busy = false; }); return; }
   const t1 = performance.now();
   let list = [];
   try {
@@ -89,12 +99,23 @@ function tick() {
 }
 setInterval(tick, 100);
 
+async function decodeJt(p, s, out, real) {
+  let list = [];
+  const t1 = performance.now();
+  try {
+    list = jtDecode(await jt(), out, p.id, { rxHz: cfg.rxHz, depth: cfg.depth, shorthand: cfg.shorthand });
+  } catch (err) {
+    console.warn(`${p.name} decode failed:`, err);
+  }
+  postMessage({ type: 'decodes', proto: p.id, slot: s, list: list.map(clean), ms: Math.round(performance.now() - t1), audioSeconds: real });
+}
+
 const clean = (d) => ({ freq: Math.round(d.freq), dt: Math.round(d.dt * 10) / 10, snr: Math.round(d.snr), msg: d.msg.trim(), ap: d.ap || 0 });
 
 // ---------------------------------------------------------------- requests
 // A recording: decode each period from its start (WSJT-X saves one file per period, so a saved
 // period decodes right; a longer recording may cut signals between pieces).
-function decodeFile({ samples }) {
+async function decodeFile({ samples }) {
   const p = P(), per = Math.round(SR * p.periodMs / 1000), win = Math.round(SR * p.windowMs / 1000), out = [];
   const fileBook = new HashCallBook();
   if (cfg.myCall) fileBook.save(cfg.myCall);
@@ -102,7 +123,8 @@ function decodeFile({ samples }) {
     let piece = samples.subarray(o, o + win);
     if (piece.length < SR * p.minAudioSec) break;
     if (piece.length < win) { const z = new Float32Array(win); z.set(piece); piece = z; }
-    const list = decode(piece, { sampleRate: SR, depth: cfg.depth, hashCallBook: fileBook }, cfg.proto);
+    const list = p.jt ? jtDecode(await jt(), piece, p.id, { rxHz: cfg.rxHz, depth: cfg.depth, shorthand: cfg.shorthand })
+      : decode(piece, { sampleRate: SR, depth: cfg.depth, hashCallBook: fileBook }, cfg.proto);
     out.push({ offset: Math.round((o / SR) * 10) / 10, list: list.map(clean) });
   }
   return out;
@@ -132,23 +154,36 @@ globalThis.onmessage = (e) => {
         txSlots = new Set();
         lastDecoded = slotOf(now(), P().periodMs);   // periods are counted differently now
       }
-      Object.assign(cfg, { myCall: msg.myCall ?? cfg.myCall, depth: msg.depth ?? cfg.depth, clockOffset: msg.clockOffset ?? cfg.clockOffset });
+      Object.assign(cfg, {
+        myCall: msg.myCall ?? cfg.myCall, depth: msg.depth ?? cfg.depth, clockOffset: msg.clockOffset ?? cfg.clockOffset,
+        rxHz: msg.rxHz ?? cfg.rxHz, shorthand: msg.shorthand ?? cfg.shorthand,
+      });
       break;
     case 'txActive':
       txOn = !!msg.on;
       txSlots.add(slotOf(now(), P().periodMs));
       break;
     case 'ping':
-      postMessage({ type: 'result', id: msg.id, result: 'ready' });
-      break;
     case 'check':
+    case 'tones':
     case 'decodeFile':
-      try {
-        const result = msg.type === 'check' ? onAir(msg.text) : decodeFile(msg);
-        postMessage({ type: 'result', id: msg.id, result });
-      } catch (err) {
-        postMessage({ type: 'error', id: msg.id, message: err.message || String(err) });
-      }
+      answer(msg).then(
+        (result) => postMessage({ type: 'result', id: msg.id, result }),
+        (err) => postMessage({ type: 'error', id: msg.id, message: err.message || String(err) }),
+      );
       break;
   }
 };
+
+// A request's answer. JT65 and JT9 messages go through the JT encoder: what it will send is its
+// unpacked message (free text cut to 13 characters, an unknown prefix dropped).
+async function answer(msg) {
+  const proto = msg.proto && PROTOCOLS[msg.proto] ? msg.proto : cfg.proto;
+  const isJt = !!PROTOCOLS[proto].jt;
+  switch (msg.type) {
+    case 'ping': if (isJt) await jt(); return 'ready';
+    case 'check': return isJt ? jtTones(await jt(), msg.text, proto)?.sent ?? '' : onAir(msg.text);
+    case 'tones': { const r = jtTones(await jt(), msg.text, proto); return r && { tones: Array.from(r.tones), sent: r.sent, itype: r.itype }; }
+    default: return decodeFile(msg);
+  }
+}

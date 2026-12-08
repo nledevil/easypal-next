@@ -182,6 +182,7 @@ console.log('The worker, on a simulated clock');
   await import('../modes/ft8/ft8-worker.js');
   globalThis.setInterval = realSetInterval;
   const send = (data, ports = []) => globalThis.onmessage({ data, ports });
+  const settle = () => new Promise((r) => setTimeout(r, 0));   // requests are answered asynchronously
   send({ type: 'config', myCall: 'N0XYZ', depth: 2, clockOffset: 0 });
 
   // A fake audio port: blocks arrive late by 20-80 ms, and our sound card is 3 s into a period
@@ -209,8 +210,10 @@ console.log('The worker, on a simulated clock');
   now = T + 30000;
   send({ type: 'config', clockOffset: -1 });   // corrected: the same audio now lines up 1 s later
   send({ type: 'check', id: 8, text: 'K1ABC N0XYZ R-07' });
+  await settle();
   check(out.find((m) => m.id === 8)?.result === 'K1ABC N0XYZ R-07', 'check: a standard message goes out whole');
   send({ type: 'decodeFile', id: 9, samples: audio.subarray(SR * 3) });
+  await settle();
   const file = out.find((m) => m.id === 9)?.result;
   check(file?.length === 2 && file[0].list[0]?.msg === 'N0XYZ K1ABC -11' && file[1].list[0]?.msg === 'CQ W1AW FN31', 'a recording decodes period by period');
 
@@ -235,6 +238,7 @@ console.log('The worker, on a simulated clock');
   check(d4.find((d) => d.slot === first + 1)?.list.some((d) => d.msg === 'CQ TEST W1AW FN31'), '18:01:07.5: CQ TEST W1AW FN31');
   out.length = 0;
   send({ type: 'decodeFile', id: 10, samples: a4.subarray(SR * 2) });
+  await settle();
   const f4 = out.find((m) => m.id === 10)?.result;
   check(f4?.[0]?.list[0]?.msg === 'N0XYZ K1ABC R+02' && f4?.[1]?.offset === 7.5 && f4[1].list[0]?.msg === 'CQ TEST W1AW FN31', 'FT4: a recording decodes in 7.5 s pieces');
   Date.now = realNow;

@@ -23,7 +23,7 @@
         <li><a href="#screen">The screen</a> (and <a href="#language">the language</a>)</li>
         <li><a href="#easypal">EasyPal mode: pictures, files, messages and forms</a></li>
         <li><a href="#sstv">SSTV (analog pictures)</a></li>
-        <li><a href="#ft8">FT8 and FT4</a></li>
+        <li><a href="#ft8">FT8 and FT4</a> (and <a href="#jt65">JT65 and JT9</a>)</li>
         <li><a href="#wspr">WSPR beacons</a></li>
         <li><a href="#psk">PSK31 and PSK63</a></li>
         <li><a href="#rtty">RTTY</a></li>
@@ -229,6 +229,16 @@
         <li>Keep the EasyPal Next tab in front while operating: browsers slow down hidden tabs, which can make replies late.</li>
         <li><b>Depth</b> sets how hard the decoder tries: 3 finds the most and is slower.</li>
         <li><b>PSK Reporter</b> (Station setup) takes what you decode, but only the desktop app can send it: a web page can't. <b>See my spots on PSK Reporter</b> there shows who has heard you, from other stations' reports.</li>
+      </ul>
+      <h3 id="jt65">JT65 and JT9</h3>
+      <p>JT65 and JT9 are FT8's older, slower relatives from WSJT-X, still heard on the low bands and used for EME. Pick <b>JT65</b> or <b>JT9</b> in the mode list: the panel is the FT8 one, and everything above works the same way, with these differences:</p>
+      <ul>
+        <li><b>One-minute periods.</b> A transmission starts 1 s into the minute and lasts 46.8 s (JT65) or 49 s (JT9); the band activity fills in at 50 s. The 1st period is the even minutes. A QSO takes several minutes: be patient.</li>
+        <li><b>Dials:</b> the band list has WSJT-X's JT65 dials (14.076, 7.076 MHz…) or JT9 dials (14.078, 7.078 MHz…).</li>
+        <li><b>Width:</b> a JT65 signal is 178 Hz wide, its lowest tone (the sync tone) being the frequency shown; JT9 is only 16 Hz. Click a clear spot on the waterfall to put your TX there; until you pick a station, that is also where the decoder looks hardest.</li>
+        <li><b>The messages end with RRR and 73</b>, not RR73: Tx4 is "DX ME RRR", and the QSO is logged when 73 has gone both ways. Reports are -01 to -30.</li>
+        <li><b>Sh</b> (JT65 only, beside Auto sequence) sends WSJT-X's shorthand messages, which get through a few dB weaker: the report as "DX ME GRID OOO", then RO, RRR and 73 as two-tone signals with no calls in them. They are decoded only near your RX frequency and taken as from the station you're working. Use it only with stations that do too (mostly EME and VHF); the log shows the report as O.</li>
+        <li>WSJT-X decodes JT65 down to about -25 dB and JT9 to about -27 dB. This one gets within a dB or so of that in tests; JT9's dB readings come out a little low.</li>
       </ul>
     </section>
 

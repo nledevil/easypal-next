@@ -6,7 +6,7 @@
 //   - every message to us, from anyone (answers to our CQ, a station calling us mid-QSO);
 //   - every message from the station we're working (the DX), to us or to anyone else, CQs too,
 //     so a DX who goes on to work someone else, or calls CQ again, shows here.
-// Free text and other messages with no "from" call can't be placed and are left to band activity.
+// Free text and other messages with no "from" call can't be placed (but JT65's shorthand ones are the DX's) and are left to band activity.
 //
 // A conversation is { gen, lines }: gen counts QSOs, and each line keeps the gen it was added in,
 // so earlier QSOs can be shown dimmed after a separator. Lines: { t (ms, the period's start),
@@ -21,6 +21,7 @@ export const emptyConversation = (gen = 0) => ({ gen, lines: [] });
 export function belongs(m, { me, dx }) {
   if (m.kind === 'std' && me && sameCall(m.to, me) && !sameCall(m.from, me)) return 'to-me';
   if ((m.kind === 'std' || m.kind === 'cq') && dx && sameCall(m.from, dx)) return 'from-dx';
+  if (m.kind === 'short' && dx) return 'from-dx';   // JT65 RO/RRR/73: heard on the DX's frequency only
   return null;
 }
 

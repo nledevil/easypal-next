@@ -48,6 +48,7 @@ const FILES = [
   // the SSTV mode
   'modes/sstv/index.js', 'modes/sstv/defaults.js', 'modes/sstv/sstv-core.js', 'modes/sstv/sstv-worker.js', 'modes/sstv/sstv.css', 'wasm/sstv.mjs', 'wasm/sstv.wasm',
   // the WSPR mode
+  'modes/ft8/jt.js', 'wasm/jt65.mjs', 'wasm/jt65.wasm',
   'modes/wspr/index.js', 'modes/wspr/defaults.js', 'modes/wspr/wspr.js', 'modes/wspr/signal.js', 'modes/wspr/wspr-worker.js', 'modes/wspr/wsprnet.js', 'modes/wspr/hopping.js', 'wasm/wspr.mjs', 'wasm/wspr.wasm',
   // the weather fax and NAVTEX mode
   'modes/wefax/index.js', 'modes/wefax/defaults.js', 'modes/wefax/wefax-core.js', 'modes/wefax/wefax-worker.js', 'wasm/wefax.mjs', 'wasm/wefax.wasm',
