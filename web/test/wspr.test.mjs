@@ -247,18 +247,21 @@ console.log('Band hopping (WSJT-X\'s coordinated schedule)');
     const got = createTxSchedule(Number(pct), lcg()).join('');
     check(got === want, `${pct}%: the 2-hour TX table is WSJT-X's (${got.split('').filter((x) => x === '1').length} of 60 slots)`);
   }
-  // The table's promises above 25%, for any random numbers.
-  let ok = true;
-  for (const [pct, lim, min] of [[30, 1, 1], [40, 1, 2], [50, 2, 3], [70, 3, 3]]) {
-    for (let r = 0; r < 50; r++) {
-      const tx = createTxSchedule(pct, () => Math.floor(Math.random() * 2147483648));
+  // The table's promises above 25%, over many random tables (seeded, so the test is repeatable).
+  // WSJT-X aims for 3 per band at 50-59% and 4 from 60%, but tx_add_to_band gives up after 10
+  // random tries, so about 1 table in 250 at 50% has a band with 2: only what always holds is checked.
+  let ok = true, hseed = 12345;
+  const hrand = () => { hseed = (hseed * 16807) % 2147483647; return hseed; };
+  for (const [pct, lim, min] of [[30, 1, 1], [40, 1, 2], [50, 2, 2], [70, 3, 3]]) {
+    for (let r = 0; r < 500; r++) {
+      const tx = createTxSchedule(pct, hrand);
       let run = 0, worst = 0;
       for (const x of tx) { run = x ? run + 1 : 0; worst = Math.max(worst, run); }
       const perBand = [...Array(10)].map((_, b) => [0, 1, 2, 3, 4, 5].reduce((s, i) => s + tx[i * 10 + b], 0));
       if (worst > lim || perBand.some((n) => n < min)) ok = false;
     }
   }
-  check(ok, 'above 25%: never more than 1-3 in a row; every band\'s slot transmitted at least 1-3 times in 2 hours (from 60% WSJT-X aims for 4 and doesn\'t always get there)');
+  check(ok, 'above 25%: never more than 1-3 in a row; every band\'s slot transmitted at least 1-3 times in 2 hours (WSJT-X aims for 3 at 50%, 4 from 60%, and doesn\'t always get there)');
   check(tablePlace(at(18, 0)).index === 0 && tablePlace(at(19, 58)).index === 59 && tablePlace(at(19, 22)).index === 41 && tablePlace(at(20, 0)).block === tablePlace(at(18, 0)).block + 1,
     'a slot\'s place in its 2-hour table, as next_tx_state() finds it');
   const table = new TxTable(lcg());
