@@ -151,6 +151,7 @@ public:
 	void setRfCarrier(unsigned long long hz) { rfcarrier_ = hz; }
 	void feed(const double *buf, int len);   // 8 kHz audio, as fldigi's sig_data()
 	void clear();
+	long long frames() const { return frames_; }   // spectra computed so far (navtex_afc.cpp's average)
 private:
 	enum { FFTLEN = 8192, BLOCK = 512 };
 	bool reverse_ = false;
@@ -158,6 +159,7 @@ private:
 	unsigned long long rfcarrier_ = 0;
 	double *circ_;      // the last FFTLEN samples, oldest first
 	int fill_ = 0;      // samples since the last FFT
+	long long frames_ = 0;
 	double *window_;
 	double *pwr_;       // IMAGE_WIDTH + 1 values
 	void compute();

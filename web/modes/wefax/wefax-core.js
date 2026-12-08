@@ -237,8 +237,12 @@ export class NavtexModem {
     return { text, messages: this.rx.takeMessages().filter(worthListing), ...this.stats() };
   }
   stats() {
-    return { state: this.rx.state(), metric: this.rx.metric(), snr: this.rx.snr(), freq: this.rx.frequency() };
+    return { state: this.rx.state(), metric: this.rx.metric(), snr: this.rx.snr(), freq: this.rx.frequency(), guard: this.guard() };
   }
+  // What our AFC check beside fldigi's hears (modem/modes/wefax/navtex_afc.h): whether it has a
+  // NAVTEX signal's two tones (locked), their middle (Hz), how far the weaker stands out of the
+  // noise, and how often it retuned. null with an older module.
+  guard() { return typeof this.rx.guard === 'function' ? this.rx.guard() : null; }
   reset() { this.rx.reset(); }
   delete() { this.rx.delete(); }
 }

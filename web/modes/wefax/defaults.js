@@ -17,6 +17,8 @@ addDefaults({
   wefaxStation: '',           // the station's name, for the saved pictures' names ('NMF', 'DDK3'...)
   navtexFreq: 1000,           // audio frequency: the centre between mark and space, fldigi's 1000 Hz
   navtexAfc: true,            // follow a signal that drifts
+  navtexGuard: true,          // our AFC check beside fldigi's (modem/modes/wefax/navtex_afc.h): tune to the middle
+                              // of the two tones, found within 150 Hz, and hold still on noise. Off: fldigi's AFC
   navtexReverse: false,       // mark and space swapped (an LSB receiver)
   navtexIta2: false,          // figures as ITA2 rather than US TTY (fldigi's option)
 });

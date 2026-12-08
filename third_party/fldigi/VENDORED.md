@@ -123,7 +123,7 @@ Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/hell/` 
 - `src/filters/filters.cxx`, `src/include/filters.h`, `src/filters/fftfilt.cxx`, `src/include/fftfilt.h`, `src/include/gfft.h`, `src/include/mbuffer.h`, `src/include/complex.h`, `src/misc/misc.cxx`, `src/include/misc.h`, `src/include/globals.h` (the mode numbers)
 - `COPYING`
 
-Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/wefax/` (`fldigi/`: the modem base class, one-line stand-ins for the other headers and `wefax-pic.h`; `fldigi_shim.h`, `fldigi_shim.cpp`; `wefax_pic.cpp`). Not vendored: `src/wefax/wefax-pic.cxx` and `src/wefax/wefax_map.cxx` (FLTK windows), which `wefax_pic.cpp` stands in for.
+Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/wefax/` (`fldigi/`: the modem base class, one-line stand-ins for the other headers and `wefax-pic.h`; `fldigi_shim.h`, `fldigi_shim.cpp`; `wefax_pic.cpp`). Not vendored: `src/wefax/wefax-pic.cxx` and `src/wefax/wefax_map.cxx` (FLTK windows), which `wefax_pic.cpp` stands in for. Our own checks beside fldigi's code, not from fldigi: `apt_guard.cpp` (the fax's APT tones) and `navtex_afc.cpp` (NAVTEX tuning, which calls fldigi's own `navtex::set_freq` and switches fldigi's AFC off through `progStatus.afconoff` while it is on); neither changes the vendored files.
 
 ## RSID (`modem/modes/rsid/`)
 

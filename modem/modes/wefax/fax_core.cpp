@@ -339,7 +339,7 @@ void NavtexCore::make()
 	shim::state.clear();
 	shim::metric = 0;
 	shim::snrDb = -99;
-	progStatus.afconoff = cfg_.afc;
+	applyAfc();
 	progdefaults.ITA2 = cfg_.ita2;
 	wf->setReverse(cfg_.reverse);
 	rx_.reset(new navtex(cfg_.sitorB ? MODE_SITORB : MODE_NAVTEX));
@@ -349,14 +349,20 @@ void NavtexCore::make()
 	recent_.clear();
 	headers_.clear();
 	done_.clear();
+	pair_.reset();
+	info_ = NavtexGuardInfo();
+	seen_ = missed_ = 0;
 }
+
+// fldigi's AFC runs when AFC is on and our check is off; with the check on, the check tunes.
+void NavtexCore::applyAfc() { progStatus.afconoff = cfg_.afc && !cfg_.guard; }
 
 void NavtexCore::configure(const NavtexConfig &c)
 {
 	bool fresh = c.sitorB != cfg_.sitorB;
 	cfg_ = c;
 	if (fresh) { make(); return; }
-	progStatus.afconoff = cfg_.afc;
+	applyAfc();
 	progdefaults.ITA2 = cfg_.ita2;
 	wf->setReverse(cfg_.reverse);
 }
@@ -365,6 +371,8 @@ void NavtexCore::setFrequency(double hz)
 {
 	freq_ = hz;
 	rx_->set_freq(hz);
+	seen_ = missed_ = 0;   // a click on the waterfall: look again around there
+	info_.locked = false;
 }
 
 double NavtexCore::frequency() const { return modem::frequency; }
@@ -392,7 +400,10 @@ std::string NavtexCore::push(const float *samples, size_t n)
 	navtex *m = rx_.get();
 	shim::rxText.clear();
 	shim::messages.clear();
-	feed_.push(samples, n, [m](const double *buf, int len) { m->rx_process(buf, len); });
+	feed_.push(samples, n, [this, m](const double *buf, int len) {
+		m->rx_process(buf, len);
+		watch();
+	});
 	std::string text;
 	text.swap(shim::rxText);
 	const long long base = printed_;
@@ -417,6 +428,33 @@ std::string NavtexCore::push(const float *samples, size_t n)
 	}
 	shim::messages.clear();
 	return text;
+}
+
+// The AFC check (navtex_afc.h): every half second, the two tones within 150 Hz of where the user
+// tuned (within 40 Hz of the signal while it has one). Heard three times running in the same place
+// (within 8 Hz), the receiver is tuned to their middle through fldigi's set_freq, as a click on the
+// waterfall does; while fldigi is reading a message a move is at most 3 Hz each half second, as
+// fldigi's own AFC is careful to be. Not heard (noise, a carrier): the receiver stays where it is.
+void NavtexCore::watch()
+{
+	if (!pair_.update(*wf)) return;
+	const FskPair::Estimate e = info_.locked ? pair_.find(lastHz_, FskPair::TRACK) : pair_.find(freq_);
+	info_.strength = e.strength;
+	if (e.found) {
+		seen_ = seen_ > 0 && std::fabs(e.hz - lastHz_) < 8 ? seen_ + 1 : 1;
+		lastHz_ = e.hz;
+		missed_ = 0;
+	} else if (++missed_ >= 4) {
+		seen_ = 0;
+	}
+	info_.locked = seen_ >= 3;
+	info_.signalHz = e.found ? e.hz : 0;
+	if (!cfg_.guard || !cfg_.afc || !info_.locked || !e.found) return;
+	double d = e.hz - modem::frequency;
+	if (std::fabs(d) < 1.5) return;
+	if (state() == "READ_DATA") d = std::max(-3.0, std::min(3.0, d));
+	rx_->set_freq(modem::frequency + d);
+	info_.moves++;
 }
 
 std::vector<NavtexMessage> NavtexCore::takeMessages()

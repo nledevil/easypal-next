@@ -450,7 +450,8 @@
         <div class="row wefax-settings">
           <label class="inline" title="The audio frequency: the middle between the two tones (fldigi's 1000 Hz). Click the signal on the waterfall to set it.">Frequency <span class="inline-input"><input type="number" min="300" max="2800" step="1" data-setting="navtexFreq" data-number class="small"> Hz</span></label>
           <span class="meter" title="Where the receiver is now (AFC moves it)">At <b id="navtex-at">1000</b> Hz</span>
-          <label class="inline" title="Automatic frequency control (fldigi's AFC): follow a signal that drifts"><input type="checkbox" data-setting="navtexAfc"> AFC</label>
+          <label class="inline" title="Automatic frequency control: follow a signal that drifts"><input type="checkbox" data-setting="navtexAfc"> AFC</label>
+          <label class="inline" title="Our own AFC check beside fldigi's: with AFC on, tune to the middle of the signal's two tones, found up to 150 Hz from where you clicked, and stay put on noise. fldigi's own AFC settles 10 to 20 Hz off the signal and wanders on noise. Off: fldigi's own AFC."><input type="checkbox" data-setting="navtexGuard"> AFC check</label>
           <label class="inline" title="Mark and space swapped, for a receiver on LSB"><input type="checkbox" data-setting="navtexReverse"> Reverse</label>
           <label class="inline" title="Figures as ITA2 (European stations) rather than US TTY: only a few symbols differ"><input type="checkbox" data-setting="navtexIta2"> ITA2 figures</label>
           <span class="meter" title="How sure the decoder is (fldigi's signal bar)">Signal <meter id="navtex-level" class="wefax-level" min="0" max="100" low="20" high="50" optimum="100" value="0"></meter></span>
