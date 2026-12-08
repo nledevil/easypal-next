@@ -121,3 +121,11 @@ Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/hell/` 
 - `COPYING`
 
 Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/wefax/` (`fldigi/`: the modem base class, one-line stand-ins for the other headers and `wefax-pic.h`; `fldigi_shim.h`, `fldigi_shim.cpp`; `wefax_pic.cpp`). Not vendored: `src/wefax/wefax-pic.cxx` and `src/wefax/wefax_map.cxx` (FLTK windows), which `wefax_pic.cpp` stands in for.
+
+## RSID (`modem/modes/rsid/`)
+
+- `src/rsid/rsid.cxx`, `src/rsid/rsid_defs.cxx` (its table of codes, which `rsid.cxx` includes), `src/include/rsid.h`: fldigi's Reed-Solomon mode identifier, the detector and the encoder
+- and from the lists above: `src/include/gfft.h`, `src/include/globals.h` (the mode numbers), `src/include/complex.h`, `src/filters/filters.cxx`, `src/include/filters.h`, `src/misc/misc.cxx`, `src/include/misc.h`
+- `COPYING`
+
+Unchanged; replacements for fldigi's GUI, globals and libsamplerate are in `modem/modes/rsid/` (`shim/`: `rsid_shim.h`, `samplerate.h` and one-line stand-ins for the other headers; `rsid_shim.cpp`).

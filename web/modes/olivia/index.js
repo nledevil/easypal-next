@@ -76,6 +76,17 @@ const kb = keyboardMode({
   waterfallClick,
   // "Wait while busy": an Olivia signal heard in the last 5 s (its blocks are seconds long).
   signalPresent: () => performance.now() - lastSignal < 5000,
+  // RSID (../../rsid.js): what we send, and an RSID heard switching the submode and tuning there
+  tuning: () => ({ submode: settings.oliviaSubmode, hz: settings.oliviaFreq }),
+  tuneTo({ submode, hz }) {
+    if (submode) {
+      const sel = document.querySelector('[data-setting="oliviaSubmode"]');   // it lists the common ones
+      if (![...sel.options].some((o) => o.value === submode)) sel.add(new Option(modeName(parseSubmode(submode)), submode));
+      save({ oliviaSubmode: submode });
+      refreshBound('oliviaSubmode');
+    }
+    if (hz != null) waterfallClick(hz);
+  },
 });
 export default kb;
 

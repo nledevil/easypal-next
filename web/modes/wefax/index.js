@@ -316,6 +316,8 @@ export default {
   title: 'weather fax and NAVTEX reception, from fldigi',
   logLabels: {},
   txStatusId: 'wefax-status',   // receive only: nothing of ours goes out, but say so if something keys the radio
+  // RSID (../../rsid.js): fldigi's FAX RSID heard switches to weather fax (it gives no frequency)
+  tuneTo({ submode }) { if (submode) { save({ wefaxSubmode: submode }); refreshBound('wefaxSubmode'); } },
   init() {
     request({ type: 'ping' }).then(() => showHeaderState({ mode: 'wefax', ready: true, text: 'Fax & NAVTEX ready' }));
     sendConfig();

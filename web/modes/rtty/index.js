@@ -69,6 +69,13 @@ const kb = keyboardMode({
   waterfallClick,
   // "Wait while busy": an RTTY signal heard in the last 2 s at our frequency.
   signalPresent: () => performance.now() - lastSignal < 2000,
+  // RSID (../../rsid.js): what we send, and an RSID heard switching the submode and tuning there
+  tuning: () => ({ submode: `${settings.rttyBaud}/${settings.rttyShift}`, hz: settings.rttyFreq }),
+  tuneTo({ submode, hz }) {
+    const [baud, shift] = String(submode || '').split('/').map(Number);
+    if (baud && shift) { save({ rttyBaud: baud, rttyShift: shift }); refreshBound('rttyBaud'); refreshBound('rttyShift'); }
+    if (hz != null) waterfallClick(hz);
+  },
 });
 export default kb;
 

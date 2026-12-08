@@ -22,6 +22,8 @@
 //                            without, tour.js has them for EasyPal, FT8/FT4 and WSPR
 //   waterfallRowMs           optional: draw a waterfall row each this many ms (FT8: 150, so 2 periods fit; WSPR: 600,
 //                            one 2-minute slot) instead of every frame
+//   tuning(), tuneTo(to)     optional: what it is set to, { submode, hz } (and fec for DominoEX), and switching it
+//                            there: RSID's (rsid.js, rsid-core.js names the submodes). The keyboard modes have both
 //
 // A mode can mark its own timing on the waterfall with markWaterfallRow(label) (audio.js): a line at
 // the next row, labelled at the left, which scrolls with the picture (FT8 and FT4: each period's
@@ -47,6 +49,7 @@ import { addLogLabels, loadLog } from './log.js';
 import { loadGallery } from './gallery.js';
 import { initStation } from './station.js';
 import { initTour, setTourMode } from './tour.js';
+import { initRsid, setRsidMode } from './rsid.js';
 import { $, setStatus, showHeaderState } from './ui.js';
 import easypal from './modes/easypal/index.js';
 import sstv from './modes/sstv/index.js';
@@ -73,6 +76,7 @@ function activate(m) {
   mode = m;
   setAudioMode(m);
   setTransmitMode(m);
+  setRsidMode(m);
   for (const el of document.querySelectorAll('[data-mode]')) el.hidden = !el.dataset.mode.split(' ').includes(m.id);
   for (const b of $('mode-tabs').children) b.setAttribute('aria-selected', b.dataset.id === m.id);
   $('mode-select').value = m.id;
@@ -173,6 +177,7 @@ bindSettings();
 initStation();
 showWfSeconds();
 for (const m of MODES) m.init();
+initRsid(MODES, activate);
 activate(MODES.find((m) => m.id === settings.activeMode) || MODES[0]);
 initTour();
 listDevices().catch(() => {});

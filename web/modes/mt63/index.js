@@ -81,6 +81,12 @@ const kb = keyboardMode({
   waterfallClick,
   // "Wait while busy": an MT63 signal heard in the last 3 s.
   signalPresent: () => performance.now() - lastSignal < 3000,
+  // RSID (../../rsid.js): what we send, and an RSID heard switching the submode and tuning there
+  tuning: () => ({ submode: settings.mt63Submode, hz: settings.mt63Freq }),
+  tuneTo({ submode, hz }) {
+    if (submode) { save({ mt63Submode: submode }); refreshBound('mt63Submode'); }
+    if (hz != null) waterfallClick(hz);
+  },
 });
 export default kb;
 

@@ -119,6 +119,11 @@ details.panel[open] > summary::before { content: '▾ '; }
 .gallery figcaption b { word-break: break-all; }
 select:disabled { opacity: .5; }
 .summary .warn { color: var(--bad); }
+/* An RSID heard (rsid.js): what it names, and a button to switch there; over the waterfall's
+   older rows, so the page below doesn't move */
+.rsid-note { position: absolute; left: 6px; right: 6px; bottom: 6px; gap: 8px; flex-wrap: nowrap; padding: 4px 8px; border: 1px solid var(--accent); border-radius: 6px; background: var(--panel); font-size: 14px; }
+.rsid-note span { min-width: 0; overflow-wrap: anywhere; }
+.rsid-note button { padding: 3px 10px; font-size: 13px; }
 .rx-now { display: flex; gap: 12px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
 .rx-now img { width: 160px; border-radius: 4px; display: block; }
 .rx-now-info { flex: 1; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }

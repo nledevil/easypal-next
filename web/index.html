@@ -56,7 +56,7 @@
         </span>
         <span id="rx-status" class="status grow"></span>
       </div>
-      <div class="wf-wrap"><canvas id="waterfall" width="1024" height="200" aria-label="Waterfall, 0 to 3 kHz"></canvas><div id="wf-rows" class="wf-rows"></div><div id="wf-marks" class="wf-marks"></div></div>
+      <div class="wf-wrap"><canvas id="waterfall" width="1024" height="200" aria-label="Waterfall, 0 to 3 kHz"></canvas><div id="wf-rows" class="wf-rows"></div><div id="wf-marks" class="wf-marks"></div><div id="rsid-note" class="row rsid-note" role="status" hidden></div></div>
       <div class="scale"><span>0</span><span>500</span><span>1000</span><span>1500</span><span>2000</span><span>2500</span><span>3000 Hz</span></div>
       <div data-mode="easypal">
       <div id="rx-now" class="rx-now" hidden>
@@ -140,6 +140,8 @@
         <h2 data-part="title"></h2>
         <span data-part="idle" class="kbd-idle" hidden>Not listening: start listening to decode. <button type="button" data-part="listen" class="secondary" title="Open the sound card input and decode at the frequency set">Start listening</button></span>
         <span data-part="status" class="status grow"></span>
+        <span class="kbd-rsid" title="RSID, fldigi's mode identifier: a short burst of tones before an over that names its mode. Station setup has more."><label class="inline" title="RxID: watch the whole passband for RSIDs; when one is heard, a notice above the waterfall offers to switch to its mode and frequency"><input type="checkbox" data-setting="rsidRx"> RxID</label>
+          <label class="inline" title="TxID: start each over with the RSID for this mode and submode (1.4 s, or 3.2 s for the newer modes), so fldigi stations can find and follow you"><input type="checkbox" data-setting="rsidTx"> TxID</label></span>
       </div>
       <div class="kbd-controls-slot"></div>
       <div class="kbd-cols">
@@ -756,6 +758,11 @@
       <label title="Draw text in other stations&#x27; waterfalls before each transmission, so they see who is sending" class="inline"><input type="checkbox" data-setting="wfId"> Draw
           <input title="The text drawn in the waterfall (blank: your callsign)" data-setting="wfText" maxlength="16" placeholder="my callsign" class="wf-text" spellcheck="false" autocapitalize="characters">
           in the waterfall before each transmission <span id="wf-seconds" class="hint"></span></label>
+
+      <h3>RSID</h3>
+      <p class="hint">fldigi's mode identifier, turned on with RxID and TxID in the keyboard modes (PSK to CW).</p>
+      <label title="When an RSID is heard, switch to its mode and frequency at once (as fldigi does), instead of offering it in a notice above the waterfall (fldigi's &quot;Notify only&quot;)" class="inline"><input type="checkbox" data-setting="rsidAuto"> Switch to the mode an RSID names at once</label>
+      <label title="With RxID on, listen for RSIDs in every mode, not only the keyboard modes (an RSID for SSTV or weather fax switches to those)" class="inline"><input type="checkbox" data-setting="rsidAllModes"> Listen for RSIDs in every mode</label>
 
       <div data-mode="easypal">
       <h3>Hybrid mode (FTP)</h3>

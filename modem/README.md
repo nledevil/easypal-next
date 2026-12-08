@@ -89,7 +89,7 @@ These are EasyPal's ways to get a whole file through a fading path. QSSTV made t
 
 ## The other modes' modems
 
-Each mode that needs a native modem (fldigi's PSK, RTTY, CW, MFSK, Olivia and Contestia, THOR and DominoEX, MT63, Hell, weather fax and NAVTEX; WSJT-X's WSPR; QSSTV's analog SSTV) has its own folder, `modes/<id>/`, with a small C/C++ shim over the vendored code (`../third_party/fldigi`, `../third_party/wsjtx`) and a `build.sh` that builds `<id>.mjs` and `<id>.wasm` with plain `emcc` (no Qt) into `$OUT`:
+Each mode that needs a native modem (fldigi's PSK, RTTY, CW, MFSK, Olivia and Contestia, THOR and DominoEX, MT63, Hell, weather fax and NAVTEX, and its RSID; WSJT-X's WSPR; QSSTV's analog SSTV) has its own folder, `modes/<id>/`, with a small C/C++ shim over the vendored code (`../third_party/fldigi`, `../third_party/wsjtx`) and a `build.sh` that builds `<id>.mjs` and `<id>.wasm` with plain `emcc` (no Qt) into `$OUT`:
 
 ```bash
 source ~/emsdk/emsdk_env.sh
@@ -176,6 +176,16 @@ fldigi 4.2.13's weather fax receiver (`src/wefax/wefax.cxx`) and NAVTEX/SITOR-B 
 - **Build-time options, no patches:** the vendored files are unchanged. `EXTRA_FLAGS=-DSHIM_LOG` with `CXX=c++` prints fldigi's `LOG_*` messages on stderr, for debugging the native build.
 - `test/native_test.cpp`: `CXX=c++ OUT=/tmp/wefax bash modes/wefax/build.sh && /tmp/wefax/wefax-native-test` receives a fax made in the program and prints the states and the picture kept; `ADD_NOISE=0.1`, `NOISE_ONLY=0.3` or `PCM_FILE=f.f32` (48 kHz float32) change its input, and `NAV_PCM=f.f32` runs a recording through NAVTEX. The wasm tests are `node ../web/test/wefax.test.mjs`. The page's side is `web/modes/wefax/`.
 - **What fldigi's code does that shows:** through noise its Narrow input filter misses the APT stop tone (the page defaults to Medium); its NAVTEX AFC weighs the mark's power against the space's, so with CCIR 476's 4 marks to 3 spaces it settles 10–20 Hz above the signal, and it pulls in only about ±10 Hz; after a fax, a static correlation state can start phasing on noise, and the page does not keep pictures under 100 rows that no APT tone ended.
+
+### RSID (`modes/rsid/`)
+
+fldigi 4.2.13's RSID, the Reed-Solomon mode identifier (`src/rsid/rsid.cxx`, `rsid_defs.cxx`, `src/include/rsid.h`, vendored unchanged), built into `rsid.mjs` + `rsid.wasm` (47 + 90 KB). Not a modem of its own: every keyboard mode uses it (`web/rsid.js`).
+
+- `shim/`: `rsid_shim.h` stands in for what `rsid.cxx` takes from the rest of fldigi: the settings (`progdefaults`, set as fldigi's "Notify only" with the whole passband searched and fldigi's default of one symbol in error allowed), the active modem (48 kHz, its mode and frequency, `ModulateXmtr` collecting the samples), the waterfall's sideband, the GUI, pskmail and KISS calls (no-ops; `REQ` calls at once), and the log macros; `samplerate.h` is libsamplerate's interface. The other headers `rsid.cxx` includes are one line each.
+- `rsid_shim.cpp`: their definitions, and the resampler behind `samplerate.h`: a Blackman-windowed sinc (12 zero crossings, cut-off at 92% of the lower rate's Nyquist), 48 kHz to fldigi's 11025 Hz. `rsid.cxx` reports what it hears only through the GUI and its log: `apply()` logs "RSID: <name> @ <hz> Hz", or "RSID: <name> unimplemented" (no frequency) for a code it has no mode for, so `LOG_VERBOSE` catches those lines.
+- `rsid_wasm.cpp`: compiles `rsid.cxx` into itself (so its `RSID_LIST` tables can be read) and binds `table()`, `Detector` (`push(48 kHz) -> [{ name, hz }]`) and `encode(name, hz)`, which sets the mode and fldigi's submode settings (RTTY baud and shift, DominoEX FEC, Olivia and Contestia tones and bandwidth: the inverse of `setup_mode()`) and runs fldigi's own `cRsId::send()`. `encodeCode(code, hz)`, for the tests, sends any code of the first set through `cRsId::Encode` (private; reached through `reset_rsid()`, which `rsid.h` makes a friend and this build doesn't otherwise define).
+
+`node web/test/rsid.test.mjs` tests it from the page's side.
 
 ### SSTV (`modes/sstv/`)
 

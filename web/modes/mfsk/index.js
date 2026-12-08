@@ -79,6 +79,12 @@ const kb = keyboardMode({
   waterfallClick,
   // "Wait while busy": an MFSK signal heard in the last 3 s.
   signalPresent: () => performance.now() - lastSignal < 3000,
+  // RSID (../../rsid.js): what we send, and an RSID heard switching the submode and tuning there
+  tuning: () => ({ submode: settings.mfskSubmode, hz: settings.mfskFreq }),
+  tuneTo({ submode, hz }) {
+    if (submode) { save({ mfskSubmode: submode }); refreshBound('mfskSubmode'); }
+    if (hz != null) waterfallClick(hz);
+  },
 });
 export default kb;
 

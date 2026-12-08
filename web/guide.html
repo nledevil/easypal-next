@@ -75,6 +75,13 @@
         <li><b>Waterfall:</b> the radio's audio from 0 to 3 kHz, newest at the top. Hover over it to see the frequency and what a click does there: in most modes a click tunes to a signal, or sets where you transmit (FT8, FT4, WSPR); in EasyPal and SSTV it does nothing, as a HamDRM signal fills the passband and SSTV needs no tuning. If it is too dark or washed out, move <b>Gain</b> and <b>Zero</b> beside Start listening (as WSJT-X's): Zero makes it all brighter or darker, Gain makes weak signals stand out more. <b>Auto</b> keeps the band noise a dark blue however loud the radio's audio is.</li>
         <li><b>Help:</b> the tour of the mode shown, this guide, and About.</li>
       </ul>
+      <h3 id="rsid">RSID: which mode is that?</h3>
+      <p>Many fldigi stations start each over with an <b>RSID</b>, fldigi's mode identifier: 1.4 seconds of 15 tones (3.2 s for the newer modes) that name the mode and submode, at the signal's frequency. The keyboard modes (PSK to CW) have <b>RxID</b> and <b>TxID</b> beside the panel's title, as fldigi's toolbar does; both start off.</p>
+      <ul>
+        <li><b>RxID</b>: while listening, the whole passband is watched for RSIDs. When one is heard, a line above the waterfall says what and where (<i>RSID: MFSK16 at 1520 Hz</i>), with a button to switch to that mode and submode and tune there (in MFSK, PSK and Olivia the receiver then finds the signal near it). With <b>Switch to the mode an RSID names at once</b> (Station setup) it switches by itself, as fldigi does by default. An RSID for a mode EasyPal Next doesn't have (PSK250, Throb, PACTOR and others) is named only; one for SSTV or weather fax switches to those, if <b>Listen for RSIDs in every mode</b> is on or you are in a keyboard mode.</li>
+        <li><b>TxID</b>: each over starts with the RSID for the mode and submode you are in, at your transmit frequency, so fldigi stations can find you and follow. fldigi has no RSID for a few settings (RTTY at other than 170 Hz shift, MFSK4, Slow Hell, Hell X5 and X9, some Olivia and Contestia pairs): those go out without one.</li>
+        <li>RSID is heard down to about -12 dB S/N (in 2500 Hz), a little better than most of the modes it names. Its frequency is good to about 3 Hz, close enough for every mode to copy.</li>
+      </ul>
     </section>
 
     <section class="panel wide" id="easypal">
