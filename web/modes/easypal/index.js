@@ -409,5 +409,7 @@ export default {
   attachInput(port) { worker.postMessage({ type: 'rxPort' }, [port]); },
   // HamDRM frame sync, if the receiver reported it in the last second.
   signalPresent: () => state.stats.sync && performance.now() - state.stats.time < 1000,
+  signalName: 'a HamDRM signal',
+  waterfallHelp: 'The radio\'s audio from 0 to 3 kHz, newest at the top. A HamDRM signal is a solid block about 2.3 kHz wide. Hover to see the frequency. Gain and Zero above it set how bright it is; Auto follows the band noise.',
   txActive(on) { worker.postMessage({ type: 'txActive', on }); },
 };

@@ -3,7 +3,7 @@
 // The active mode gets the live input (attachInput) and says when its own signal is on the
 // channel (signalPresent); see app.js.
 import { settings, refreshBound, onSettingsChange } from './settings.js';
-import { ChannelMonitor, bandPowerDb, wfHz, wfBox, wfLevels, wfIndex, spectrumFloorDb, WF_MAX_HZ } from './ops.js';
+import { ChannelMonitor, signalPhrase, bandPowerDb, wfHz, wfBox, wfLevels, wfIndex, spectrumFloorDb, WF_MAX_HZ } from './ops.js';
 import { $, setStatus, setTxStatus } from './ui.js';
 
 export const SAMPLE_RATE = 48000;
@@ -188,8 +188,9 @@ export function setWaterfallMarks(marks) {
 }
 const hzOf = (e) => wfHz(e.offsetX, wf.clientWidth);
 wf.addEventListener('click', (e) => mode?.waterfallClick?.(hzOf(e)));
+// The tooltip: the frequency, and what a click does in the active mode (waterfallHint).
 wf.addEventListener('mousemove', (e) => {
-  wf.title = `${Math.round(hzOf(e))} Hz${mode?.waterfallClick ? ': click to transmit here' : ''}`;
+  wf.title = `${Math.round(hzOf(e))} Hz${mode?.waterfallClick ? `: ${mode.waterfallHint || 'click to tune here'}` : ''}`;
 });
 
 export function ensureAnalyser() {
@@ -203,8 +204,9 @@ export function ensureAnalyser() {
 }
 
 // ---------------------------------------------------------------- channel monitor
-// "Wait TX while QRM": while listening, watch the passband for a HamDRM signal (the modem's frame
-// sync) or anything well above the noise, and hold a transmission until it has been clear for 3 s.
+// "Wait TX while QRM": while listening, watch the passband for the active mode's own signal (its
+// signalPresent(): EasyPal's modem has frame sync, RTTY's decoder hears a signal) or anything well
+// above the noise, and hold a transmission until it has been clear for 3 s.
 export const channel = new ChannelMonitor();
 let onAir = false;   // our own audio is going out: the receiver hears that, so don't measure it
 export function setOnAir(on) { onAir = on; }
@@ -213,7 +215,7 @@ setInterval(() => {
   const spec = new Float32Array(analyser.frequencyBinCount);
   analyser.getFloatFrequencyData(spec);
   const now = performance.now();
-  channel.update(now, bandPowerDb(spec, audioContext().sampleRate / analyser.fftSize), !!mode?.signalPresent());
+  channel.update(now, bandPowerDb(spec, audioContext().sampleRate / analyser.fftSize), !!mode?.signalPresent(), signalPhrase(mode));
   const floor = spectrumFloorDb(spec, audioContext().sampleRate / analyser.fftSize);
   if (floor != null) noiseFloor = noiseFloor == null ? floor : noiseFloor + 0.05 * (floor - noiseFloor);
 }, 100);
