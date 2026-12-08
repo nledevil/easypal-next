@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "shim_io.h"
+#include "apt_guard.h"
 
 class wefax;
 class navtex;
@@ -62,6 +63,21 @@ struct WefaxConfig {
 	bool autoCenter = true;     // find the picture's margin and move it to the left edge
 	int maxRows = 4000;         // a picture ends (and is saved) after this many rows
 	double slant = 0;           // percent, fldigi's "Tilt": corrects a sound card's clock error
+	bool guard = true;          // our own APT tone and phasing checks beside fldigi's (apt_guard.h):
+	                            // a picture fldigi runs past the APT stop tone is ended there, and
+	                            // after a picture a new one starts only on an APT start tone or
+	                            // phasing lines, or once fldigi's correlation has let go of the last
+	                            // one. Off: fldigi's own behaviour.
+};
+
+// What the guard did and hears (for the page and the tests).
+struct WefaxGuardInfo {
+	int stopsAdded = 0;         // pictures we ended at an APT stop tone fldigi missed
+	int startsAdded = 0;        // APT start tones fldigi missed that we started it on
+	int blocked = 0;            // pictures fldigi started on noise after a picture, turned back
+	bool waiting = false;       // after a picture: a new one needs an APT start or phasing lines
+	double startLevel = 0;      // the APT start tone's share of the signal (0..1), last quarter second
+	double stopLevel = 0;       // the APT stop tone's
 };
 
 class WefaxCore {
@@ -91,12 +107,22 @@ public:
 	double carrier() const;                  // Hz, where the receiver is (AFC moves it)
 	int lpm() const;
 	std::vector<faxpic::Saved> takeSaved();  // pictures finished since the last call
+	const WefaxGuardInfo &guard() const { return info_; }
 private:
 	WefaxConfig cfg_;
 	bool manual_ = false;
 	std::unique_ptr<wefax> rx_;
 	Feeder feed_;
 	void applySettings();
+	// The guard (apt_guard.h)
+	FaxTones tones_;
+	WefaxGuardInfo info_;
+	std::string prevState_;
+	long long samples_ = 0;                  // at 11025 Hz since the receiver was made
+	long long evidenceAt_ = -1;              // when an APT start tone or phasing lines were last heard
+	long long lowSince_ = -1;                // since when fldigi's correlation has been under its threshold
+	void watch(const double *buf, int len);  // around each block fldigi decodes
+	void saveOurs(const char *extra, const std::string &why, int trimRows);
 };
 
 // ---------------------------------------------------------------- NAVTEX

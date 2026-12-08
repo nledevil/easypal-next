@@ -371,7 +371,6 @@
   "Open the sound card input and decode": "サウンドカード入力を開いてデコード",
   "Index of cooperation, as the station sends it: 576 (almost all; 1809 pixels a line) or 288 (904)": "協動係数（IOC、局が送るもの）：576（ほぼすべて、1行1809ピクセル）または 288（904）",
   "Lines a minute, as the station sends it: 120 for nearly all charts, 60 for some satellite pictures": "毎分の走査線数（局が送るもの）：ほぼすべての天気図は 120、一部の衛星画像は 60",
-  "fldigi's input filter. Narrow is fldigi's own default, but through noise it misses the APT stop tone; Medium catches it": "fldigi の入力フィルター。狭帯域が fldigi の既定ですが、ノイズ下では APT 停止トーンを逃します。中帯域なら捉えられます",
   "Narrow": "狭",
   "Wide": "広",
   "Automatic frequency control (fldigi's AFC): follow a carrier a little off 1900 Hz": "自動周波数制御（fldigi の AFC）：1900 Hz から少しずれたキャリアに追従",
@@ -1077,7 +1076,6 @@
   "Fax & NAVTEX ready": "FAX・NAVTEX 準備完了",
   "Receive only: weather fax pictures, or NAVTEX and SITOR-B text, decoded by fldigi's modems. Pick which here. The pill says what the receiver is doing; s/n is fldigi's.": "受信専用：気象FAX の画像、または NAVTEX と SITOR-B のテキストを fldigi のモデムでデコードします。ここでどちらかを選びます。ラベルは受信機の動作状況を示し、s/n は fldigi と同じです。",
   "Fax settings": "FAX 設定",
-  "IOC and LPM must match the station: almost all send IOC 576 at 120 lines a minute. The filter is fldigi's input filter (Medium catches the APT stop tone through noise). Auto-centre moves the picture's margin to the left edge. Station names the saved pictures.": "IOC と LPM は局に合わせる必要があります：ほぼすべての局が IOC 576、毎分120行で送信します。フィルターは fldigi の入力フィルターです（中帯域ならノイズ下でも APT 停止トーンを捉えます）。自動センタリングは画像の余白を左端に移動します。局は保存する画像の名前に使います。",
   "fldigi's buttons": "fldigi のボタン",
   "A picture starts by itself at the APT start tone and phasing, and ends at the APT stop tone. Skip APT and Skip phasing start one by hand, Non-stop takes every line as it comes, Abort drops the picture, Save keeps what is on screen. Align moves the picture sideways; Tilt straightens one that leans (a sound card's clock error).": "画像は APT 開始トーンと位相合わせで自動的に始まり、APT 停止トーンで終わります。「APTを飛ばす」と「位相合わせを飛ばす」は手動で開始し、「ノンストップ」は全行をそのまま受け取り、「中止」は画像を破棄し、「保存」は画面の内容を保存します。「位置合わせ」は画像を横に動かし、「傾き」は傾いた画像をまっすぐにします（サウンドカードのクロック誤差）。",
   "The picture": "画像",
@@ -1442,6 +1440,12 @@
   "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "今すぐアバターを送信（fldigi のアバター欄と同じ）：THOR 局はあなたのコールサインの横に表示します",
   "Send avatar": "アバターを送信",
   "Submode": "サブモード",
-  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "WSJT-X と同じ JT65 のサブモード：HF では A。B と C はトーン間隔を 2 倍・4 倍に広げ（幅 355 Hz・711 Hz）、VHF 以上向けで、ドリフトにより強くなります。両局が同じものを使う必要があります。"
+  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "WSJT-X と同じ JT65 のサブモード：HF では A。B と C はトーン間隔を 2 倍・4 倍に広げ（幅 355 Hz・711 Hz）、VHF 以上向けで、ドリフトにより強くなります。両局が同じものを使う必要があります。",
+  "fldigi's input filter. Narrow is fldigi's own default, but on its own it misses the APT stop tone through noise (the APT check catches it with any filter)": "fldigi の入力フィルター。Narrow は fldigi 自身の既定値ですが、単独ではノイズの中で APT 停止トーンを聞き逃します（APT チェックはどのフィルターでも検出します）",
+  "Our own APT check beside fldigi's: a picture ends at the APT stop tone even where fldigi misses it, and after a fax, noise does not start a new picture without an APT start tone or phasing lines. Off: fldigi's own behaviour.": "fldigi のものとは別の、独自の APT チェック：fldigi が聞き逃しても APT 停止トーンで画像を終え、FAX の後は APT 開始トーンか位相合わせラインがなければノイズで新しい画像を始めません。オフ：fldigi 本来の動作。",
+  "APT check": "APT チェック",
+  "IOC and LPM must match the station: almost all send IOC 576 at 120 lines a minute. The filter is fldigi's input filter. APT check listens for the APT tones beside fldigi, so a picture ends at the stop tone even through noise. Auto-centre moves the picture's margin to the left edge. Station names the saved pictures.": "IOC と LPM は局に合わせます：ほぼすべての局が IOC 576、毎分 120 ラインで送ります。フィルターは fldigi の入力フィルターです。APT チェックは fldigi と並んで APT トーンを聞くので、ノイズの中でも停止トーンで画像が終わります。自動センタリングは画像の余白を左端へ移します。局名は保存する画像の名前に使われます。",
+  "Noise after the fax looked like a new picture to fldigi: not started, as no APT start tone or phasing lines came first.": "FAX の後のノイズが fldigi には新しい画像に見えました：先に APT 開始トーンも位相合わせラインもなかったので、開始しませんでした。",
+  "Kept {1} ({2} x {3}) in Received: ended at the APT stop tone, which fldigi's own check missed.": "{1}（{2} x {3}）を受信に保存しました：fldigi 自身のチェックが聞き逃した APT 停止トーンで終了しました。"
  }
 }

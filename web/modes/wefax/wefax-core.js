@@ -37,11 +37,13 @@ export const FAX_STATES = {
 export const faxStateText = (s) => FAX_STATES[s] || s.trim().replace(/\s+/g, ' ');
 export const faxReceiving = (s) => s === 'Rx  Image' || s === 'Rx  Phasing';
 // Pictures fldigi ends by itself under this many rows are not kept, unless an APT tone ended them
-// (fldigi's "ok", "ok2", "apt", "apt2"): after a fax, noise can pass fldigi's test for a picture
-// for a few dozen rows, ended when the line-to-line correlation drops ("nocorr"). Save still
-// keeps anything on screen.
+// (fldigi's "ok", "ok2", "apt", "apt2", and "aptstop" where our own check heard the stop tone
+// fldigi missed): after a fax, noise can pass fldigi's test for a picture for a few dozen rows,
+// ended when the line-to-line correlation drops ("nocorr"). With the APT check on (the default)
+// such a picture is not started at all (modem/modes/wefax/apt_guard.h). Save still keeps anything
+// on screen.
 export const MIN_KEEP_ROWS = 100;
-export const keepFax = ({ extra, height }) => /^(ok|apt)2?$/.test(extra) || height >= MIN_KEEP_ROWS;
+export const keepFax = ({ extra, height }) => /^(ok2?|apt2?|aptstop)$/.test(extra) || height >= MIN_KEEP_ROWS;
 
 // The file name, as fldigi's (wefax_YYYYMMDD_HHMMSS_<dial Hz>_<what>.png), in UTC: what is the
 // station's name when we know it, otherwise fldigi's reason for saving ("ok", "max", "gui"...).
@@ -138,8 +140,13 @@ export class FaxModem {
   }
   stats() {
     return { state: this.rx.state(), metric: this.rx.metric(), snr: this.rx.snr(), carrier: this.rx.carrier(),
-      manual: this.rx.manual(), center: this.rx.center(), height: this.rx.height() };
+      manual: this.rx.manual(), center: this.rx.center(), height: this.rx.height(), guard: this.guard() };
   }
+  // What our own checks beside fldigi's did and hear (modem/modes/wefax/apt_guard.h): pictures
+  // ended at an APT stop tone fldigi missed, APT start tones it missed, pictures it started on
+  // noise after a fax and that were turned back; whether a new picture now needs an APT start
+  // tone or phasing lines; the tones' share of the signal (0..1). null with an older module.
+  guard() { return typeof this.rx.guard === 'function' ? this.rx.guard() : null; }
   // The rows to show: all of a new picture, else from the first changed (fldigi's slant and
   // centre redraw what is already there).
   changes(force = false) {

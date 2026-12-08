@@ -371,7 +371,6 @@
   "Open the sound card input and decode": "打开声卡输入并解码",
   "Index of cooperation, as the station sends it: 576 (almost all; 1809 pixels a line) or 288 (904)": "合作指数（IOC），按电台发送的设置：576（几乎全部；每行 1809 像素）或 288（904）",
   "Lines a minute, as the station sends it: 120 for nearly all charts, 60 for some satellite pictures": "每分钟行数，按电台发送的设置：几乎所有图表为 120，部分卫星图片为 60",
-  "fldigi's input filter. Narrow is fldigi's own default, but through noise it misses the APT stop tone; Medium catches it": "fldigi 的输入滤波器。窄是 fldigi 的默认值，但在噪声中会漏掉 APT 停止音；中则能捕获",
   "Narrow": "窄",
   "Wide": "宽",
   "Automatic frequency control (fldigi's AFC): follow a carrier a little off 1900 Hz": "自动频率控制（fldigi 的 AFC）：跟踪略偏离 1900 Hz 的载波",
@@ -1077,7 +1076,6 @@
   "Fax & NAVTEX ready": "传真与 NAVTEX 已就绪",
   "Receive only: weather fax pictures, or NAVTEX and SITOR-B text, decoded by fldigi's modems. Pick which here. The pill says what the receiver is doing; s/n is fldigi's.": "仅接收：气象传真图，或 NAVTEX 和 SITOR-B 文本，由 fldigi 的调制解调器解码。在此选择。状态标签显示接收机当前状态；s/n 来自 fldigi。",
   "Fax settings": "传真设置",
-  "IOC and LPM must match the station: almost all send IOC 576 at 120 lines a minute. The filter is fldigi's input filter (Medium catches the APT stop tone through noise). Auto-centre moves the picture's margin to the left edge. Station names the saved pictures.": "IOC 和 LPM 必须与电台一致：几乎都以 IOC 576、每分钟 120 行发送。滤波器为 fldigi 的输入滤波器（中可在噪声中捕获 APT 停止音）。自动居中将图片边缘移到左边。电台用于为保存的图片命名。",
   "fldigi's buttons": "fldigi 的按钮",
   "A picture starts by itself at the APT start tone and phasing, and ends at the APT stop tone. Skip APT and Skip phasing start one by hand, Non-stop takes every line as it comes, Abort drops the picture, Save keeps what is on screen. Align moves the picture sideways; Tilt straightens one that leans (a sound card's clock error).": "图片在 APT 起始音和相位后自动开始，在 APT 停止音时结束。“跳过 APT”和“跳过相位”可手动开始，“连续”逐行接收，“中止”放弃图片，“保存”保留屏幕上的内容。“对齐”横向移动图片；“倾斜”矫正倾斜的图片（声卡时钟误差所致）。",
   "The picture": "图片",
@@ -1442,6 +1440,12 @@
   "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "立即发送你的头像，就像 fldigi 从其头像框发送一样：THOR 电台会在你的呼号旁显示它",
   "Send avatar": "发送头像",
   "Submode": "子模式",
-  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "JT65 子模式，与 WSJT-X 相同：短波用 A；B 和 C 的音调间隔为 2 倍和 4 倍（带宽 355 和 711 Hz），用于 VHF 及以上，更能容忍频率漂移。双方电台必须使用同一个。"
+  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "JT65 子模式，与 WSJT-X 相同：短波用 A；B 和 C 的音调间隔为 2 倍和 4 倍（带宽 355 和 711 Hz），用于 VHF 及以上，更能容忍频率漂移。双方电台必须使用同一个。",
+  "fldigi's input filter. Narrow is fldigi's own default, but on its own it misses the APT stop tone through noise (the APT check catches it with any filter)": "fldigi 的输入滤波器。Narrow 是 fldigi 自己的默认值，但单靠它在噪声中会漏掉 APT 停止音（APT 检查在任何滤波器下都能听到）",
+  "Our own APT check beside fldigi's: a picture ends at the APT stop tone even where fldigi misses it, and after a fax, noise does not start a new picture without an APT start tone or phasing lines. Off: fldigi's own behaviour.": "我们自己的 APT 检查，与 fldigi 的并行：即使 fldigi 漏掉，图片也会在 APT 停止音处结束；传真之后，没有 APT 开始音或定相线，噪声不会开始新图片。关闭：fldigi 自己的行为。",
+  "APT check": "APT 检查",
+  "IOC and LPM must match the station: almost all send IOC 576 at 120 lines a minute. The filter is fldigi's input filter. APT check listens for the APT tones beside fldigi, so a picture ends at the stop tone even through noise. Auto-centre moves the picture's margin to the left edge. Station names the saved pictures.": "IOC 和 LPM 必须与电台一致：几乎所有电台都以 IOC 576、每分钟 120 行发送。滤波器是 fldigi 的输入滤波器。APT 检查与 fldigi 并行监听 APT 音，因此即使在噪声中图片也会在停止音处结束。自动居中把图片的边缘移到左侧。电台名用于保存的图片名称。",
+  "Noise after the fax looked like a new picture to fldigi: not started, as no APT start tone or phasing lines came first.": "传真之后的噪声在 fldigi 看来像一张新图片：未开始，因为之前没有 APT 开始音或定相线。",
+  "Kept {1} ({2} x {3}) in Received: ended at the APT stop tone, which fldigi's own check missed.": "已将 {1}（{2} x {3}）保存到“已接收”：在 APT 停止音处结束，fldigi 自己的检查漏掉了它。"
  }
 }

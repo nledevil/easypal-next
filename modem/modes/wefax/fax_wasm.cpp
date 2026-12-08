@@ -4,7 +4,8 @@
 //
 //   const m = await createWefax();
 //   const fax = new m.Wefax();
-//   fax.configure({ ioc: 576, lpm: 120, filter: 0, afc: true, autoCenter: true, maxRows: 4000, slant: 0 });
+//   fax.configure({ ioc: 576, lpm: 120, filter: 0, afc: true, autoCenter: true, maxRows: 4000, slant: 0,
+//                   guard: true });  // guard: our APT tone and phasing checks (apt_guard.h)
 //   fax.setDial(8678200);            // the radio's frequency (Hz), for the saved pictures' comments
 //   fax.push(float32Samples48k);     // decode
 //   fax.state(); fax.metric(); fax.snr(); fax.carrier();
@@ -19,6 +20,8 @@
 //                                    // pictures fldigi saved since the last call (extra: its reason)
 //   fax.skipApt(); fax.skipPhasing(); fax.abort(); fax.setManual(on); fax.manual();
 //   fax.setCenter(px); fax.center(); fax.saveNow(); fax.reset();
+//   fax.guard();                     // { stopsAdded, startsAdded, blocked, waiting, startLevel,
+//                                    //   stopLevel }: what our checks did and hear (fax_core.h)
 //   fax.delete();
 //
 //   const nav = new m.Navtex();
@@ -81,6 +84,7 @@ public:
 		c.autoCenter = boolOr(o, "autoCenter", c.autoCenter);
 		c.maxRows = (int)numOr(o, "maxRows", c.maxRows);
 		c.slant = numOr(o, "slant", c.slant);
+		c.guard = boolOr(o, "guard", c.guard);
 		core_.configure(c);
 	}
 	void setDial(double hz) { core_.setDial(hz); }
@@ -119,6 +123,18 @@ public:
 	bool manual() const { return core_.manual(); }
 	void setCenter(int px) { core_.setCenter(px); }
 	int center() const { return core_.center(); }
+	val guard() const
+	{
+		const WefaxGuardInfo &g = core_.guard();
+		val o = val::object();
+		o.set("stopsAdded", g.stopsAdded);
+		o.set("startsAdded", g.startsAdded);
+		o.set("blocked", g.blocked);
+		o.set("waiting", g.waiting);
+		o.set("startLevel", g.startLevel);
+		o.set("stopLevel", g.stopLevel);
+		return o;
+	}
 private:
 	WefaxCore core_;
 };
@@ -190,7 +206,8 @@ EMSCRIPTEN_BINDINGS(wefax)
 		.function("setManual", &Wefax::setManual)
 		.function("manual", &Wefax::manual)
 		.function("setCenter", &Wefax::setCenter)
-		.function("center", &Wefax::center);
+		.function("center", &Wefax::center)
+		.function("guard", &Wefax::guard);
 	emscripten::class_<Navtex>("Navtex")
 		.constructor<>()
 		.function("configure", &Navtex::configure)

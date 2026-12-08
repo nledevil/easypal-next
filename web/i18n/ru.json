@@ -371,7 +371,6 @@
   "Open the sound card input and decode": "Открыть вход звуковой карты и декодировать",
   "Index of cooperation, as the station sends it: 576 (almost all; 1809 pixels a line) or 288 (904)": "Индекс взаимодействия (IOC), как передаёт станция: 576 (почти все; 1809 пикселей в строке) или 288 (904)",
   "Lines a minute, as the station sends it: 120 for nearly all charts, 60 for some satellite pictures": "Строк в минуту, как передаёт станция: 120 почти для всех карт, 60 для некоторых спутниковых снимков",
-  "fldigi's input filter. Narrow is fldigi's own default, but through noise it misses the APT stop tone; Medium catches it": "Входной фильтр fldigi. Узкий — значение fldigi по умолчанию, но в шуме он пропускает стоп-тон APT; средний его ловит",
   "Narrow": "Узкий",
   "Wide": "Широкий",
   "Automatic frequency control (fldigi's AFC): follow a carrier a little off 1900 Hz": "Автоподстройка частоты (AFC в fldigi): следовать за несущей, немного отстоящей от 1900 Hz",
@@ -1077,7 +1076,6 @@
   "Fax & NAVTEX ready": "Факс и NAVTEX готовы",
   "Receive only: weather fax pictures, or NAVTEX and SITOR-B text, decoded by fldigi's modems. Pick which here. The pill says what the receiver is doing; s/n is fldigi's.": "Только приём: метеофакс-картинки или текст NAVTEX и SITOR-B, декодируемые модемами fldigi. Выберите здесь, что именно. Значок показывает, что делает приёмник; с/ш — как в fldigi.",
   "Fax settings": "Настройки факса",
-  "IOC and LPM must match the station: almost all send IOC 576 at 120 lines a minute. The filter is fldigi's input filter (Medium catches the APT stop tone through noise). Auto-centre moves the picture's margin to the left edge. Station names the saved pictures.": "IOC и LPM должны совпадать со станцией: почти все передают IOC 576 со скоростью 120 строк в минуту. Фильтр — входной фильтр fldigi (средний ловит стоп-тон APT сквозь шум). «Автоцентр» сдвигает поле картинки к левому краю. «Станция» задаёт имена сохраняемых картинок.",
   "fldigi's buttons": "Кнопки fldigi",
   "A picture starts by itself at the APT start tone and phasing, and ends at the APT stop tone. Skip APT and Skip phasing start one by hand, Non-stop takes every line as it comes, Abort drops the picture, Save keeps what is on screen. Align moves the picture sideways; Tilt straightens one that leans (a sound card's clock error).": "Картинка начинается сама по старт-тону APT и фазированию и заканчивается по стоп-тону APT. «Пропуск APT» и «Пропуск фазир.» запускают её вручную, «Непрерывно» принимает все строки подряд, «Прервать» отбрасывает картинку, «Сохранить» сохраняет то, что на экране. «Выровнять» сдвигает картинку вбок; «Наклон» выпрямляет наклонённую (ошибка тактовой частоты звуковой карты).",
   "The picture": "Картинка",
@@ -1442,6 +1440,12 @@
   "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "Отправить ваш аватар сейчас, как fldigi из своего окна аватара: станции THOR показывают его рядом с вашим позывным",
   "Send avatar": "Отправить аватар",
   "Submode": "Подрежим",
-  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "Подрежим JT65, как в WSJT-X: A на КВ; B и C разносят тоны в 2 и 4 раза дальше (ширина 355 и 711 Гц), для УКВ и выше, где они выдерживают больший дрейф. Обе станции должны использовать один и тот же."
+  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "Подрежим JT65, как в WSJT-X: A на КВ; B и C разносят тоны в 2 и 4 раза дальше (ширина 355 и 711 Гц), для УКВ и выше, где они выдерживают больший дрейф. Обе станции должны использовать один и тот же.",
+  "fldigi's input filter. Narrow is fldigi's own default, but on its own it misses the APT stop tone through noise (the APT check catches it with any filter)": "Входной фильтр fldigi. Narrow — настройка fldigi по умолчанию, но сам по себе в шуме он пропускает стоп-тон APT (проверка APT ловит его с любым фильтром)",
+  "Our own APT check beside fldigi's: a picture ends at the APT stop tone even where fldigi misses it, and after a fax, noise does not start a new picture without an APT start tone or phasing lines. Off: fldigi's own behaviour.": "Наша собственная проверка APT рядом с проверкой fldigi: изображение заканчивается на стоп-тоне APT, даже если fldigi его пропустил, а после факса шум не начинает новое изображение без старт-тона APT или строк фазирования. Выкл.: собственное поведение fldigi.",
+  "APT check": "Проверка APT",
+  "IOC and LPM must match the station: almost all send IOC 576 at 120 lines a minute. The filter is fldigi's input filter. APT check listens for the APT tones beside fldigi, so a picture ends at the stop tone even through noise. Auto-centre moves the picture's margin to the left edge. Station names the saved pictures.": "IOC и LPM должны совпадать со станцией: почти все передают IOC 576 со скоростью 120 строк в минуту. Фильтр — входной фильтр fldigi. Проверка APT слушает тоны APT рядом с fldigi, поэтому изображение заканчивается на стоп-тоне даже в шуме. Автоцентровка сдвигает поле изображения к левому краю. Станция задаёт имена сохранённых изображений.",
+  "Noise after the fax looked like a new picture to fldigi: not started, as no APT start tone or phasing lines came first.": "Шум после факса показался fldigi новым изображением: оно не начато, так как перед ним не было ни старт-тона APT, ни строк фазирования.",
+  "Kept {1} ({2} x {3}) in Received: ended at the APT stop tone, which fldigi's own check missed.": "{1} ({2} x {3}) сохранено в «Принятом»: закончено на стоп-тоне APT, который собственная проверка fldigi пропустила."
  }
 }
