@@ -503,3 +503,9 @@ html:lang(ja) :is(input, select, button, .button), html:lang(zh) :is(input, sele
      black edges and dark backings (made to stand out over any of its colours, see .wf-mark). */
   .wf-marks, .wf-rows { forced-color-adjust: none; }
 }
+
+/* The guide's and About's Language list (i18n-pages.js) */
+.page-language { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.page-language select { max-width: 160px; }
+/* Translated credits have long words (German, Russian): let them break rather than widen a phone screen. */
+main.about table.credits td { overflow-wrap: anywhere; hyphens: auto; }
