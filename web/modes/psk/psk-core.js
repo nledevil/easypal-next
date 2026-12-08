@@ -53,16 +53,19 @@ export class PskRx {
     return cleanRx(this.decoder.decode(this.rx.push(samples), { stream: true }));
   }
   // The receiver's state, as fldigi shows it: frequency (AFC moves it), signal quality 0-100 (the
-  // squelch compares this), squelch open, and the status fields ("S/N 23 dB", "IMD -28 dB").
+  // squelch compares this), squelch open, and the status fields: S/N, and IMD (PSK31) or the phase
+  // quality (PSK63, PSK125), from "S/N 23 dB", "IMD -28 dB", "Phase: 90%".
   stats() {
     const sn = this.rx.status1().match(/S\/N\s+(-?\d+)/);
     const imd = this.rx.status2().match(/IMD\s+(-?\d+)/);
+    const phase = this.rx.status2().match(/Phase:\s*(\d+)%/);
     return {
       hz: Math.round(this.rx.frequency() * 10) / 10,
       metric: Math.round(this.rx.metric()),
       dcd: this.rx.dcd(),
       snr: sn ? Number(sn[1]) : null,
       imd: imd ? Number(imd[1]) : null,
+      phase: phase ? Number(phase[1]) : null,   // PSK63 and PSK125: how clean the phase is, 0-100%
       status: [this.rx.status1(), this.rx.status2()].filter(Boolean).join(' · '),
     };
   }

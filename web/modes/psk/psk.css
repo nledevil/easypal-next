@@ -1,0 +1,32 @@
+/* The PSK mode's panel (modes/psk/index.js): received text beside the QSO box, the TX box under it. */
+.psk-idle { color: var(--muted); font-size: 13px; }
+.psk-idle button { margin-left: 4px; }
+.psk-controls { gap: 10px 14px; }
+.psk-controls .lamp { font-size: 12px; color: var(--muted); }
+.psk-controls .inline-input input[type=number] { width: 72px; }
+.psk-squelch { display: inline-flex; align-items: center; gap: 6px; }
+.psk-squelch input[type=range] { width: 110px; }
+.psk-level { position: relative; display: inline-block; width: 120px; height: 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); overflow: hidden; cursor: help; }
+#psk-level-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--muted); transition: width 0.15s linear; }
+#psk-level-fill.open { background: var(--ok); }
+#psk-level-sql { position: absolute; top: -1px; bottom: -1px; width: 2px; margin-left: -1px; background: var(--bad); }
+#psk-readings { white-space: nowrap; }
+#psk-readings.stale b { color: var(--muted); }
+.psk-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr); gap: 16px; }
+.psk-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.psk-main h3, .psk-qso h3 { margin: 0; }
+.psk-qso { display: flex; flex-direction: column; gap: 10px; }
+.psk-qso .grid { grid-template-columns: 1fr 1fr; }
+.psk-qso input[type=file] { max-width: 100%; }
+.psk-rx { height: 260px; overflow-y: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg);
+  font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.psk-rx .psk-seg-tx { color: var(--bad); }
+.psk-rx .psk-call { color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+.psk-rx .psk-call:hover { text-decoration-style: solid; }
+textarea.psk-tx { font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; color: var(--text); padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); resize: vertical; }
+#psk-macro-call { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) { .psk-cols { grid-template-columns: 1fr; } }
+@media (max-width: 560px) {
+  .psk-rx { height: 200px; }
+  .psk-qso .grid { grid-template-columns: 1fr 1fr; }
+}

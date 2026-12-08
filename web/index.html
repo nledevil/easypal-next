@@ -9,6 +9,7 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="modes/psk/psk.css">
 </head>
 <body>
   <header>
@@ -123,6 +124,58 @@
         <span class="grow"></span>
         <label class="inline">Depth <select data-setting="ft8Depth" data-number title="How hard the decoder tries: 3 finds the most, and is slower"><option value="1">1 fast</option><option value="2">2</option><option value="3">3 deep</option></select></label>
         <label title="Decode a WSJT-X recording (a WAV of one or more periods)" class="inline">Decode a recording <input id="ft8-file" type="file" accept="audio/*,.wav"></label>
+      </div>
+    </section>
+
+    <section id="psk-panel" class="panel wide" data-mode="psk" hidden>
+      <div class="row">
+        <h2 id="psk-title">PSK31</h2>
+        <span id="psk-idle" class="psk-idle" hidden>Not listening: start listening to decode. <button title="Open the sound card input and decode the signal at the RX frequency" id="psk-listen" class="secondary">Start listening</button></span>
+        <span id="psk-status" class="status grow"></span>
+      </div>
+      <div class="row psk-controls">
+        <label class="inline" title="PSK31 (31.25 baud, the usual one), PSK63 (twice as fast) or PSK125 (four times). Both stations must use the same.">Mode <select id="psk-submode" data-setting="pskSubmode" class="needs-tx"><option value="psk31">PSK31</option><option value="psk63">PSK63</option><option value="psk125">PSK125</option></select></label>
+        <label class="inline" title="The audio frequency the receiver is on. Click a signal on the waterfall to tune to it; AFC then follows it.">RX <span class="inline-input"><input id="psk-rx-hz" type="number" min="200" max="2900" step="1" class="small"> Hz</span></label>
+        <label class="inline" title="The audio frequency you transmit on. Without Split it is the RX frequency, so you answer a station where you hear it.">TX <span class="inline-input"><input id="psk-tx-hz" type="number" min="200" max="2900" step="1" class="small" disabled> Hz</span></label>
+        <label class="inline" title="Transmit on the TX frequency, not where the receiver is (fldigi's TX lock): for working a station that listens elsewhere"><input type="checkbox" data-setting="pskSplit"> Split</label>
+        <label class="inline" title="Automatic frequency control (fldigi's AFC): the receiver follows a signal that drifts. Turn it off to stay exactly where you tuned."><input type="checkbox" data-setting="pskAfc"> AFC</label>
+        <span class="psk-squelch">
+          <label class="inline" title="fldigi's squelch: print nothing while the signal quality is below the level, so noise doesn't fill the screen with junk"><input type="checkbox" data-setting="pskSquelch"> Squelch</label>
+          <input type="range" min="0" max="100" step="1" data-setting="pskSqlLevel" aria-label="Squelch level" title="Squelch level (0–100, fldigi's default 5): raise it if noise prints, lower it for weak signals">
+        </span>
+        <span id="psk-level" class="psk-level" role="meter" aria-label="Signal quality"><span id="psk-level-fill"></span><span id="psk-level-sql"></span></span>
+        <span id="psk-dcd" class="lamp" data-state="idle" title="DCD: lit while the squelch is open and text is printing">DCD</span>
+        <span id="psk-readings" class="meter" title="The signal received, as fldigi measures it: signal to noise, then in PSK31 the intermodulation distortion (IMD below -25 dB is a clean signal; -20 dB or worse means the other station is overdriving), in PSK63 and PSK125 how clean its phase is (100% is perfect). Grey when no signal is being decoded.">S/N <b id="psk-snr">–</b> dB · <b id="psk-q">IMD – dB</b></span>
+      </div>
+      <div class="psk-cols">
+        <div class="psk-main">
+          <div class="row"><h3>Received</h3><span class="hint grow">Your own text shows in red as it goes out. Click a callsign to put it in the Call box.</span>
+            <button title="Empty the received text" id="psk-rx-clear" class="secondary">Clear</button></div>
+          <div id="psk-rx" class="psk-rx" role="log" aria-live="polite" aria-label="Received text"></div>
+          <h3>Transmit</h3>
+          <textarea id="psk-tx" class="psk-tx" rows="3" spellcheck="false" autocomplete="off" placeholder="Type here, then Send (Ctrl+Enter)" aria-label="Text to send" title="Type ahead what you want to send, then Send. What has gone out leaves this box; what you type while transmitting goes with the next Send."></textarea>
+          <div class="row">
+            <button id="psk-send" class="needs-tx" title="Send the TX box's text (Ctrl+Enter)">Send</button>
+            <button id="psk-stop" class="secondary" disabled title="Stop transmitting now (Esc in the TX box), as fldigi's Abort">Stop</button>
+            <button id="psk-tx-clear" class="secondary" title="Empty the TX box">Clear</button>
+            <span class="grow"></span>
+            <button id="psk-cq" class="secondary needs-tx" title="Call CQ: puts &quot;CQ CQ CQ de (your call)&quot; twice, then &quot;pse k&quot;, in the TX box and sends it">CQ</button>
+            <button id="psk-macro-call" class="secondary" type="button">CALL de MYCALL</button>
+            <button id="psk-tune" class="secondary needs-tx" title="A steady 1500 Hz tone, to set the TX level">Tune</button>
+          </div>
+          <p id="psk-tx-status" class="status"></p>
+        </div>
+        <div class="psk-qso">
+          <h3>QSO</h3>
+          <div class="grid">
+            <label title="The station you are working. Click a callsign in the received text to put it here.">Call <input id="psk-call" maxlength="13" autocapitalize="characters" spellcheck="false" autocomplete="off"></label>
+            <label title="Their name, if they gave it (ADIF NAME)">Name <input id="psk-name" maxlength="40" autocomplete="off"></label>
+            <label title="The report you sent them (RST, like 599)">RST sent <input id="psk-rst-sent" maxlength="3" class="small" value="599" spellcheck="false" autocomplete="off"></label>
+            <label title="The report they sent you (RST, like 599)">RST received <input id="psk-rst-rcvd" maxlength="3" class="small" value="599" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <div class="row"><button id="psk-log" title="Put this QSO in the station log: call, reports, mode (ADIF MODE PSK with SUBMODE PSK31 or PSK63) and frequency (the dial plus the RX audio frequency, when the dial is known)">Log QSO</button></div>
+          <p class="hint">Decode a recording: <input id="psk-file" type="file" accept="audio/*,.wav" aria-label="Decode a recording" title="Decode a recording (WAV or other audio) at the RX frequency"></p>
+        </div>
       </div>
     </section>
 
