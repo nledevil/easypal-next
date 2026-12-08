@@ -833,6 +833,9 @@
       <p class="hint">EasyPal's "FTP auto-upload of received pictures": keep a web page of your latest received pictures on your own web server, by FTP. EasyPal Next writes <code>index.html</code> and the pictures (named <code>epn-…</code>) in the directory below, and deletes its own older pictures there; nothing else is touched. The login is used only by the FTP relay (the same one as hybrid mode: this page's server, or <a href="easypal-relay.mjs" download>easypal-relay.mjs</a> on this computer) and never goes over the air.</p>
       <label title="Upload each picture received (EasyPal, SSTV, weather fax) to your web page as it comes in" class="inline"><input type="checkbox" data-setting="webUpload"> Upload each received picture to my web page</label>
       <label title="Pictures fetched in hybrid mode are not put on your page (EasyPal&#x27;s &quot;Do NOT upload Hybrid pics to my site&quot;)" class="inline indent"><input type="checkbox" data-setting="webSkipHybrid"> …but not hybrid pictures</label>
+      <label title="Show small thumbnails on the page, each linked to its picture, so the page loads faster" class="inline indent"><input type="checkbox" data-setting="webThumbs"> Thumbnails on the page</label>
+      <label title="Draw the sender&#x27;s callsign, the date and time, the mode and the band along the bottom of each picture uploaded (EasyPal&#x27;s &quot;Tag FTP received pics uploads&quot;); the picture then goes up as a JPEG" class="inline indent"><input type="checkbox" data-setting="webTag"> Tag the pictures with callsign, date, mode and band</label>
+      <label title="After each picture you send in full (EasyPal or SSTV), upload it as TX1.jpg, replacing the one before, so a web page can show what you sent last (EasyPal&#x27;s &quot;Auto Force FTP Upload as TX1.jpg&quot;)" class="inline"><input type="checkbox" data-setting="webTx1"> Upload the picture I last sent as TX1.jpg</label>
       <label title="Log in with the server, login and password set for hybrid mode, and use only the directory below" class="inline"><input type="checkbox" data-setting="webUseHybrid"> Use the hybrid mode server and login</label>
       <div class="grid">
         <label title="Your web site&#x27;s FTP server" class="web-own">Server <input data-setting="webHost" placeholder="ftp.example.org" spellcheck="false" autocomplete="off"></label>
@@ -845,6 +848,12 @@
         <button title="Upload the page and its latest pictures now, from the pictures under Received (EasyPal&#x27;s &quot;Upload my Web NOW&quot;); nothing is transmitted" id="web-upload-now" class="secondary">Upload my web page now</button>
         <span id="web-status" class="status grow" aria-live="polite"></span>
       </div>
+      <details id="web-list" class="more">
+        <summary title="What went up to your web page, newest first, the last 100 (EasyPal&#x27;s &quot;Show FTP Upload List&quot;)">Upload list</summary>
+        <p id="web-list-empty" class="hint">Nothing uploaded yet.</p>
+        <ol id="web-list-items" class="web-list"></ol>
+        <button title="Empty the upload list (nothing on the server is touched)" id="web-list-clear" class="secondary" hidden>Clear the list</button>
+      </details>
       </div>
   </dialog>
 

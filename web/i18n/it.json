@@ -1339,6 +1339,21 @@
   "Transmitting {1}: {2} left ({3}% sent)": "Trasmissione {1}: mancano {2} ({3}% inviato)",
   "Web page updated without {3}: {1} picture on {2}.": "Pagina web aggiornata senza {3}: {1} immagine su {2}.",
   "Web page updated without {3}: {1} pictures on {2}.": "Pagina web aggiornata senza {3}: {1} immagini su {2}.",
-  "Not uploaded: {1}.": "Non caricato: {1}."
+  "Not uploaded: {1}.": "Non caricato: {1}.",
+  "Show small thumbnails on the page, each linked to its picture, so the page loads faster": "Mostra piccole miniature sulla pagina, ognuna collegata alla sua immagine, così la pagina si carica più in fretta",
+  "Thumbnails on the page": "Miniature sulla pagina",
+  "Draw the sender's callsign, the date and time, the mode and the band along the bottom of each picture uploaded (EasyPal's \"Tag FTP received pics uploads\"); the picture then goes up as a JPEG": "Scrivi il nominativo del mittente, data e ora, modo e banda in fondo a ogni immagine caricata (\"Tag FTP received pics uploads\" di EasyPal); l'immagine viene allora caricata come JPEG",
+  "Tag the pictures with callsign, date, mode and band": "Etichetta le immagini con nominativo, data, modo e banda",
+  "After each picture you send in full (EasyPal or SSTV), upload it as TX1.jpg, replacing the one before, so a web page can show what you sent last (EasyPal's \"Auto Force FTP Upload as TX1.jpg\")": "Dopo ogni immagine trasmessa per intero (EasyPal o SSTV), caricala come TX1.jpg al posto della precedente, così una pagina web può mostrare l'ultima trasmessa (\"Auto Force FTP Upload as TX1.jpg\" di EasyPal)",
+  "Upload the picture I last sent as TX1.jpg": "Carica l'ultima immagine trasmessa come TX1.jpg",
+  "What went up to your web page, newest first, the last 100 (EasyPal's \"Show FTP Upload List\")": "Cosa è stato caricato sulla tua pagina web, dal più recente, gli ultimi 100 (\"Show FTP Upload List\" di EasyPal)",
+  "Upload list": "Elenco dei caricamenti",
+  "Nothing uploaded yet.": "Ancora nulla caricato.",
+  "Empty the upload list (nothing on the server is touched)": "Svuota l'elenco dei caricamenti (sul server non si tocca nulla)",
+  "Clear the list": "Svuota l'elenco",
+  "not uploaded:": "non caricato:",
+  "Uploading {1} as TX1.jpg…": "Caricamento di {1} come TX1.jpg…",
+  "Uploaded {1} as TX1.jpg to {2}.": "{1} caricato come TX1.jpg su {2}.",
+  "TX1.jpg not uploaded: {1}": "TX1.jpg non caricato: {1}"
  }
 }

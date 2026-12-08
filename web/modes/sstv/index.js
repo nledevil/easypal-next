@@ -268,7 +268,9 @@ async function transmit() {
   try {
     txStatus('Preparing…');
     const { pcm, m } = await encodeTx();
-    await sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name: `${source.name} in ${m.short}`, logName: source.name, kind: 'sstv', mode: modeLabel(m.short) });
+    // The picture as it goes out, overlays and all (TX1.jpg on the station's web page).
+    const picture = await new Promise((resolve) => txCanvas.toBlob(resolve, 'image/png'));
+    await sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name: `${source.name} in ${m.short}`, logName: source.name, kind: 'sstv', mode: modeLabel(m.short), picture });
   } catch (err) {
     txStatus(err.message, 'bad');
   }

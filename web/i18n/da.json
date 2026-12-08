@@ -1339,6 +1339,21 @@
   "Transmitting {1}: {2} left ({3}% sent)": "Sender {1}: {2} tilbage ({3}% sendt)",
   "Web page updated without {3}: {1} picture on {2}.": "Webside opdateret uden {3}: {1} billede på {2}.",
   "Web page updated without {3}: {1} pictures on {2}.": "Webside opdateret uden {3}: {1} billeder på {2}.",
-  "Not uploaded: {1}.": "Ikke uploadet: {1}."
+  "Not uploaded: {1}.": "Ikke uploadet: {1}.",
+  "Show small thumbnails on the page, each linked to its picture, so the page loads faster": "Vis små miniaturer på siden, hver med link til sit billede, så siden indlæses hurtigere",
+  "Thumbnails on the page": "Miniaturer på siden",
+  "Draw the sender's callsign, the date and time, the mode and the band along the bottom of each picture uploaded (EasyPal's \"Tag FTP received pics uploads\"); the picture then goes up as a JPEG": "Skriv afsenderens kaldesignal, dato og tid, mode og bånd nederst på hvert uploadet billede (EasyPals \"Tag FTP received pics uploads\"); billedet uploades så som JPEG",
+  "Tag the pictures with callsign, date, mode and band": "Mærk billederne med kaldesignal, dato, mode og bånd",
+  "After each picture you send in full (EasyPal or SSTV), upload it as TX1.jpg, replacing the one before, so a web page can show what you sent last (EasyPal's \"Auto Force FTP Upload as TX1.jpg\")": "Efter hvert billede sendt helt (EasyPal eller SSTV) uploades det som TX1.jpg i stedet for det forrige, så en webside kan vise det sidst sendte (EasyPals \"Auto Force FTP Upload as TX1.jpg\")",
+  "Upload the picture I last sent as TX1.jpg": "Upload det billede jeg sidst sendte som TX1.jpg",
+  "What went up to your web page, newest first, the last 100 (EasyPal's \"Show FTP Upload List\")": "Hvad der blev uploadet til din webside, nyeste først, de sidste 100 (EasyPals \"Show FTP Upload List\")",
+  "Upload list": "Uploadliste",
+  "Nothing uploaded yet.": "Intet uploadet endnu.",
+  "Empty the upload list (nothing on the server is touched)": "Tøm uploadlisten (intet på serveren røres)",
+  "Clear the list": "Tøm listen",
+  "not uploaded:": "ikke uploadet:",
+  "Uploading {1} as TX1.jpg…": "Uploader {1} som TX1.jpg…",
+  "Uploaded {1} as TX1.jpg to {2}.": "{1} uploadet som TX1.jpg til {2}.",
+  "TX1.jpg not uploaded: {1}": "TX1.jpg ikke uploadet: {1}"
  }
 }

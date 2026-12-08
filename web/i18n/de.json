@@ -1339,6 +1339,21 @@
   "Transmitting {1}: {2} left ({3}% sent)": "Sende {1}: noch {2} ({3}% gesendet)",
   "Web page updated without {3}: {1} picture on {2}.": "Webseite ohne {3} aktualisiert: {1} Bild auf {2}.",
   "Web page updated without {3}: {1} pictures on {2}.": "Webseite ohne {3} aktualisiert: {1} Bilder auf {2}.",
-  "Not uploaded: {1}.": "Nicht hochgeladen: {1}."
+  "Not uploaded: {1}.": "Nicht hochgeladen: {1}.",
+  "Show small thumbnails on the page, each linked to its picture, so the page loads faster": "Kleine Vorschaubilder auf der Seite zeigen, jedes mit seinem Bild verlinkt, damit die Seite schneller lädt",
+  "Thumbnails on the page": "Vorschaubilder auf der Seite",
+  "Draw the sender's callsign, the date and time, the mode and the band along the bottom of each picture uploaded (EasyPal's \"Tag FTP received pics uploads\"); the picture then goes up as a JPEG": "Rufzeichen des Absenders, Datum und Uhrzeit, Betriebsart und Band unten in jedes hochgeladene Bild schreiben (EasyPals \"Tag FTP received pics uploads\"); das Bild wird dann als JPEG hochgeladen",
+  "Tag the pictures with callsign, date, mode and band": "Bilder mit Rufzeichen, Datum, Betriebsart und Band beschriften",
+  "After each picture you send in full (EasyPal or SSTV), upload it as TX1.jpg, replacing the one before, so a web page can show what you sent last (EasyPal's \"Auto Force FTP Upload as TX1.jpg\")": "Nach jedem vollständig gesendeten Bild (EasyPal oder SSTV) dieses als TX1.jpg hochladen und das vorige ersetzen, damit eine Webseite zeigen kann, was zuletzt gesendet wurde (EasyPals \"Auto Force FTP Upload as TX1.jpg\")",
+  "Upload the picture I last sent as TX1.jpg": "Das zuletzt gesendete Bild als TX1.jpg hochladen",
+  "What went up to your web page, newest first, the last 100 (EasyPal's \"Show FTP Upload List\")": "Was auf die Webseite hochgeladen wurde, neueste zuerst, die letzten 100 (EasyPals \"Show FTP Upload List\")",
+  "Upload list": "Upload-Liste",
+  "Nothing uploaded yet.": "Noch nichts hochgeladen.",
+  "Empty the upload list (nothing on the server is touched)": "Die Upload-Liste leeren (auf dem Server wird nichts verändert)",
+  "Clear the list": "Liste leeren",
+  "not uploaded:": "nicht hochgeladen:",
+  "Uploading {1} as TX1.jpg…": "{1} wird als TX1.jpg hochgeladen…",
+  "Uploaded {1} as TX1.jpg to {2}.": "{1} als TX1.jpg auf {2} hochgeladen.",
+  "TX1.jpg not uploaded: {1}": "TX1.jpg nicht hochgeladen: {1}"
  }
 }

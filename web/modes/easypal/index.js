@@ -221,6 +221,7 @@ async function prepareTx() {
     if (seq !== prepareSeq) return;   // superseded by a newer change
     prepared = {
       ...pic, name, pcm, transportId, opts, hybrid, source: file, seconds: pcm.length / SAMPLE_RATE, preparedAt: Date.now(),
+      picture: pic.previewBlob || null,   // the picture as it goes out (TX1.jpg on the station's web page)
       kind: hybrid ? 'hybrid' : pic.width ? 'picture' : 'file',
       mode: hybrid ? 'E/4-QAM announcement' : modeName(opts) + (opts.reedSolomon ? ` RS${opts.reedSolomon}` : ''),
     };

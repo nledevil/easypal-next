@@ -1339,6 +1339,21 @@
   "Transmitting {1}: {2} left ({3}% sent)": "{1} を送信中：残り {2}（{3}% 送信済み）",
   "Web page updated without {3}: {1} picture on {2}.": "{3} を除いてウェブページを更新しました: {2} に {1} 枚の画像。",
   "Web page updated without {3}: {1} pictures on {2}.": "{3} を除いてウェブページを更新しました: {2} に {1} 枚の画像。",
-  "Not uploaded: {1}.": "アップロードされなかったもの: {1}。"
+  "Not uploaded: {1}.": "アップロードされなかったもの: {1}。",
+  "Show small thumbnails on the page, each linked to its picture, so the page loads faster": "ページに小さなサムネイルを表示し、それぞれ元の画像にリンクします（ページの読み込みが速くなります）",
+  "Thumbnails on the page": "ページにサムネイル",
+  "Draw the sender's callsign, the date and time, the mode and the band along the bottom of each picture uploaded (EasyPal's \"Tag FTP received pics uploads\"); the picture then goes up as a JPEG": "アップロードする各画像の下部に送信者のコールサイン、日時、モード、バンドを書き込みます（EasyPal の \"Tag FTP received pics uploads\"）。画像は JPEG としてアップロードされます",
+  "Tag the pictures with callsign, date, mode and band": "画像にコールサイン、日付、モード、バンドを入れる",
+  "After each picture you send in full (EasyPal or SSTV), upload it as TX1.jpg, replacing the one before, so a web page can show what you sent last (EasyPal's \"Auto Force FTP Upload as TX1.jpg\")": "画像を最後まで送信するたびに（EasyPal または SSTV）、それを TX1.jpg として前のものと置き換えてアップロードし、ウェブページで最後に送った画像を表示できるようにします（EasyPal の \"Auto Force FTP Upload as TX1.jpg\"）",
+  "Upload the picture I last sent as TX1.jpg": "最後に送信した画像を TX1.jpg としてアップロード",
+  "What went up to your web page, newest first, the last 100 (EasyPal's \"Show FTP Upload List\")": "ウェブページにアップロードしたもの、新しい順、最新 100 件（EasyPal の \"Show FTP Upload List\"）",
+  "Upload list": "アップロード一覧",
+  "Nothing uploaded yet.": "まだ何もアップロードしていません。",
+  "Empty the upload list (nothing on the server is touched)": "アップロード一覧を空にします（サーバー上は何も変わりません）",
+  "Clear the list": "一覧を空にする",
+  "not uploaded:": "アップロードされず:",
+  "Uploading {1} as TX1.jpg…": "{1} を TX1.jpg としてアップロード中…",
+  "Uploaded {1} as TX1.jpg to {2}.": "{1} を TX1.jpg として {2} にアップロードしました。",
+  "TX1.jpg not uploaded: {1}": "TX1.jpg はアップロードされませんでした: {1}"
  }
 }

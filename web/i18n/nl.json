@@ -1339,6 +1339,21 @@
   "Transmitting {1}: {2} left ({3}% sent)": "{1} zenden: nog {2} ({3}% verzonden)",
   "Web page updated without {3}: {1} picture on {2}.": "Webpagina bijgewerkt zonder {3}: {1} afbeelding op {2}.",
   "Web page updated without {3}: {1} pictures on {2}.": "Webpagina bijgewerkt zonder {3}: {1} afbeeldingen op {2}.",
-  "Not uploaded: {1}.": "Niet geüpload: {1}."
+  "Not uploaded: {1}.": "Niet geüpload: {1}.",
+  "Show small thumbnails on the page, each linked to its picture, so the page loads faster": "Kleine miniaturen op de pagina tonen, elk gekoppeld aan zijn foto, zodat de pagina sneller laadt",
+  "Thumbnails on the page": "Miniaturen op de pagina",
+  "Draw the sender's callsign, the date and time, the mode and the band along the bottom of each picture uploaded (EasyPal's \"Tag FTP received pics uploads\"); the picture then goes up as a JPEG": "De roepnaam van de afzender, datum en tijd, de mode en de band onderaan elke geüploade foto zetten (EasyPal's \"Tag FTP received pics uploads\"); de foto gaat dan als JPEG",
+  "Tag the pictures with callsign, date, mode and band": "De foto's labelen met roepnaam, datum, mode en band",
+  "After each picture you send in full (EasyPal or SSTV), upload it as TX1.jpg, replacing the one before, so a web page can show what you sent last (EasyPal's \"Auto Force FTP Upload as TX1.jpg\")": "Na elke volledig verzonden foto (EasyPal of SSTV) die uploaden als TX1.jpg, in plaats van de vorige, zodat een webpagina de laatst verzonden foto kan tonen (EasyPal's \"Auto Force FTP Upload as TX1.jpg\")",
+  "Upload the picture I last sent as TX1.jpg": "Mijn laatst verzonden foto uploaden als TX1.jpg",
+  "What went up to your web page, newest first, the last 100 (EasyPal's \"Show FTP Upload List\")": "Wat naar je webpagina ging, nieuwste eerst, de laatste 100 (EasyPal's \"Show FTP Upload List\")",
+  "Upload list": "Uploadlijst",
+  "Nothing uploaded yet.": "Nog niets geüpload.",
+  "Empty the upload list (nothing on the server is touched)": "De uploadlijst leegmaken (op de server verandert niets)",
+  "Clear the list": "Lijst leegmaken",
+  "not uploaded:": "niet geüpload:",
+  "Uploading {1} as TX1.jpg…": "{1} uploaden als TX1.jpg…",
+  "Uploaded {1} as TX1.jpg to {2}.": "{1} geüpload als TX1.jpg naar {2}.",
+  "TX1.jpg not uploaded: {1}": "TX1.jpg niet geüpload: {1}"
  }
 }
