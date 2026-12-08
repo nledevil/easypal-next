@@ -147,8 +147,11 @@ if (!existsSync(wasm)) {
   const rpt = trial('jt65', 'K1ABC N0XYZ -15', [-20, -23, -25]);
   check(rpt[0].ok === SEEDS && rpt[1].ok === SEEDS, 'K1ABC N0XYZ -15: every one at -20 and -23 dB');
   reads(rpt.slice(0, 2), 'K1ABC N0XYZ -15');
-  const rrr = trial('jt65', 'RRR', [-24, -27, -29], { shorthand: true });
-  check(rrr[0].ok === SEEDS && rrr[1].ok === SEEDS, 'RRR (Sh on): every one at -24 and -27 dB');
+  const rrr = trial('jt65', 'RRR', [-10, -18, -24, -27, -29], { shorthand: true });
+  check(rrr[2].ok === SEEDS && rrr[3].ok === SEEDS, 'RRR (Sh on): every one at -24 and -27 dB');
+  reads(rrr.slice(0, 4), 'RRR (Sh on), -10 to -27 dB');
+  const ro = trial('jt65', 'RO', [-14, -26], { shorthand: true });
+  reads(ro, 'RO (Sh on)');
   const ooo = trial('jt65', 'K1ABC N0XYZ FN42 OOO', [-22], { shorthand: true });
   check(ooo[0].ok === SEEDS, 'an OOO message (Sh on) at -22 dB');
   console.log(`  (${Math.round((performance.now() - t0) / 1000)} s)`);

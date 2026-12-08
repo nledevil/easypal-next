@@ -731,11 +731,49 @@ static void sh65snr(const float *x, int nz, float *snr)
     *snr = (smax - ave) / rms;
 }
 
+/* The S/N of a shorthand message, measured as power rather than as sh65snr's peak-to-rms
+ * statistic: in the unsmoothed spectra of the two phases that line up with the two tones, the energy
+ * in the 5 bins around each tone less the noise there, against the noise per bin (the average over
+ * ia2..ib2 of both phases away from both tones). Each block spans one 4-symbol tone segment
+ * (2048 samples at 1378.125 Hz, T = 1.486 s), so signal/noise per bin is Es/N0 per segment, and
+ * S/N in 2500 Hz is that over 2500 T. Plus SH65_CAL dB for what the blocks miss (the phases step by
+ * 1/8 of a segment, so a block is off a segment by up to 1/16; 46.8 s of tones fill about 15.75 of
+ * each phase's 17 blocks): the average shortfall measured from -10 to -30 dB. */
+#define SH65_CAL 0.75f
+static float sh65_snr(const float *ssr, int ia2, int ib2, int n1, int n2, int i1, int i2)
+{
+    enum { NFFTH = 2048, NH = NFFTH / 2 };
+#define SSR(i, n) ssr[((n) - 1) * NFFTH + (i) + NH - 1]
+    float noise = 0;
+    int nn = 0;
+    for (int n = n1; ; n = n2) {
+        for (int i = ia2; i <= ib2; i++)
+            if (abs(i - i1) > 4 && abs(i - i2) > 4) { noise += SSR(i, n); nn++; }
+        if (n == n2) break;
+    }
+    if (nn == 0 || noise <= 0) return -30.0f;
+    noise /= nn;
+    float esn0 = 0;
+    for (int t = 0; t < 2; t++) {
+        int n = t ? n2 : n1, ic = t ? i2 : i1, ipk = ic;
+        for (int i = ic - 2; i <= ic + 2; i++)
+            if (i > -NH + 2 && i < NH - 1 && SSR(i, n) > SSR(ipk, n)) ipk = i;
+        float e = 0;
+        for (int i = ipk - 2; i <= ipk + 2; i++) if (i > -NH && i <= NH) e += SSR(i, n) - noise;
+        esn0 += 0.5f * e / noise;
+    }
+    float t = 2048.0f / 1378.125f;
+    float db = jt_db(esn0 > 1e-4f ? esn0 : 1e-4f) - jt_db(2500.0f * t) + SH65_CAL;
+#undef SSR
+    return db < -30.0f ? -30.0f : db;
+}
+
 static void sh65(const float complex *cx, int n5, int mode65, int ntol, float *xdf, int *nspecial, float *snrdb)
 {
     enum { NFFTH = 2048, NH = NFFTH / 2 };
     static float ss[NFFTH * 16];   /* ss(-NH+1:NH,16) */
 #define SSH(i, n) ss[((n) - 1) * NFFTH + (i) + NH - 1]
+    static float ssraw[NFFTH * 16];
     static float complex c[NFFTH];
     float sigmax[17];
     int ipk[17];
@@ -753,6 +791,7 @@ static void sh65(const float complex *cx, int n5, int mode65, int ntol, float *x
         }
     }
     for (int i = 0; i < NFFTH * 16; i++) ss[i] *= 1.e-5f;
+    memcpy(ssraw, ss, sizeof ss);   /* unsmoothed, for sh65_snr */
     float df = 1378.1285f / NFFTH;
     int nfac = 40 * mode65;
     for (int i = 1; i <= 2 * mode65; i++) smo121(ss, 16 * NFFTH);
@@ -791,7 +830,9 @@ static void sh65(const float complex *cx, int n5, int mode65, int ntol, float *x
             sh65snr(&SSH(ia2, nbest), ib2 - ia2 + 1, &snr1);
             sh65snr(&SSH(ia2, n2best), ib2 - ia2 + 1, &snr2);
             snr = 0.5f * (snr1 + snr2);
-            *snrdb = jt_db(snr) - jt_db(2500.0f / df) - jt_db(sqrtf(nblks / 4.0f)) + 8.0f;
+            /* WSJT-X: *snrdb = db(snr) - db(2500/df) - db(sqrt(nblks/4)) + 8, which reads 2-3 dB
+             * high from -18 dB to the threshold and 2-3 dB low at -10 dB; see sh65_snr. */
+            *snrdb = sh65_snr(ssraw, ia2, ib2, nbest, n2best, ipk[nbest], ipk[n2best]);
         }
         if (snr1 < 4.0f || snr2 < 4.0f || snr < 5.0f) *nspecial = 0;
     }
