@@ -15,10 +15,15 @@
 //   {type:'rx', text, freq, metric, snr}     after each block heard: text decoded (may be ''), where
 //                                            AFC has the receiver, signal metric 0-100, s/n dB
 //   {type:'result', id, result} | {type:'error', id, message}
+//   {type:'failed', message}                 the modem did not load
 import createRtty from '../../wasm/rtty.mjs';
 import { RttyModem } from './receiver.js';
 
-const modem = new RttyModem(await createRtty());
+// Messages that arrive while the modem loads wait for it, in order (a module worker drops
+// messages that arrive before its handler is set, so the handler is set first).
+let modem = null;
+const loaded = createRtty().then((m) => { modem = new RttyModem(m); },
+  (err) => { postMessage({ type: 'failed', message: err.message || String(err) }); throw err; });
 let port = null;
 let txOn = false;
 
@@ -29,7 +34,10 @@ function heard(samples) {
   return r;
 }
 
-onmessage = (e) => {
+let queue = loaded;
+onmessage = (e) => { queue = queue.then(() => handle(e)); };
+
+function handle(e) {
   const m = e.data;
   try {
     switch (m.type) {
@@ -68,4 +76,4 @@ onmessage = (e) => {
     if (m.id) postMessage({ type: 'error', id: m.id, message: err.message || String(err) });
     else console.warn('rtty worker:', err);
   }
-};
+}

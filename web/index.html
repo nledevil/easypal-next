@@ -126,6 +126,53 @@
       </div>
     </section>
 
+    <section id="rtty-panel" class="panel wide rtty-panel" data-mode="rtty" hidden>
+      <div class="row">
+        <h2>RTTY</h2>
+        <span class="meter" title="Signal metric (fldigi's): how strongly an RTTY signal stands out at the receiver's frequency, 0 to 100">Signal <meter id="rtty-level" class="rtty-level" min="0" max="100" low="10" high="40" optimum="100" value="0"></meter></span>
+        <span class="meter" title="Signal to noise at the receiver's frequency, as fldigi's status bar shows it">s/n <b id="rtty-snr">–</b> dB</span>
+        <span id="rtty-afc-hz" class="meter" title="Where the AFC has moved the receiver to follow the signal"></span>
+        <span id="rtty-idle" class="rtty-idle" hidden>Not listening. <button title="Open the sound card input and decode RTTY" id="rtty-listen" class="secondary">Start listening</button></span>
+        <span id="rtty-status" class="status grow"></span>
+      </div>
+      <div class="row rtty-controls">
+        <label class="inline" title="Hz between the mark and space tones: 170 is the amateur standard; 85, 425 and 850 for others">Shift <select data-setting="rttyShift" data-number><option value="85">85 Hz</option><option value="170">170 Hz</option><option value="425">425 Hz</option><option value="850">850 Hz</option></select></label>
+        <label class="inline" title="Speed: 45.45 baud (60 WPM) is the amateur standard; 50 baud for some others">Baud <select data-setting="rttyBaud" data-number><option value="45.45">45.45</option><option value="50">50</option></select></label>
+        <label class="inline" title="Mark below space instead of above: try it when a strong signal prints nonsense (a station on LSB, or a radio in reverse)"><input type="checkbox" data-setting="rttyReverse"> Reverse</label>
+        <label class="inline" title="The audio frequency midway between mark and space, where you listen and transmit. Click a signal on the waterfall to set it.">Centre <span class="inline-input"><input type="number" min="200" max="3000" step="1" data-setting="rttyFreq" data-number class="small"> Hz</span></label>
+        <label class="inline" title="Automatic frequency control: the receiver follows a signal that drifts or that you clicked a little off (within about 20 Hz). Transmitting stays at the centre set here."><input type="checkbox" data-setting="rttyAfc"> AFC</label>
+        <label class="inline" title="Print nothing while the signal metric is under the level, so noise doesn't fill the screen with letters. Noise alone reads about 3; turn it down for weak signals."><input type="checkbox" data-setting="rttySquelch"> Squelch <input type="range" min="0" max="60" step="1" data-setting="rttySquelchLevel" class="rtty-sql" title="Squelch level: the signal metric below which nothing prints (0 to 60)"></label>
+        <label class="inline" title="Unshift on space: after a space, read letters again even without a LTRS code, as most RTTY programs do. Turn it off if figures after a space come out as letters."><input type="checkbox" data-setting="rttyUsos"> USOS</label>
+      </div>
+      <div class="row"><h3>Received</h3><span class="hint grow">Click a callsign to put it in the Call box. What you send shows in <span class="rtty-tx">this colour</span>.</span>
+        <button id="rtty-rx-clear" class="secondary" title="Empty the received text">Clear</button></div>
+      <div id="rtty-rx" class="rtty-rx" aria-live="polite" title="Decoded text, newest at the bottom"></div>
+      <div class="rtty-cols">
+        <div class="rtty-txbox">
+          <textarea id="rtty-tx" class="rtty-tx-text" rows="3" aria-label="Text to transmit" spellcheck="false" autocapitalize="characters" placeholder="Type what to send, then Send (Ctrl+Enter). You can type the next over while this one goes out." title="Text to send: letters, figures and ' - ! : ( &quot; ) # ? &amp; . / ; $ , (Baudot has no lower case or other signs)"></textarea>
+          <div class="row">
+            <button id="rtty-send" title="Key the radio and send what is in the box (Ctrl+Enter), then CR LF; the box empties for the next over">Send</button>
+            <button id="rtty-stop" class="secondary" title="Stop transmitting now" disabled>Stop</button>
+            <button id="rtty-tx-clear" class="secondary" title="Empty the TX box">Clear</button>
+            <span id="rtty-tx-note" class="hint grow"></span>
+            <button id="rtty-cq" class="secondary" title="Put a CQ call with your callsign in the TX box">CQ</button>
+            <button id="rtty-callde" class="secondary" title="Put their callsign, DE and yours in the TX box">Call de me</button>
+            <button id="rtty-tune" class="secondary needs-tx" title="A steady 1500 Hz tone, to set the TX level">Tune</button>
+          </div>
+          <p id="rtty-tx-status" class="status"></p>
+        </div>
+        <div class="rtty-qso">
+          <h3>QSO</h3>
+          <div class="grid">
+            <label title="The station you are working: click their callsign in the received text, or type it">Call <input id="rtty-call" maxlength="13" autocapitalize="characters" spellcheck="false" autocomplete="off"></label>
+            <label title="The report you sent them (RST: readability, strength, tone)">RST sent <input id="rtty-rst-sent" value="599" maxlength="3" class="small" spellcheck="false" autocomplete="off" inputmode="numeric"></label>
+            <label title="The report they sent you">RST received <input id="rtty-rst-rcvd" value="599" maxlength="3" class="small" spellcheck="false" autocomplete="off" inputmode="numeric"></label>
+          </div>
+          <div class="row"><button id="rtty-log" class="secondary" title="Put this QSO in the station log: their call, both reports, the time, and the frequency (the dial plus the audio centre, when the radio's frequency is known), mode RTTY">Log QSO</button></div>
+        </div>
+      </div>
+    </section>
+
     <section id="tx-panel" class="panel" data-mode="easypal">
       <h2>Transmit</h2>
       <label title="A picture (scaled and compressed to fit) or any file (sent as it is)">Picture or file <input id="tx-file" type="file"></label>

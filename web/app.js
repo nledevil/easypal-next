@@ -36,8 +36,9 @@ import { initTour, endTour } from './tour.js';
 import { $, setStatus, showHeaderState } from './ui.js';
 import easypal from './modes/easypal/index.js';
 import { ft8, ft4 } from './modes/ft8/index.js';
+import rtty from './modes/rtty/index.js';
 
-const MODES = [easypal, ft8, ft4];
+const MODES = [easypal, ft8, ft4, rtty];
 for (const m of MODES) addLogLabels(m.logLabels);
 let mode = null;
 

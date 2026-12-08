@@ -8,7 +8,8 @@
 import { existsSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { sendableText, looksLikeCall, splitWords, callIn, cleanRx, cqText, callDeText, trimText } from '../modes/rtty/text.js';
+import { sendableText, airtime, looksLikeCall, splitWords, callIn, cleanRx, cqText, callDeText, trimText, qsoEntry, qsoProblem } from '../modes/rtty/text.js';
+import { toAdif, loggable } from '../log-format.js';
 import { RttyModem, SHIFTS, BAUDS } from '../modes/rtty/receiver.js';
 
 let failures = 0;
@@ -29,6 +30,20 @@ console.log('Text');
   check(cqText('N0XYZ').includes('CQ CQ CQ DE N0XYZ N0XYZ N0XYZ K') && callDeText('K1ABC', 'N0XYZ') === 'K1ABC DE N0XYZ ', 'macros');
   const long = 'x'.repeat(30) + '\n' + 'y'.repeat(30);
   check(trimText(long, 40) === 'y'.repeat(30), 'old text trimmed at a line start');
+}
+
+console.log('Log');
+{
+  const t0 = Date.UTC(2026, 11, 7, 18, 0, 15), t1 = t0 + 125000;
+  const e = qsoEntry({ call: 'k1abc', rstSent: '599', rstRcvd: '579', timeOn: t0, now: t1, dialHz: 14080000, audioHz: 1500 });
+  check(loggable(e, 'N0XYZ'), 'a QSO is a log record');
+  const adif = toAdif([e], { myCall: 'N0XYZ', myGrid: 'FN42' });
+  for (const f of ['<CALL:5>K1ABC', '<MODE:4>RTTY', '<RST_SENT:3>599', '<RST_RCVD:3>579', '<QSO_DATE:8>20261207', '<TIME_ON:6>180015', '<TIME_OFF:6>180220', '<FREQ:9>14.081500', '<BAND:3>20m', '<STATION_CALLSIGN:5>N0XYZ']) {
+    check(adif.includes(f), `ADIF ${f}`);
+  }
+  check(qsoEntry({ call: 'W1AW', now: t1 }).freqHz === null && qsoEntry({ call: 'W1AW', now: t1 }).timeOn === t1, 'no dial: no frequency; no time on: now');
+  check(qsoProblem({ call: '', rstSent: '599', rstRcvd: '599' }).includes('callsign') && qsoProblem({ call: 'K1ABC', rstSent: '59', rstRcvd: '599' }).includes('599') &&
+    qsoProblem({ call: 'K1ABC', rstSent: '599', rstRcvd: '339' }) === '', 'checks before logging');
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -72,7 +87,12 @@ if (!existsSync(modPath)) {
   {
     const r = roundTrip('', base, msg, { txHz: 1530, rxHz: 1500 });
     const secs = r.pcm.length / 48000;
-    check(Math.abs(secs - (msg.length + 12) * 7.5 / 45.45) < 6, `45.45 baud, 7.5 bits a character: ${secs.toFixed(1)} s for ${msg.length} characters and the shifts`);
+    const est = airtime(msg);
+    check(Math.abs(secs - est) < 0.05, `45.45 baud, 7.5 bits a character: ${secs.toFixed(2)} s for ${msg.length} characters and the shifts, as airtime() works out (${est.toFixed(2)} s)`);
+    modem.configure({ ...base, usos: false, baud: 50 });
+    const plain = modem.encode(msg, 1500).pcm.length / 48000;
+    check(Math.abs(plain - airtime(msg, { baud: 50, usos: false })) < 0.05, `50 baud without USOS: ${plain.toFixed(2)} s, as airtime() works out`);
+    modem.configure(base);
     check(r.text.includes(msg), 'letters and figures decoded through noise, 30 Hz off the receiver');
     console.log(`        got: ${JSON.stringify(r.text.trim())}`);
     check(Math.abs(r.freq - 1530) < 3, `AFC found the signal: receiver at ${r.freq.toFixed(1)} Hz`);
