@@ -116,28 +116,37 @@ if (!existsSync(wasm)) {
   function trial(proto, msg, snrs, opts = {}) {
     const row = [];
     for (const snr of snrs) {
-      let ok = 0, snrSum = 0;
+      let ok = 0, snrSum = 0, worst = 0;
       for (let k = 0; k < SEEDS; k++) {
         seed = 1000 * (snr + 100) + k + 1;
         const hz = 1000 + 300 * k + 7.3, drift = k % 2 ? 1.5 : -1;
         const list = jtDecode(m, minute(proto, msg, { snr, hz, drift, dt: 0.3 * (k - 1) }), proto, { rxHz: hz, depth: 3, ...opts });
         for (const d of list) if (d.msg !== msg) { wrong++; console.log(`    wrong decode at ${snr} dB: "${d.msg}"`); }
         const d = list.find((x) => x.msg === msg && Math.abs(x.freq - hz) < 5);
-        if (d) { ok++; snrSum += d.snr; }
+        if (d) { ok++; snrSum += d.snr; worst = Math.max(worst, Math.abs(d.snr - snr)); }
       }
-      row.push({ snr, ok, reported: ok ? Math.round(snrSum / ok) : null });
+      row.push({ snr, ok, reported: ok ? Math.round(snrSum / ok) : null, mean: ok ? snrSum / ok : null, worst });
     }
     console.log(`  ${proto} "${msg}" (${SEEDS} each, drift up to 1.5 Hz): ` + row.map((r) => `${r.snr} dB ${r.ok}/${SEEDS}${r.reported != null ? ` (reads ${r.reported})` : ''}`).join(', '));
     return row;
   }
 
+  // The reported S/N, where every one decoded (at the threshold only the lucky ones do, and read high):
+  // on average within 1 dB of the S/N sent, and none more than 2 dB off.
+  const reads = (rows, what) => {
+    const full = rows.filter((r) => r.ok === SEEDS);
+    check(full.length > 0 && full.every((r) => Math.abs(r.mean - r.snr) <= 1 && r.worst <= 2),
+      `${what}: reports its S/N within 1 dB (${full.map((r) => `${r.snr} reads ${r.mean.toFixed(1)}`).join(', ')})`);
+  };
+
   console.log('JT65A decodes (WSJT-X: -25 dB)');
   const t0 = performance.now();
   const cq = trial('jt65', 'CQ K1ABC FN42', [-20, -23, -24, -25, -26]);
   check(cq[0].ok === SEEDS && cq[1].ok === SEEDS, 'CQ K1ABC FN42: every one at -20 and -23 dB');
-  check(Math.abs(cq[0].reported + 20) <= 2, 'reports its S/N within 2 dB');
+  reads(cq.slice(0, 3), 'CQ K1ABC FN42');
   const rpt = trial('jt65', 'K1ABC N0XYZ -15', [-20, -23, -25]);
   check(rpt[0].ok === SEEDS && rpt[1].ok === SEEDS, 'K1ABC N0XYZ -15: every one at -20 and -23 dB');
+  reads(rpt.slice(0, 2), 'K1ABC N0XYZ -15');
   const rrr = trial('jt65', 'RRR', [-24, -27, -29], { shorthand: true });
   check(rrr[0].ok === SEEDS && rrr[1].ok === SEEDS, 'RRR (Sh on): every one at -24 and -27 dB');
   const ooo = trial('jt65', 'K1ABC N0XYZ FN42 OOO', [-22], { shorthand: true });
@@ -147,8 +156,10 @@ if (!existsSync(wasm)) {
   console.log('JT9-1 decodes (WSJT-X: -27 dB)');
   const j9 = trial('jt9', 'K1ABC N0XYZ -15', [-22, -25, -26, -27, -28]);
   check(j9[0].ok === SEEDS && j9[1].ok === SEEDS, 'K1ABC N0XYZ -15: every one at -22 and -25 dB');
-  const j9cq = trial('jt9', 'CQ K1ABC FN42', [-24, -26]);
-  check(j9cq[0].ok === SEEDS, 'CQ K1ABC FN42 at -24 dB');
+  reads(j9.slice(0, 2), 'K1ABC N0XYZ -15');
+  const j9cq = trial('jt9', 'CQ K1ABC FN42', [-10, -14, -18, -24, -26]);
+  check(j9cq[3].ok === SEEDS, 'CQ K1ABC FN42 at -24 dB');
+  reads(j9cq.slice(0, 4), 'CQ K1ABC FN42, -10 to -24 dB');
 
   console.log('Noise only');
   {
