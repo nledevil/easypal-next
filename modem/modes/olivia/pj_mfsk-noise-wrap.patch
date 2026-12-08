@@ -1,0 +1,25 @@
+A fix to fldigi 4.2.13's pj_mfsk.h (MFSK_Receiver::ProcessSymbol), applied by build.sh to the
+staging copy; the vendored file stays unchanged.
+
+When the receiver works out the S/N of the best signal, it reads the noise through NoiseEnergyPtr,
+which the loop over frequency offsets has left one row past the current block phase's. For every
+block phase but the last that is the next phase's first offset, which is what fldigi uses as the
+noise. For the last it is past the end of the buffer: whatever lies there in memory (zero here,
+in WebAssembly), so a signal whose best block phase is half a block before the last never prints.
+That happens to every Contestia transmission at 4/250, 8/500 and 16/1000 received from its start
+(the phase depends on where the receiver starts). The fix wraps round to the first row, as the
+circular buffer does, and changes nothing for the other block phases.
+
+--- a/jalocha/pj_mfsk.h
++++ b/jalocha/pj_mfsk.h
+@@ -2334,6 +2334,10 @@
+ 				if (Dist < 0) Dist += BlockPhases;
+ 
+ 				if (Dist == (int)(BlockPhases / 2)) {
++					// EasyPal Next: NoiseEnergyPtr is one row past this block phase's here, where fldigi
++					// reads the next phase's first offset; after the last row that is past the end of
++					// the buffer, so wrap round to the first row, as the buffer does.
++					if (BlockPhase + 1 >= BlockPhases) NoiseEnergyPtr = SyncNoiseEnergy.AbsPtr(0);
+ 					Type BestNoise = sqrt( NoiseEnergyPtr->Output);
+ 					if (BestNoise == 0) SyncSNR = 0;
+ 					else SyncSNR = SyncBestSignal / BestNoise;
