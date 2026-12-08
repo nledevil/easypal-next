@@ -1440,6 +1440,8 @@
   "A picture of you or your station: cropped to fldigi's avatar size, 59×74, and kept in this browser": "你或你电台的图片：裁剪为 fldigi 的头像尺寸 59×74，并保存在此浏览器中",
   "Forget your avatar": "删除你的头像",
   "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "立即发送你的头像，就像 fldigi 从其头像框发送一样：THOR 电台会在你的呼号旁显示它",
-  "Send avatar": "发送头像"
+  "Send avatar": "发送头像",
+  "Submode": "子模式",
+  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "JT65 子模式，与 WSJT-X 相同：短波用 A；B 和 C 的音调间隔为 2 倍和 4 倍（带宽 355 和 711 Hz），用于 VHF 及以上，更能容忍频率漂移。双方电台必须使用同一个。"
  }
 }

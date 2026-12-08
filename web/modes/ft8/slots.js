@@ -20,6 +20,7 @@ export const PROTOCOLS = {
     lateMs: 700,
   },
   // JT65A and JT9-1 (jt.js): 1-minute periods, even minutes the 1st, a transmission 1 s in.
+  // JT65B and C are wider (JT65_SUBMODES, signalWidth); everything else is the same.
   jt65: {
     id: 'jt65', name: 'JT65', periodMs: 60000, txDelayMs: 1000, txMs: 46811, symbolSec: 4096 / 11025,
     bandwidthHz: 177,    // the sync tone and 64 data tones above it (2..65), 2.69 Hz apart
@@ -39,6 +40,18 @@ export const PROTOCOLS = {
     jt: true,
   },
 };
+
+// JT65's submodes (WSJT-X's nsubmode, mode65 = 2**nsubmode): the tones mode65 x 2.69 Hz apart.
+export const JT65_SUBMODES = {
+  A: { nsubmode: 0, mode65: 1, bandwidthHz: 177 },
+  B: { nsubmode: 1, mode65: 2, bandwidthHz: 355 },
+  C: { nsubmode: 2, mode65: 4, bandwidthHz: 711 },
+};
+// A protocol's signal on the waterfall: its width and tone spacing, Hz (JT65: of the submode).
+export function signalWidth(p, submode = 'A') {
+  const sub = p.id === 'jt65' ? JT65_SUBMODES[submode] ?? JT65_SUBMODES.A : null;
+  return { bw: sub ? sub.bandwidthHz : p.bandwidthHz, spacing: (sub ? sub.mode65 : 1) / p.symbolSec };
+}
 
 // The dial frequencies (USB) of each band, as WSJT-X's defaults: the signals are 200-3000 Hz above.
 export const DIALS = {

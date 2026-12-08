@@ -1440,6 +1440,8 @@
   "A picture of you or your station: cropped to fldigi's avatar size, 59×74, and kept in this browser": "Et billede af dig eller din station: beskåret til fldigis avatarstørrelse, 59×74, og gemt i denne browser",
   "Forget your avatar": "Glem din avatar",
   "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "Send din avatar nu, som fldigi gør fra sit avatarfelt: THOR-stationer viser den ved dit kaldesignal",
-  "Send avatar": "Send avatar"
+  "Send avatar": "Send avatar",
+  "Submode": "Undertilstand",
+  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "JT65-undertilstand som i WSJT-X: A på HF; B og C placerer tonerne 2 og 4 gange så langt fra hinanden (355 og 711 Hz brede), til VHF og op, hvor de tåler mere drift. Begge stationer skal bruge den samme."
  }
 }

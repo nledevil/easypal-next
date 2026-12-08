@@ -241,6 +241,7 @@
         <li><b>Width:</b> a JT65 signal is 178 Hz wide, its lowest tone (the sync tone) being the frequency shown; JT9 is only 16 Hz. Click a clear spot on the waterfall to put your TX there; until you pick a station, that is also where the decoder looks hardest.</li>
         <li><b>The messages end with RRR and 73</b>, not RR73: Tx4 is "DX ME RRR", and the QSO is logged when 73 has gone both ways. Reports are -01 to -30.</li>
         <li><b>Sh</b> (JT65 only, beside Auto sequence) sends WSJT-X's shorthand messages, which get through a few dB weaker: the report as "DX ME GRID OOO", then RO, RRR and 73 as two-tone signals with no calls in them. They are decoded only near your RX frequency and taken as from the station you're working. Use it only with stations that do too (mostly EME and VHF); the log shows the report as O.</li>
+        <li><b>Submode</b> (JT65 only, beside Band): A, as on HF, or WSJT-X's B and C, the same messages with the tones 2 and 4 times as far apart (355 and 711 Hz wide). B and C are for VHF and up (EME especially), where they cope with more drift and Doppler spread for a dB or two of sensitivity. Both stations must use the same submode. The waterfall marks and a click follow the width; the dials stay as they are (WSJT-X has no special dials for B and C); the log shows mode JT65 with submode JT65B or JT65C.</li>
         <li>WSJT-X decodes JT65 down to about -25 dB and JT9 to about -27 dB. This one gets within a dB or so of that in tests; JT9's dB readings come out a little low.</li>
       </ul>
     </section>
