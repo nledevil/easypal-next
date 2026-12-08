@@ -213,3 +213,33 @@ WSJT-X's WSPR decoder `wsprd` and the encoder from its `wsprsim` (`get_wspr_chan
 - **OSD:** wsprd's `-o` (ordered-statistics decoding, used by WSJT-X's Normal and Deep) calls `osdwspr`, which is Fortran. `osdwspr.c` is a line-by-line C port, with Numerical Recipes' `indexx` (not redistributable) replaced by a stable insertion sort.
 - **API** (`api.js`, linked with `--post-js`): `decode(audio12k, {dialHz, depth, time})` → `[{utc, snr, dt, freqMHz, audioHz, drift, msg, call, grid, dbm, sync}]`, depth 1/2/3 being WSJT-X's Fast (`-qB`), Normal (`-C 500 -o 4`) and Deep (plus `-d`); `encode(message)` → the 162 channel symbols (0–3), or null. The page's side is `web/modes/wspr/`.
 - **Tested** (`node web/test/wspr.test.mjs`): a beacon encoded here, sent at 48 kHz with 2 Hz of drift at −20 dB SNR (white noise, 2500 Hz), decimated and decoded: call, grid, power, frequency to 1 Hz, SNR, DT and drift come back; a compound call's type 2 then type 3. In other runs it decoded down to −30 dB (Normal and Deep; Fast to −27). Each slot takes 0.1–0.5 s in Node on a Mac with one signal in white noise; a busy band will take longer.
+
+### JT65 and JT9 (`modes/jt65/`)
+
+WSJT-X's JT65A and JT9-1, from the vendored WSJT-X (`../third_party/wsjtx/lib`, b4f9a43; see its
+`VENDORED.md`). WSJT-X writes these decoders in Fortran, so they are ported to C here, routine by
+routine, with the Fortran kept beside them as the reference; WSJT-X's own C (the soft-decision
+Reed–Solomon decoder `ftrsd`, Karn's RS code, `igray.c`, wsprd's `fano.c`) is compiled unchanged.
+`build.sh` builds `jt65.mjs` + `jt65.wasm` (about 12 + 660 KB, mostly single-precision FFTW).
+
+- `packjt.c`: the 72-bit messages (`packjt.f90`, `pfx.f90`, grids, `fmtmsg`, `chkmsg`): calls with
+  prefixes and suffixes, reports, RRR/73, free text, and the shorthand/OOO checks.
+- `jt65_dec.c`: WSJT-X's HF JT65 decoder as `decoder.f90` runs it (`jt65_decode.f90` and what it
+  calls: spectra, sync, the candidate list, the fit and AFC, `decode65a/b`, the soft-decision RS
+  decoder with WSJT-X's `nvec` per depth, subtraction between passes, the shorthand decoder
+  `sh65`), and the encoder (`gen65`). Not ported: averaging, deep search and a-priori decoding
+  (`hint65`), which are WSJT-X's VHF features, and JT65B/C.
+- `jt9_dec.c`: the JT9-1 decoder (`jt9_decode.f90`: `symspec` with the Nuttall window, `sync9`,
+  `downsam9`, `peakdt9`, `afc9`, `softsym`, the Fano decoder) and the encoder (`gen9`). Not ported:
+  JT9's fast and wide submodes.
+- Three fixes of state in the originals, which matter in a long-running module: the RS tables made
+  once (see VENDORED.md), the `fchisq65`/`fchisq` caches reset for each candidate (they were keyed
+  only on the fit's parameters), and `sh65`'s S/N values initialised.
+- **API** (`api.js`): `decode65(audio12k, {nfa, nfb, nfqso, ntol, depth, shorthand})` and
+  `decode9(...)` → `[{snr, dt, freq, drift, sync, flip, msg}]` for a minute of 12 kHz audio (52 s
+  used); `encode65(message)` / `encode9(message)` → `{tones, sent, itype}` (sent: what a receiver
+  will decode). The page's side is `web/modes/ft8/jt.js`.
+- Measured with `web/test/jt65.test.mjs` and natively (16 seeds, 1–1.5 Hz drift): JT65A decodes
+  half at about -24.5 dB (WSJT-X: -25 dB), every one at -23; JT9-1 half at about -26 dB (WSJT-X:
+  -27), every one at -25. Shorthand RRR at -29 dB. JT65's reported S/N is within 1–2 dB; JT9's
+  reads 2–4 dB low (not tracked down: the constant in `symspec2` is WSJT-X's).

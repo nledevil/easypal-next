@@ -1,6 +1,6 @@
-// FT8 and FT4 timing. FT8: 15 s periods, a transmission starts 0.5 s in and lasts 12.64 s. FT4:
+// FT8, FT4, JT65 and JT9 timing (JT65 and JT9: 60 s periods, see PROTOCOLS). FT8: 15 s periods, a transmission starts 0.5 s in and lasts 12.64 s. FT4:
 // 7.5 s periods, 0.5 s in, 5.04 s. The first period of each pair (FT8 :00 and :30) is "even", the
-// second "odd". Pure functions, no page or worker; times are in milliseconds since 1970
+// second "odd" (JT65/JT9: even and odd minutes). Pure functions, no page or worker; times are in milliseconds since 1970
 // (Date.now()), and each takes the period length, FT8's by default.
 export const PROTOCOLS = {
   ft8: {
@@ -19,12 +19,33 @@ export const PROTOCOLS = {
     minAudioSec: 5,
     lateMs: 700,
   },
+  // JT65A and JT9-1 (jt.js): 1-minute periods, even minutes the 1st, a transmission 1 s in.
+  jt65: {
+    id: 'jt65', name: 'JT65', periodMs: 60000, txDelayMs: 1000, txMs: 46811, symbolSec: 4096 / 11025,
+    bandwidthHz: 177,    // the sync tone and 64 data tones above it (2..65), 2.69 Hz apart
+    decodeAtMs: 50000,   // WSJT-X decodes 52 s of the minute; signals with DT up to +2 s are over
+    windowMs: 52000,
+    minAudioSec: 40,
+    lateMs: 3000,        // the decoder finds a signal started a few seconds late (DT)
+    jt: true,
+  },
+  jt9: {
+    id: 'jt9', name: 'JT9', periodMs: 60000, txDelayMs: 1000, txMs: 48960, symbolSec: 0.576,
+    bandwidthHz: 15.6,   // 9 tones 1.736 Hz apart
+    decodeAtMs: 50500,   // over at 50 s (DT 0); WSJT-X takes 49.8 s of it
+    windowMs: 52000,
+    minAudioSec: 40,
+    lateMs: 2000,
+    jt: true,
+  },
 };
 
 // The dial frequencies (USB) of each band, as WSJT-X's defaults: the signals are 200-3000 Hz above.
 export const DIALS = {
   ft8: [1840000, 3573000, 5357000, 7074000, 10136000, 14074000, 18100000, 21074000, 24915000, 28074000, 50313000, 144174000],
   ft4: [3575000, 7047500, 10140000, 14080000, 18104000, 21140000, 24919000, 28180000, 50318000, 144170000],
+  jt65: [1838000, 3570000, 7076000, 10138000, 14076000, 18102000, 21076000, 24917000, 28076000, 50310000, 144120000],
+  jt9: [1839000, 3572000, 7078000, 10140000, 14078000, 18104000, 21078000, 24919000, 28078000, 50312000],
 };
 
 export const SLOT_MS = PROTOCOLS.ft8.periodMs;

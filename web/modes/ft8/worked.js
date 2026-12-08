@@ -2,13 +2,13 @@
 // from a station never worked stands out, one already worked on this band is muted. Pure: the
 // index is a Map built from log entries, so each decode costs one Map lookup.
 //
-// What counts as worked: an FT8 or FT4 QSO in the log (dir 'qso'). The two count together, since
+// What counts as worked: an FT8, FT4, JT65 or JT9 QSO in the log (dir 'qso'). They count together, since
 // they are the same kind of contact (WSJT-X can do either; per mode would hide a station worked on
 // FT4 as "new" on FT8, which is rarely what you want). HamDRM pictures and files don't count: a
 // picture received is not a two-way contact, and the call in it is often just the sender's text.
 import { bareCall } from './qso.js';
 
-export const WORKED_KINDS = ['ft8', 'ft4'];
+export const WORKED_KINDS = ['ft8', 'ft4', 'jt65', 'jt9'];
 
 // The station behind a call, so K1ABC/P, VE3/K1ABC and <K1ABC> are all K1ABC. Of the parts around
 // a '/', the one that looks like a whole call (letters and digits, ending in a letter) wins, the

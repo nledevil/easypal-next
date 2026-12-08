@@ -1,7 +1,8 @@
-// The FT8 and FT4 modes: WSJT-X-style FT8 and FT4 with the band activity list, answering a CQ or
+// The FT8, FT4, JT65 and JT9 modes: WSJT-X-style FT8, FT4, JT65A and JT9-1 with the band activity list, answering a CQ or
 // calling one, and the QSO sequence (qso.js) run on the period clock (slots.js: 15 s for FT8,
-// 7.5 s for FT4). The two are one panel and one controller with the protocol switched: the
-// messages, the QSO and the settings are the same, only the timing and the modulation differ.
+// 7.5 s for FT4, 60 s for JT65 and JT9). The four are one panel and one controller with the protocol
+// switched: the messages (JT65/JT9 end with RRR and 73, not RR73; JT65 can use the shorthand ones),
+// the QSO and the settings are the same, only the timing and the modulation differ.
 // The receiver and decoder are in ft8-worker.js; the transmitter encodes here, at the moment it
 // sends, so a reply always carries the latest decode. The shell (../../app.js) calls the hooks on
 // the two mode objects exported at the end.
@@ -15,6 +16,7 @@ import { sendAudio, sendTune, transmitting, stopTransmitting, onTxChange } from 
 import { onLogChange } from '../../log.js';
 import { $, setStatus, showHeaderState, openSetup } from '../../ui.js';
 import { encodePcm, sameText } from './signal.js';
+import { jtPcm } from './jt.js';
 import { PROTOCOLS, DIALS, txHzFor, slotOf as slotOfP, slotStart as slotStartP, isEven, txSlot, utcLabel, clockError } from './slots.js';
 import { parse, answer, step, sent, messages, newQso, fmtReport, sameCall, bareCall, validGrid } from './qso.js';
 import { addWorked, workedStatus, workedTitle } from './worked.js';
@@ -51,13 +53,17 @@ worker.onmessage = (e) => {
   if (m.type === 'error') p.reject(new Error(m.message)); else p.resolve(m.result);
 };
 worker.onerror = (e) => {
-  for (const id of ['ft8', 'ft4']) showHeaderState({ mode: id, ready: false, text: `${PROTOCOLS[id].name} decoder failed` });
+  for (const id of Object.keys(PROTOCOLS)) showHeaderState({ mode: id, ready: false, text: `${PROTOCOLS[id].name} decoder failed` });
   setStatus('ft8-status', `The decoder did not load: ${e.message || 'unknown error'}`, 'bad');
 };
 
 const myCall = () => settings.callsign;
 const correctedNow = () => Date.now() + settings.ft8ClockOffset * 1000;
-const sendConfig = () => worker.postMessage({ type: 'config', proto: proto.id, myCall: myCall(), depth: settings.ft8Depth, clockOffset: settings.ft8ClockOffset });
+const sendConfig = () => worker.postMessage({ type: 'config', proto: proto.id, myCall: myCall(), depth: settings.ft8Depth, clockOffset: settings.ft8ClockOffset, ...rxConfig() });
+// JT65/JT9: where we listen (the DX, or our TX frequency, as WSJT-X's RX marker), and JT65's "Sh".
+const rxConfig = () => ({ rxHz: dxHz ?? settings.ft8TxHz, shorthand: proto.id === 'jt65' && settings.jt65Shorthand });
+// The message style (qso.js messages): FT8/FT4 RR73, JT65/JT9 RRR, JT65 with Sh the shorthand ones.
+const style = () => (!proto.jt ? '' : proto.id === 'jt65' && settings.jt65Shorthand ? 'sh' : 'jt');
 
 // ---------------------------------------------------------------- band activity
 let lastSlotShown = null;
@@ -187,7 +193,7 @@ function setQso(q) {
 }
 
 function currentMessages() {
-  return messages({ me: myCall() || 'MYCALL', myGrid: settings.grid, dx: qso?.dx, rptSent: qso?.rptSent ?? -10, tx5: qso?.tx5 });
+  return messages({ me: myCall() || 'MYCALL', myGrid: settings.grid, dx: qso?.dx, rptSent: qso?.rptSent ?? -10, tx5: qso?.tx5, style: style() });
 }
 
 function showQso() {
@@ -232,7 +238,7 @@ const tx5Reset = Object.assign(document.createElement('button'), {
   type: 'button', className: 'secondary ft8-tx5-reset', textContent: '↺', title: 'Back to the standard 73 message',
 });
 const tx5Warn = Object.assign(document.createElement('p'), { className: 'hint bad ft8-tx5-warn', title: FREE_TEXT_HELP });
-const standardTx5 = () => messages({ me: myCall() || 'MYCALL', dx: qso?.dx })[5];
+const standardTx5 = () => messages({ me: myCall() || 'MYCALL', dx: qso?.dx, style: style() })[5];
 
 function tx5Row(label, text, msg, typing) {
   const row = document.createElement('div');
@@ -281,6 +287,7 @@ function showMarks() {
     { hz: settings.ft8TxHz - below, bw, kind: 'tx', label: `TX ${settings.ft8TxHz}` },
     ...(qso?.dx && dxHz != null ? [{ hz: dxHz - below, bw, kind: 'dx', label: qso.dx }] : []),
   ]);
+  if (proto.jt) worker.postMessage({ type: 'config', ...rxConfig() });
 }
 function waterfallClick(hz) {
   save({ ft8TxHz: txHzFor(hz, proto.bandwidthHz) });
@@ -296,11 +303,12 @@ function enableTx(on) {
 // What the next message will say on the air, checked once per text (see signal.js).
 const onAirCache = new Map();
 function onAirWarning(text) {
-  if (!onAirCache.has(text)) {
-    onAirCache.set(text, null);
-    request({ type: 'check', text }).then((got) => { onAirCache.set(text, got); showTxState(); }, () => {});
+  const key = `${proto.jt ? proto.id : 'ft'} ${text}`;   // FT8 and FT4 carry the same messages
+  if (!onAirCache.has(key)) {
+    onAirCache.set(key, null);
+    request({ type: 'check', text, proto: proto.id }).then((got) => { onAirCache.set(key, got); showTxState(); }, () => {});
   }
-  const got = onAirCache.get(text);
+  const got = onAirCache.get(key);
   if (got == null || sameText(got, text)) return '';
   return got ? `${proto.name} can't carry all of "${text}": it goes out as "${got}".` : `${proto.name} can't send "${text}".`;
 }
@@ -419,7 +427,14 @@ async function transmitIn(slot) {
     const n = qso?.next ?? 6;
     const text = currentMessages()[n];
     let pcm;
-    try { pcm = encodePcm(text, settings.ft8TxHz, SAMPLE_RATE, proto.id); } catch (err) {
+    try {
+      if (proto.jt) {
+        const r = await request({ type: 'tones', text, proto: proto.id });
+        if (!r) throw new Error(`${proto.name} can't carry it`);
+        if (!txEnabled || !active) return;
+        pcm = jtPcm(r.tones, settings.ft8TxHz, proto.id, SAMPLE_RATE);
+      } else pcm = encodePcm(text, settings.ft8TxHz, SAMPLE_RATE, proto.id);
+    } catch (err) {
       enableTx(false);
       setStatus('ft8-status', `Can't send "${text}": ${err.message}`, 'bad');
       return;
@@ -432,7 +447,7 @@ async function transmitIn(slot) {
     const ok = await sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name: `${proto.name} "${text}"`, kind: proto.id, noWait: true, noId: true, noLog: true });
     if (!ok) return;
     if (qso) {
-      const r = sent(qso, n);
+      const r = sent(qso, n, style());
       qso = r.qso;
       if (r.log) logQso(qso);
       if (qso.done) enableTx(false);
@@ -522,7 +537,8 @@ $('ft8-file').onchange = async (e) => {
 onSettingsChange((changes) => {
   if ('callsign' in changes || 'ft8Depth' in changes || 'ft8ClockOffset' in changes) sendConfig();
   if ('ft8CqOnly' in changes || 'callsign' in changes) refilter();
-  if ('callsign' in changes || 'grid' in changes) showQso();
+  if ('callsign' in changes || 'grid' in changes || 'jt65Shorthand' in changes) showQso();
+  if ('jt65Shorthand' in changes) sendConfig();
   if ('ft8TxHz' in changes) showMarks();
 });
 onTxChange(() => showTxState());
@@ -563,7 +579,7 @@ function showConversation() {
 showConversation();
 
 // ---------------------------------------------------------------- the modes
-// FT8 and FT4 share the panel (data-mode="ft8 ft4"), the settings and this controller; activating
+// FT8, FT4, JT65 and JT9 share the panel (data-mode="ft8 ft4 jt65 jt9"), the settings and this controller; activating
 // one sets the protocol, the period clock and the decoder, and starts the band activity afresh.
 function useProtocol(p) {
   if (p === proto) return;
@@ -587,7 +603,10 @@ function makeMode(id, title) {
     logLabels: { qso: { [id]: `${p.name} QSO with` } },
     txStatusId: 'ft8-tx-status',   // no Transmit panel: the transmitter's status shows in the QSO box
     init() {
-      request({ type: 'ping' }).then(() => showHeaderState({ mode: id, ready: true, text: `${p.name} ready` }));
+      request({ type: 'ping', proto: id }).then(
+        () => showHeaderState({ mode: id, ready: true, text: `${p.name} ready` }),
+        (err) => showHeaderState({ mode: id, ready: false, text: `${p.name} decoder failed: ${err.message}` }),
+      );
       if (started) return;
       started = true;
       sendConfig();
@@ -597,6 +616,8 @@ function makeMode(id, title) {
       useProtocol(p);
       sendConfig();
       $('ft8-title').textContent = p.name;
+      $('ft8-panel').dataset.proto = id;
+      $('jt65-sh-row').hidden = id !== 'jt65';
       $('ft8-slot').max = p.periodMs / 1000;
       $('ft8-slot').value = 0;
       active = true;
@@ -608,7 +629,7 @@ function makeMode(id, title) {
     waterfallClick,
     waterfallHint: 'click to transmit here',
     waterfallHelp: `The radio's audio from 0 to 3 kHz. Each ${p.name} signal is a short stripe. Your TX frequency is the red mark and the station you're working the green one. Click a clear spot to transmit there. A line with the UTC time marks each period's start; Gain and Zero above set the brightness.`,
-    // The waterfall's 200 rows hold two periods (FT8 a row each 150 ms, FT4 75 ms), so a whole
+    // The waterfall's 200 rows hold two periods (FT8 a row each 150 ms, FT4 75 ms, JT 600 ms), so a whole
     // transmission shows between two period lines.
     waterfallRowMs: p.periodMs / 100,
     deactivate() {
@@ -625,4 +646,6 @@ function makeMode(id, title) {
 
 export const ft8 = makeMode('ft8', 'weak-signal QSOs, WSJT-X compatible');
 export const ft4 = makeMode('ft4', 'fast QSOs for contests, WSJT-X compatible');
+export const jt65 = makeMode('jt65', 'JT65A: 1-minute weak-signal QSOs, WSJT-X compatible');
+export const jt9 = makeMode('jt9', 'JT9-1: 1-minute weak-signal QSOs in 16 Hz, WSJT-X compatible');
 export default ft8;

@@ -9,6 +9,10 @@
 //   Tx5  DX ME 73            or free text typed by the operator ("TNX 73 GL"), see freetext.js
 // Calling CQ: Tx6, they answer with a grid, Tx2, they send R-NN, Tx4: logged.
 // Answering a CQ: Tx1, they send -NN, Tx3, they send RR73 (or RRR), Tx5: logged.
+//
+// JT65 and JT9 (style 'jt') have no RR73: Tx4 is "DX ME RRR", and the QSO ends with 73 both ways.
+// JT65 with WSJT-X's "Sh" box (style 'sh') sends the shorthand messages, two tones with no calls,
+// heard only on the frequency we listen on: Tx2 "DX ME FN42 OOO", Tx3 RO, Tx4 RRR, Tx5 73.
 
 const GRID = /^[A-R]{2}[0-9]{2}([A-X]{2})?$/i;
 const REPORT = /^[+-]\d{2}$/;
@@ -31,8 +35,13 @@ export function fmtReport(db) {
 //   { kind: 'cq', from, grid, what }      "CQ K1ABC FN42", "CQ DX K1ABC FN42" (what: 'DX')
 //   { kind: 'std', to, from, grid | report | rReport | roger | rr73 | s73 }
 //   { kind: 'other', text }               free text, telemetry, contest messages, ...
+//   { kind: 'short', what: 'RO' | 'RRR' | '73' }   a JT65 shorthand message
+// A JT65 message ending " OOO" (WSJT-X's "Sh" report) parses as its message with ooo: true.
 export function parse(text) {
-  const t = String(text).trim().toUpperCase().split(/\s+/);
+  let t = String(text).trim().toUpperCase().split(/\s+/);
+  if (t.length === 1 && ['RO', 'RRR', '73'].includes(t[0])) return { kind: 'short', what: t[0] };
+  const ooo = t.length === 4 && t[3] === 'OOO';
+  if (ooo) t = t.slice(0, 3);
   if (t[0] === 'CQ' || t[0] === 'QRZ') {
     const rest = t.slice(1);
     let what = '';
@@ -53,19 +62,22 @@ export function parse(text) {
   else if (REPORT.test(x)) m.report = Number(x);
   else if (GRID.test(x)) m.grid = x;
   else return { kind: 'other', text };
+  if (ooo) m.ooo = true;
   return m;
 }
 
 // The six messages for a QSO with dx. tx5: free text typed for Tx5 instead of "DX ME 73" ('' for that).
-export function messages({ me, myGrid, dx, rptSent, tx5 = '' }) {
-  const g = grid4(myGrid), r = fmtReport(rptSent ?? -10);
+// style: '' FT8/FT4, 'jt' JT65/JT9 (RRR), 'sh' JT65 shorthand (see the top).
+export function messages({ me, myGrid, dx, rptSent, tx5 = '', style = '' }) {
+  const g = grid4(myGrid), r = fmtReport(style ? Math.max(-30, Math.min(-1, rptSent ?? -10)) : rptSent ?? -10);   // JT65/JT9 reports: -01 to -30
   const both = `${dx || 'DX'} ${me}`;
+  const sh = style === 'sh';
   return {
     1: g ? `${both} ${g}` : both,
-    2: `${both} ${r}`,
-    3: `${both} R${r}`,
-    4: `${both} RR73`,
-    5: String(tx5).toUpperCase().trim().replace(/\s+/g, ' ') || `${both} 73`,
+    2: sh ? `${both} ${g || 'AA00'} OOO` : `${both} ${r}`,
+    3: sh ? 'RO' : `${both} R${r}`,
+    4: sh ? 'RRR' : style ? `${both} RRR` : `${both} RR73`,
+    5: String(tx5).toUpperCase().trim().replace(/\s+/g, ' ') || (sh ? '73' : `${both} 73`),
     6: g ? `CQ ${me} ${g}` : `CQ ${me}`,
   };
 }
@@ -94,9 +106,22 @@ export function answer(msg, { me, snr, now }) {
 // A message heard while in a QSO (or calling CQ). Returns { qso, changed }: changed if it was
 // from our DX to us, and qso.next is then the message to send next. Messages from anyone else
 // change nothing, except that while calling CQ the first station to answer becomes the DX.
+// A shorthand message (no calls) is taken as from the DX: JT65 decodes them only on the frequency
+// we listen on, where the DX is.
 export function step(q, msg, { me, snr, now }) {
   const m = typeof msg === 'string' ? parse(msg) : msg;
   const same = { qso: q, changed: false };
+  if (m.kind === 'short') {
+    if (!q?.dx || q.next === 6 || q.done) return same;
+    const qso = { ...q };
+    if (m.what === 'RO') { qso.rptRcvd ??= 'O'; qso.next = 4; }
+    if (m.what === 'RRR') { qso.rptRcvd ??= 'O'; qso.next = 5; }
+    if (m.what === '73') {
+      if (q.next >= 4 && q.logged) qso.done = true;
+      else qso.next = 5;
+    }
+    return { qso, changed: true };
+  }
   if (m.kind !== 'std' || !sameCall(m.to, me)) return same;
   const from = bareCall(m.from);
   let qso = { ...q, done: false };
@@ -108,6 +133,7 @@ export function step(q, msg, { me, snr, now }) {
   // Our report is how we hear them now, until we've sent it.
   if (snr != null && !qso.reportSent) qso.rptSent = snr;
   if (m.grid) { qso.dxGrid = m.grid; qso.next = 2; }
+  if (m.ooo) { qso.rptRcvd = 'O'; qso.next = 3; }
   if (m.report != null) { qso.rptRcvd = m.report; qso.next = 3; }
   if (m.rReport != null) { qso.rptRcvd = m.rReport; qso.next = 4; }
   if (m.rr73 || m.roger) qso.next = 5;
@@ -120,12 +146,13 @@ export function step(q, msg, { me, snr, now }) {
   return { qso, changed: true };
 }
 
-// After we sent message n. RR73 (Tx4) or 73 (Tx5, whether the standard 73 or free text) ends the QSO: stop transmitting, and log it the
+// After we sent message n. In JT65/JT9 (style set) Tx4 is RRR, which doesn't end the QSO: 73 does.
+// RR73 (Tx4) or 73 (Tx5, whether the standard 73 or free text) ends the QSO: stop transmitting, and log it the
 // first time, if we have their report (log: true). If they didn't hear it they'll repeat theirs,
 // and step() sends it again.
-export function sent(q, n) {
+export function sent(q, n, style = '') {
   if (n === 2 || n === 3) return { qso: { ...q, reportSent: true }, log: false };
-  if (n !== 4 && n !== 5) return { qso: q, log: false };
+  if (n !== 5 && (n !== 4 || style)) return { qso: q, log: false };
   const log = !q.logged && q.rptRcvd != null;
   return { qso: { ...q, done: true, logged: q.logged || log }, log };
 }

@@ -1,7 +1,7 @@
 // A QSO's log entry, and the Log QSO dialog's fields: built from a QSO, edited, checked, and turned
 // into a station log entry (../../log.js). Pure functions, no page; tested in test/logentry.test.mjs.
 //
-// A draft holds the values: { kind: 'ft8' | 'ft4', callsign, grid, timeOn, timeOff (ms, UTC),
+// A draft holds the values: { kind: 'ft8' | 'ft4' | 'jt65' | 'jt9', callsign, grid, timeOn, timeOff (ms, UTC),
 // freqHz (or null), rstSent, rstRcvd ('-12', '+03'), opName, comment }. The dialog shows it as
 // text (draftFields) and reads it back (applyEdits), which also says what is wrong.
 import { fmtReport, grid4, validGrid } from './qso.js';
@@ -17,7 +17,7 @@ export function draftFromQso(q, { kind = 'ft8', freqHz = null, now = Date.now() 
     timeOff: now,
     freqHz: freqHz || null,
     rstSent: fmtReport(q?.rptSent ?? 0),
-    rstRcvd: fmtReport(q?.rptRcvd ?? 0),
+    rstRcvd: q?.rptRcvd === 'O' ? 'O' : fmtReport(q?.rptRcvd ?? 0),   // 'O': a JT65 shorthand QSO's OOO
     opName: '',
     comment: '',
   };
@@ -49,6 +49,7 @@ export function draftFields(dr) {
 function report(text) {
   const t = String(text ?? '').trim();
   if (t === '') return '';
+  if (/^o$/i.test(t)) return 'O';
   return /^[+-]?\d{1,2}$/.test(t) ? fmtReport(Number(t)) : null;
 }
 
@@ -84,12 +85,12 @@ export function applyEdits(dr, f) {
 // What the dialog shows beside the frequency.
 export const bandText = (freqHz) => (freqHz ? bandOf(freqHz) || 'not a ham band' : '');
 
-// The station log entry. ADIF files FT8 as a mode of its own and FT4 as a submode of MFSK, as WSJT-X
-// does; the entry's time is the time off (ops.js toAdif: TIME_OFF), timeOn the time on.
+// The station log entry. ADIF files FT8, JT65 and JT9 as modes of their own and FT4 as a submode of
+// MFSK, as WSJT-X does; the entry's time is the time off (ops.js toAdif: TIME_OFF), timeOn the time on.
 export function logEntry(dr) {
-  const ft4 = dr.kind === 'ft4';
+  const kind = ['ft4', 'jt65', 'jt9'].includes(dr.kind) ? dr.kind : 'ft8';
   return {
-    dir: 'qso', kind: ft4 ? 'ft4' : 'ft8', ...(ft4 ? { adifMode: 'MFSK', adifSubmode: 'FT4' } : { adifMode: 'FT8' }),
+    dir: 'qso', kind, ...(kind === 'ft4' ? { adifMode: 'MFSK', adifSubmode: 'FT4' } : { adifMode: kind.toUpperCase() }),
     callsign: dr.callsign, grid: dr.grid, rstSent: dr.rstSent, rstRcvd: dr.rstRcvd,
     time: dr.timeOff, timeOn: dr.timeOn,
     name: [dr.opName, dr.grid || 'no grid', dr.rstSent && `sent ${dr.rstSent}`, dr.rstRcvd && `received ${dr.rstRcvd}`].filter(Boolean).join(', '),
