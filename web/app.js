@@ -12,11 +12,12 @@
 //   txActive(on)             our transmission starts or stops (ignore what the receiver hears meanwhile)
 //   activate(), deactivate() optional: the mode is switched to, or away from
 //   waterfallClick(hz)       optional: a click on the waterfall (FT8: TX there); marks with setWaterfallMarks() (audio.js)
-//   waterfallRowMs           optional: draw a waterfall row each this many ms (FT8: 150, so 2 periods fit) instead of every frame
+//   waterfallRowMs           optional: draw a waterfall row each this many ms (FT8: 150, so 2 periods fit; WSPR: 600,
+//                            one 2-minute slot) instead of every frame
 //
 // A mode can mark its own timing on the waterfall with markWaterfallRow(label) (audio.js): a line at
 // the next row, labelled at the left, which scrolls with the picture (FT8 and FT4: each period's
-// start, from their clock tick, labelled with its UTC time).
+// start, from their clock tick, labelled with its UTC time; WSPR: each slot's).
 //   txStatusId               optional: the element for the transmitter's status, for a mode that hides the Transmit panel
 //
 // A mode transmits with sendAudio() (transmit.js), logs with log() (log.js), keeps received files
@@ -39,8 +40,9 @@ import { ft8, ft4 } from './modes/ft8/index.js';
 import psk from './modes/psk/index.js';
 import rtty from './modes/rtty/index.js';
 import cw from './modes/cw/index.js';
+import wspr from './modes/wspr/index.js';
 
-const MODES = [easypal, ft8, ft4, psk, rtty, cw];
+const MODES = [easypal, ft8, ft4, wspr, psk, rtty, cw];
 for (const m of MODES) addLogLabels(m.logLabels);
 let mode = null;
 
