@@ -4,7 +4,8 @@ import {
   SAMPLE_RATE, DRM_RMS, pictureGrid, wfLevel, wfPicturePlan, waterfallPicturePcm, WF_PIC_RANGE_DB,
 } from '../ops.js';
 import {
-  plainFx, isPlain, colourPlain, geometryPlain, applyColour, colourTables, cropRect, orient, describeFx,
+  plainFx, isPlain, colourPlain, geometryPlain, sharpenPlain, applyColour, colourTables, cropRect, orient, describeFx,
+  sharpen, equalize,
 } from '../picture-effects.js';
 
 let failures = 0;
@@ -199,6 +200,89 @@ console.log('Effects: rotate, flip, crop');
     'geometry and colour are told apart');
   check(describeFx(plainFx()) === '' && describeFx({ ...plainFx(), contrast: 20, grey: true, rotate: 90, crop: { left: 5 } }) === 'contrast +20, greyscale, turned 90°, cropped',
     'a short description of what is on');
+}
+
+console.log('Effects: hue, equalization, sharpen');
+{
+  const fx = (o) => ({ ...plainFx(), ...o });
+  const px = (r, g, b) => new Uint8ClampedArray([r, g, b, 200]);
+  // A 16 x 12 picture of pseudo-random colours with a gradient, alpha varying.
+  const W = 16, H = 12;
+  const photo = new Uint8ClampedArray(W * H * 4);
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) >>> 24;
+  for (let i = 0; i < W * H; i++) photo.set([rnd(), (i * 3) & 255, rnd() >> 1, 100 + (i % 100)], i * 4);
+  const sane = (d) => d.every((v) => Number.isInteger(v) && v >= 0 && v <= 255);
+  const sameAlpha = (a, b) => a.every((v, i) => i % 4 !== 3 || v === b[i]);
+  check(isPlain(fx({ hue: 0, equalize: false, sharpen: 0 })) && colourPlain(fx({ hue: 360 })), 'hue 0 (or 360), no equalization, sharpen 0: plain');
+  check(!colourPlain(fx({ hue: 30 })) && !colourPlain(fx({ equalize: true })) && colourPlain(fx({ sharpen: 50 }))
+    && !sharpenPlain(fx({ sharpen: 50 })) && !isPlain(fx({ sharpen: 50 })), 'hue and equalization are colour changes; sharpen is its own');
+  // Neutral settings: byte-identical.
+  const id1 = Uint8ClampedArray.from(photo);
+  applyColour(id1, fx({ hue: 0, equalize: false }));
+  sharpen(id1, W, H, 0);
+  check(eq(id1, photo), 'neutral hue, equalization and sharpen: the bytes unchanged');
+
+  // Hue.
+  check(eq(applyColour(px(255, 0, 0), fx({ hue: 120 })), [0, 255, 0, 200]), 'hue +120: red becomes green');
+  check(eq(applyColour(px(255, 0, 0), fx({ hue: -120 })), [0, 0, 255, 200]), 'hue -120: red becomes blue');
+  check(eq(applyColour(px(0, 255, 0), fx({ hue: 120 })), [0, 0, 255, 200]), 'hue +120: green becomes blue');
+  check(eq(applyColour(px(255, 0, 0), fx({ hue: 180 })), [0, 255, 255, 200]) && eq(applyColour(px(255, 0, 0), fx({ hue: -180 })), [0, 255, 255, 200]),
+    'hue ±180: red becomes cyan');
+  check(eq(applyColour(px(200, 120, 40), fx({ hue: 60 })), [120, 200, 40, 200]), 'hue +60: orange turns yellow-green, value and saturation kept');
+  check(eq(applyColour(px(90, 90, 90), fx({ hue: 77 })), [90, 90, 90, 200]), 'hue: greys stay grey');
+  const round = applyColour(applyColour(Uint8ClampedArray.from(photo), fx({ hue: 100 })), fx({ hue: -100 }));
+  check(round.every((v, i) => Math.abs(v - photo[i]) <= 2) && sameAlpha(round, photo), 'hue +100 then -100: back within rounding, alpha kept');
+  check(sane(applyColour(Uint8ClampedArray.from(photo), fx({ hue: 33 }))), 'hue: whole numbers 0..255');
+
+  // Equalization: a low-contrast grey ramp spans 0..255, keeping its order.
+  const ramp = new Uint8ClampedArray(41 * 4);
+  for (let i = 0; i <= 40; i++) ramp.set([100 + i, 100 + i, 100 + i, 255], i * 4);
+  equalize(ramp);
+  const rv = Array.from({ length: 41 }, (_, i) => ramp[i * 4]);
+  check(rv[0] === 0 && rv[40] === 255 && rv.every((v, i) => i === 0 || v > rv[i - 1]) && rv.every((v, i) => ramp[i * 4 + 1] === v && ramp[i * 4 + 2] === v),
+    `equalization: a 100..140 grey ramp spans ${rv[0]}..${rv[40]}, still rising and grey`);
+  check(Math.abs(rv[20] - 128) <= 4, `equalization: the ramp's middle lands mid-grey (${rv[20]})`);
+  // Hue kept: a dim low-contrast picture of reds and blues.
+  const dim = new Uint8ClampedArray(8 * 4);
+  for (let i = 0; i < 8; i++) dim.set(i % 2 ? [40 + i * 4, 20 + i * 2, 20 + i * 2, 255] : [20 + i, 20 + i, 50 + i * 3, 255], i * 4);
+  const hueOf = (r, g, b) => { const v = Math.max(r, g, b), c = v - Math.min(r, g, b); return !c ? -1 : v === r ? ((g - b) / c + 6) % 6 : v === g ? (b - r) / c + 2 : (r - g) / c + 4; };
+  const dim2 = applyColour(Uint8ClampedArray.from(dim), fx({ equalize: true }));
+  let worst = 0;
+  for (let i = 0; i < 8; i++) {
+    const a = hueOf(dim[i * 4], dim[i * 4 + 1], dim[i * 4 + 2]), b = hueOf(dim2[i * 4], dim2[i * 4 + 1], dim2[i * 4 + 2]);
+    if (b < 0) continue;   // the darkest goes to black, which has no hue
+    worst = Math.max(worst, Math.min(Math.abs(a - b), 6 - Math.abs(a - b)) * 60);
+  }
+  const lumas = (d) => Array.from({ length: d.length / 4 }, (_, i) => 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]);
+  const l2 = lumas(dim2);
+  check(worst < 6 && dim2.filter((v, i) => i % 4 === 0 && v > 0).length >= 7, `equalization keeps each colour's hue (worst ${worst.toFixed(1)}°)`);
+  check(Math.max(...l2) - Math.min(...l2) > 200, `equalization: a dim picture now spans ${Math.min(...l2).toFixed(0)}..${Math.max(...l2).toFixed(0)} in lightness`);
+  const bright = equalize(new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 255, 255, 10, 10, 10, 255, 250, 250, 250, 255]));
+  check(sane(bright), `equalization: colours that would pass white are held in range (${Array.from(bright).join(' ')})`);
+  check(eq(equalize(new Uint8ClampedArray([70, 80, 90, 255, 70, 80, 90, 9])), [70, 80, 90, 255, 70, 80, 90, 9]), 'equalization: one flat colour is left alone');
+  const eqPhoto = applyColour(Uint8ClampedArray.from(photo), fx({ equalize: true }));
+  check(sane(eqPhoto) && sameAlpha(eqPhoto, photo), 'equalization: whole numbers 0..255, alpha kept');
+
+  // Sharpen: a flat area stays, an edge gets steeper.
+  const edge = (w, h) => {
+    const d = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d.set(x < w / 2 ? [80, 80, 80, 255] : [160, 160, 160, 255], (y * w + x) * 4);
+    return d;
+  };
+  const e = sharpen(edge(8, 4), 8, 4, 50);
+  const rowv = Array.from({ length: 8 }, (_, x) => e[(1 * 8 + x) * 4]);
+  check(eq(rowv.slice(0, 3), [80, 80, 80]) && eq(rowv.slice(5), [160, 160, 160]), `sharpen: flat areas unchanged (${rowv.join(' ')})`);
+  check(rowv[3] < 80 && rowv[4] > 160, `sharpen 50: the edge overshoots both ways, more contrast (${rowv[3]} | ${rowv[4]})`);
+  const e100 = sharpen(edge(8, 4), 8, 4, 100);
+  check(e100[3 * 4] < rowv[3] && e100[4 * 4] > rowv[4], 'sharpen 100 more than 50');
+  const flat = new Uint8ClampedArray(6 * 5 * 4).fill(123);
+  check(eq(sharpen(Uint8ClampedArray.from(flat), 6, 5, 100), flat), 'sharpen: a flat picture is unchanged');
+  const sp = sharpen(Uint8ClampedArray.from(photo), W, H, 100);
+  check(sane(sp) && sameAlpha(sp, photo) && !eq(sp, photo), 'sharpen 100 on a busy picture: whole numbers 0..255, alpha kept');
+  check(eq(sharpen(new Uint8ClampedArray([9, 8, 7, 6]), 1, 1, 100), [9, 8, 7, 6]), 'sharpen: a 1x1 picture');
+  check(sane(sharpen(applyColour(Uint8ClampedArray.from(photo), fx({ hue: -45, equalize: true, contrast: 30 })), W, H, 70)), 'all three with other effects: in range');
+  check(describeFx(fx({ hue: -30, equalize: true, sharpen: 40 })) === 'hue -30°, equalized, sharpen 40', 'described');
 }
 
 console.log(failures ? `${failures} FAILED` : 'all passed');
