@@ -3,7 +3,9 @@
 // timing on a fake clock, repeater/hybrid exclusivity, and the repeater answering a simulated
 // station. If the HamDRM modem has been built (modem/build-wasm/hamdrm.mjs, or the path given),
 // the exchange interrogate -> directory -> get goes through its encoder and decoder at 48 kHz.
-// Nothing is played: "sending" hands the audio to the other station's receiver.
+// Nothing is played: "sending" hands the audio to the other station's receiver. The picture beacon:
+// the card drawn, picture or text chosen as set, its airtime limit and timing, and the card sent
+// through the modem as a JPEG 2000 file and decoded back.
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -12,6 +14,9 @@ import {
   baseCall, offeredFiles, keepForRepeater, beaconDue, beaconMinutes, exclusive, stampOf,
 } from '../modes/easypal/repeater-format.js';
 import { RepeaterCore } from '../modes/easypal/repeater-core.js';
+import {
+  beaconCard, stampPicture, beaconPictureName, isBeaconPicture, beaconBytes, textWidth, CARD_WIDTH, CARD_HEIGHT,
+} from '../modes/easypal/repeater-card.js';
 import { decodeMessage, isMessageFile } from '../modes/easypal/messages-format.js';
 import { toAdif } from '../log-format.js';
 
@@ -114,7 +119,7 @@ console.log('Beacon timing and hybrid');
 
 // ---------------------------------------------------------------- a simulated repeater
 // A fake clock: sleep() moves it on at once.
-function station({ call, settings = {}, files = [], encode, send, sleep }) {
+function station({ call, settings = {}, files = [], encode, send, sleep, beaconPicture }) {
   const clock = { now: T0 };
   const s = {
     callsign: call, rptrOn: true, rptrMaxAgeDays: 7, rptrMaxMB: 10, rptrMaxFiles: 30, rptrMaxSeconds: 600,
@@ -128,7 +133,7 @@ function station({ call, settings = {}, files = [], encode, send, sleep }) {
     encode: encode || (async (bytes, name) => ({ pcm: new Int16Array(bytes.length * 10), seconds: bytes.length / 100, transportId: 1, opts: {} })),
     send: async (item) => { sent.push(item); return send ? send(item) : true; },
     transmitting: () => false, busy: () => busy, modeName: () => 'B/16-QAM/2.5 kHz',
-    save: (c) => Object.assign(s, c), log: (e) => logged.push(e),
+    save: (c) => Object.assign(s, c), log: (e) => logged.push(e), beaconPicture,
   });
   return { core, s, clock, logged, sent, setBusy: (b) => { busy = b; } };
 }
@@ -226,6 +231,89 @@ console.log('Beacon (fake clock)');
   check(!off.core.tick(), 'beacon off (the default): never');
 }
 
+console.log('Picture beacon: the card');
+{
+  const px = (img, x, y) => [...img.data.slice((y * img.width + x) * 4, (y * img.width + x) * 4 + 4)];
+  const img = beaconCard({ call: 'k1abc', date, files: 12 });
+  check(img.width === CARD_WIDTH && img.height === CARD_HEIGHT && img.data.length === 320 * 160 * 4, `a ${img.width}×${img.height} card`);
+  check(px(img, 2, 2).join() === '11,61,145,255' && px(img, 2, 150).join() === '244,241,232,255', 'a blue band over a light card, opaque');
+  let white = 0;
+  for (let y = 0; y < 60; y++) for (let x = 0; x < 320; x++) if (px(img, x, y)[0] === 255) white++;
+  check(white > 500, `the callsign drawn large in the band (${white} white pixels)`);
+  const other = beaconCard({ call: 'K1ABC', date, files: 3 });
+  check(img.data.some((v, i) => v !== other.data[i]), 'the file count shows on the card');
+  check(beaconCard({ call: 'K1ABC', date, files: 12 }).data.every((v, i) => v === img.data[i]), 'the same card for the same status');
+  check(textWidth('ASK: INTERROGATE / DIR', 2) <= 320 && beaconCard({ call: 'VE3ZZZ/MM', date, width: 320, height: 160 }).width === 320, 'its lines fit');
+  const pic = { data: new Uint8ClampedArray(200 * 100 * 4).fill(200), width: 200, height: 100 };
+  stampPicture(pic, { call: 'K1ABC', date });
+  check(px(pic, 1, 99).join() === '11,61,145,255' && px(pic, 1, 2).join() === '200,200,200,200', 'a chosen picture gets a band with the call at its foot');
+  check(beaconPictureName(date) === '261208120005-rptr-beacon.jp2' && isBeaconPicture(beaconPictureName(date)) && !isRepeaterName(beaconPictureName(date)),
+    'named <stamp>-rptr-beacon.jp2: a picture, not one of the text files');
+  check(!keepForRepeater(beaconPictureName(date), 'W1AW', {}) && keepForRepeater('261208120005-photo.jp2', 'W1AW', {}), 'another repeater\'s beacon picture is not kept to offer');
+  check(beaconBytes(3) === 3072 && beaconBytes(0.2) === 1024 && beaconBytes(99) === 8192 && beaconBytes('x') === 3072, 'size budget 1-8 KB, 3 by default');
+}
+
+console.log('Picture beacon: picture or text (fake clock)');
+{
+  const asked = [];
+  const fakePicture = (bytes = 3000) => async (info) => { asked.push(info); return { name: beaconPictureName(info.date), bytes: new Uint8Array(bytes).fill(7) }; };
+  const beacon = async (st) => { st.clock.now += 31 * 60000; check(st.core.tick(), '  (beacon due)'); await st.core.pump(); return st.sent.at(-1); };
+
+  let st = station({ call: 'K1ABC', settings: { rptrBeacon: true, rptrBeaconPic: 'text' }, beaconPicture: fakePicture() });
+  let item = await beacon(st);
+  check(item.kind === 'rptrbeacon' && item.fileName.endsWith('-rptr-status.txt') && !asked.length, 'set to text: the text status, no picture made');
+
+  st = station({ call: 'K1ABC', settings: { rptrBeacon: true, rptrBeaconPic: 'card' }, files: [reqFile('261208110000-photo.jp2', 1)], beaconPicture: fakePicture() });
+  item = await beacon(st);
+  check(item.kind === 'rptrbeacon' && isBeaconPicture(item.fileName) && item.bytes.length === 3000 && item.logName === 'picture beacon' && !item.callsign,
+    'set to a picture: the picture goes instead of the text, to everyone');
+  check(asked.at(-1).kind === 'card' && asked.at(-1).call === 'K1ABC' && asked.at(-1).files === 1 && asked.at(-1).date instanceof Date && st.clock.now - asked.at(-1).date.getTime() <= 4000,
+    'asked for the card with its call and the files it offers');
+  check(st.sent.length === 1 && st.core.beaconNote === null, 'one transmission, not picture and text');
+
+  st = station({ call: 'K1ABC', settings: { rptrBeacon: true, rptrBeaconPic: 'pictures' }, beaconPicture: async () => null });
+  item = await beacon(st);
+  check(item.fileName.endsWith('-rptr-status.txt') && st.core.beaconNote?.why === 'none', 'no pictures chosen: the text status, and why');
+  st = station({ call: 'K1ABC', settings: { rptrBeacon: true, rptrBeaconPic: 'card' }, beaconPicture: async () => { throw new Error('no encoder'); } });
+  item = await beacon(st);
+  check(item.fileName.endsWith('-rptr-status.txt') && st.core.beaconNote?.why === 'failed' && st.core.beaconNote.error === 'no encoder', 'the picture fails: the text status, and why');
+  st = station({ call: 'K1ABC', settings: { rptrBeacon: true, rptrBeaconPic: 'card' } });   // a station without a picture maker
+  item = await beacon(st);
+  check(item.fileName.endsWith('-rptr-status.txt'), 'no picture maker: the text status');
+
+  // The airtime limit: the fake encoder sends 100 bytes a second, so 3000 bytes take 30 s.
+  st = station({ call: 'K1ABC', settings: { rptrBeacon: true, rptrBeaconPic: 'card', rptrMaxSeconds: 20 }, beaconPicture: fakePicture(3000) });
+  item = await beacon(st);
+  check(item.fileName.endsWith('-rptr-status.txt') && st.core.beaconNote?.why === 'long' && st.core.beaconNote.seconds === 30 && st.core.beaconNote.limit === 20,
+    'over the airtime limit: the text status instead, and why');
+  st.s.rptrMaxSeconds = 30;
+  item = await beacon(st);
+  check(isBeaconPicture(item.fileName) && item.seconds === 30 && st.core.beaconNote === null, 'at the limit: the picture');
+
+  // Interval, clear channel, pause and resume: as for the text beacon.
+  st = station({ call: 'K1ABC', settings: { rptrBeacon: true, rptrBeaconPic: 'card', rptrBeaconMin: 20, rptrControl: 'W1AW' }, beaconPicture: fakePicture() });
+  st.core.restart();
+  st.clock.now += 19 * 60000;
+  check(!st.core.tick(), 'picture beacon: not before the interval');
+  st.clock.now += 60000;
+  st.setBusy(true);
+  check(!st.core.tick(), 'due, channel busy: waits');
+  st.setBusy(false);
+  check(st.core.tick(), 'channel clear: goes');
+  await st.core.pump();
+  check(isBeaconPicture(st.sent.at(-1).fileName), 'as a picture');
+  const before = st.sent.length;
+  await st.core.onRequest(req({ cmd: 'ctl', from: 'W1AW', control: 'pause' }));
+  await st.core.pump();
+  st.clock.now += 60 * 60000;
+  check(!st.core.tick() && st.sent.length === before + 1, 'paused by remote control: no beacon (only the answer to the pause)');
+  await st.core.onRequest(req({ cmd: 'ctl', from: 'W1AW', control: 'resume' }));
+  await st.core.pump();
+  check(st.core.tick(), 'resumed: the beacon again');
+  await st.core.pump();
+  check(isBeaconPicture(st.sent.at(-1).fileName), 'still a picture');
+}
+
 // ---------------------------------------------------------------- through the HamDRM modem
 const here = dirname(fileURLToPath(import.meta.url));
 const modPath = process.argv[2] || join(here, '../../modem/build-wasm/hamdrm.mjs');
@@ -281,6 +369,33 @@ if (!existsSync(modPath)) {
   check(f && f.name === picture.name && f.data.length === picture.data.length && f.data.every((b, i) => b === picture.data[i]) && f.callsign === 'K1ABC',
     `the file received byte-identical, from the repeater (in RS1; ${airtime.total.toFixed(1)} s of replies on air)`);
   check(rpt.sent.at(-1).transportId > 0 && rpt.sent.at(-1).opts.reedSolomon === 1, 'kept with its transport ID and mode, for a FIX');
+
+  console.log('The picture beacon through the HamDRM modem');
+  // As repeater.js makes it: the card, encoded to JPEG 2000 in the 3 KB budget.
+  const beaconPicture = async (info) => {
+    const img = beaconCard(info);
+    return { name: beaconPictureName(info.date), bytes: m.encodeJp2(img.data, img.width, img.height, beaconBytes(3)) };
+  };
+  const heardPics = [];
+  const bst = station({ call: 'K1ABC', settings: { rptrBeacon: true, rptrBeaconPic: 'card' }, files: [picture], encode, beaconPicture,
+    send: (item) => { heardPics.push(...hear(item.pcm)); return true; } });
+  bst.clock.now += 31 * 60000;
+  bst.core.tick();
+  await bst.core.pump();
+  const sentPic = bst.sent.at(-1), got = heardPics[0];
+  check(sentPic && isBeaconPicture(sentPic.fileName) && sentPic.bytes.length <= 3072 && sentPic.opts.reedSolomon === 0,
+    `the card encoded to ${sentPic?.bytes.length} bytes of JPEG 2000, sent without Reed-Solomon (${sentPic?.seconds.toFixed(1)} s on air in B/16-QAM/2.5 kHz)`);
+  check(sentPic.seconds < 45, 'a short transmission (under 45 s)');
+  check(got && got.name === sentPic.fileName && got.callsign === 'K1ABC' && got.data.length === sentPic.bytes.length && got.data.every((b, i) => b === sentPic.bytes[i]),
+    'decoded byte-identical by a listening station, from the repeater');
+  const back = got && m.decodeJp2(got.data);
+  check(back && back.width === CARD_WIDTH && back.height === CARD_HEIGHT, `and it is a ${back?.width}×${back?.height} picture`);
+  if (back) {
+    // The band's blue survives the compression.
+    const i = (5 * back.width + 5) * 4;
+    check(back.data[i + 2] > 110 && back.data[i] < 60, `the card's colours come through (${[...back.data.slice(i, i + 3)].join(',')})`);
+  }
+  check(!keepForRepeater(got.name, got.callsign, {}), 'a repeater hearing it does not keep it to offer');
 }
 
 console.log(failures ? `${failures} FAILED` : 'all passed');

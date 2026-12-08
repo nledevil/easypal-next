@@ -1339,6 +1339,27 @@
   "Transmitting {1}: {2} left ({3}% sent)": "Émission de {1} : {2} restant ({3} % envoyé)",
   "Web page updated without {3}: {1} picture on {2}.": "Page web mise à jour sans {3} : {1} image sur {2}.",
   "Web page updated without {3}: {1} pictures on {2}.": "Page web mise à jour sans {3} : {1} images sur {2}.",
-  "Not uploaded: {1}.": "Non envoyé : {1}."
+  "Not uploaded: {1}.": "Non envoyé : {1}.",
+  "Remove {1}": "Retirer {1}",
+  "{1}: a picture beacon (in the gallery)": "{1} : une balise image (dans la galerie)",
+  "No pictures chosen yet: the beacon sends its status as text.": "Aucune image choisie : la balise envoie son état en texte.",
+  "The text status takes about {1} s on air in {2}.": "L'état en texte prend environ {1} s d'émission en {2}.",
+  "The beacon picture: {1}×{2}, {3} KB, about {4} s on air in {5} (the text status: about {6} s).": "L'image de balise : {1}×{2}, {3} Ko, environ {4} s d'émission en {5} (l'état en texte : environ {6} s).",
+  "Longer than the longest send ({1} s): the text status goes instead.": "Plus long que l'émission la plus longue ({1} s) : l'état en texte part à la place.",
+  "Could not make the beacon picture: {1}": "Impossible de créer l'image de balise : {1}",
+  "Could not use that picture: {1}": "Impossible d'utiliser cette image : {1}",
+  ", picture beacon every {1} min": ", balise image toutes les {1} min",
+  "The last beacon was the text status: no pictures chosen for it.": "La dernière balise était l'état en texte : aucune image choisie.",
+  "The last beacon was the text status: its picture would take {1} s, over the {2} s limit.": "La dernière balise était l'état en texte : son image aurait pris {1} s, au-delà de la limite de {2} s.",
+  "The last beacon was the text status: the picture could not be made ({1}).": "La dernière balise était l'état en texte : l'image n'a pas pu être créée ({1}).",
+  "A picture beacon is a small JPEG 2000 picture sent instead of the text status, as EasyPal repeaters could send pictures. Any HamDRM station shows it in its gallery": "Une balise image est une petite image JPEG 2000 envoyée à la place de l'état en texte, comme les relais EasyPal pouvaient envoyer des images. Toute station HamDRM l'affiche dans sa galerie",
+  "Beacon sends": "La balise envoie",
+  "its status as text": "son état en texte",
+  "a picture: a card with its callsign": "une image : une carte avec son indicatif",
+  "a picture: my pictures, in turn": "une image : mes images, à tour de rôle",
+  "The beacon picture's size: a bigger picture looks better but takes longer on air": "La taille de l'image de balise : plus grande, elle est plus belle mais plus longue à émettre",
+  "Picture up to": "Image jusqu'à",
+  "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Images pour la balise, envoyées l'une après l'autre (4 au plus ; réduites à 320 pixels)",
+  "Add pictures…": "Ajouter des images…"
  }
 }

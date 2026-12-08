@@ -21,6 +21,8 @@
 // which we could not decode with confidence: they will not answer these requests, and ours will
 // not answer theirs. A directory named "repeaterdir.txt" without our lines is still shown as text.
 
+import { isBeaconPicture } from './repeater-card.js';
+
 export const VERSION = 1;
 export const COMMANDS = { ping: 'interrogate', dir: 'directory', get: 'file', ctl: 'remote control' };
 export const CONTROLS = ['pause', 'resume', 'beacon-off', 'beacon-on'];
@@ -170,10 +172,10 @@ export function offeredFiles(records, { maxAgeDays = 7, maxMB = 10, maxFiles = 3
   return out;
 }
 
-// Should a file just received be kept for the repeater? Not its own traffic, text messages or
-// BSRs, nor files from a station that may not use it.
+// Should a file just received be kept for the repeater? Not its own traffic (a repeater's beacon
+// picture included), text messages or BSRs, nor files from a station that may not use it.
 export const keepForRepeater = (name, callsign, opts) =>
-  !isRepeaterName(name) && !/\.chat$/i.test(name || '') && !/^x?bsr\.bin$/i.test(name || '') && !refusal(callsign, opts);
+  !isRepeaterName(name) && !isBeaconPicture(name) && !/\.chat$/i.test(name || '') && !/^x?bsr\.bin$/i.test(name || '') && !refusal(callsign, opts);
 
 // ---------------------------------------------------------------- beacon and hybrid
 export const beaconMinutes = (m) => Math.min(BEACON_MAX, Math.max(BEACON_MIN, Math.round(Number(m) || 30)));

@@ -1339,6 +1339,27 @@
   "Transmitting {1}: {2} left ({3}% sent)": "Transmitindo {1}: faltam {2} ({3}% enviado)",
   "Web page updated without {3}: {1} picture on {2}.": "Página web atualizada sem {3}: {1} imagem em {2}.",
   "Web page updated without {3}: {1} pictures on {2}.": "Página web atualizada sem {3}: {1} imagens em {2}.",
-  "Not uploaded: {1}.": "Não enviado: {1}."
+  "Not uploaded: {1}.": "Não enviado: {1}.",
+  "Remove {1}": "Remover {1}",
+  "{1}: a picture beacon (in the gallery)": "{1}: um beacon de imagem (na galeria)",
+  "No pictures chosen yet: the beacon sends its status as text.": "Ainda não há imagens escolhidas: o beacon envia o seu estado como texto.",
+  "The text status takes about {1} s on air in {2}.": "O estado em texto leva cerca de {1} s no ar em {2}.",
+  "The beacon picture: {1}×{2}, {3} KB, about {4} s on air in {5} (the text status: about {6} s).": "A imagem do beacon: {1}×{2}, {3} KB, cerca de {4} s no ar em {5} (o estado em texto: cerca de {6} s).",
+  "Longer than the longest send ({1} s): the text status goes instead.": "Mais longa do que o envio mais longo ({1} s): vai o estado em texto em vez dela.",
+  "Could not make the beacon picture: {1}": "Não foi possível criar a imagem do beacon: {1}",
+  "Could not use that picture: {1}": "Não é possível usar essa imagem: {1}",
+  ", picture beacon every {1} min": ", beacon de imagem a cada {1} min",
+  "The last beacon was the text status: no pictures chosen for it.": "O último beacon foi o estado em texto: não há imagens escolhidas para ele.",
+  "The last beacon was the text status: its picture would take {1} s, over the {2} s limit.": "O último beacon foi o estado em texto: a sua imagem levaria {1} s, acima do limite de {2} s.",
+  "The last beacon was the text status: the picture could not be made ({1}).": "O último beacon foi o estado em texto: não foi possível criar a imagem ({1}).",
+  "A picture beacon is a small JPEG 2000 picture sent instead of the text status, as EasyPal repeaters could send pictures. Any HamDRM station shows it in its gallery": "Um beacon de imagem é uma pequena imagem JPEG 2000 enviada em vez do estado em texto, tal como os repetidores EasyPal podiam enviar imagens. Qualquer estação HamDRM mostra-a na sua galeria",
+  "Beacon sends": "O beacon envia",
+  "its status as text": "o seu estado como texto",
+  "a picture: a card with its callsign": "uma imagem: um cartão com o seu indicativo",
+  "a picture: my pictures, in turn": "uma imagem: as minhas imagens, à vez",
+  "The beacon picture's size: a bigger picture looks better but takes longer on air": "O tamanho da imagem do beacon: uma imagem maior fica melhor, mas leva mais tempo no ar",
+  "Picture up to": "Imagem até",
+  "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Imagens para o beacon, enviadas uma após outra (no máximo 4; reduzidas a 320 píxeis)",
+  "Add pictures…": "Adicionar imagens…"
  }
 }

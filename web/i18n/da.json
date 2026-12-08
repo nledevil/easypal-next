@@ -1339,6 +1339,27 @@
   "Transmitting {1}: {2} left ({3}% sent)": "Sender {1}: {2} tilbage ({3}% sendt)",
   "Web page updated without {3}: {1} picture on {2}.": "Webside opdateret uden {3}: {1} billede på {2}.",
   "Web page updated without {3}: {1} pictures on {2}.": "Webside opdateret uden {3}: {1} billeder på {2}.",
-  "Not uploaded: {1}.": "Ikke uploadet: {1}."
+  "Not uploaded: {1}.": "Ikke uploadet: {1}.",
+  "Remove {1}": "Fjern {1}",
+  "{1}: a picture beacon (in the gallery)": "{1}: en billedfyr (i galleriet)",
+  "No pictures chosen yet: the beacon sends its status as text.": "Ingen billeder valgt endnu: fyret sender sin status som tekst.",
+  "The text status takes about {1} s on air in {2}.": "Tekststatussen tager omkring {1} s i luften i {2}.",
+  "The beacon picture: {1}×{2}, {3} KB, about {4} s on air in {5} (the text status: about {6} s).": "Fyrbilledet: {1}×{2}, {3} KB, omkring {4} s i luften i {5} (tekststatussen: omkring {6} s).",
+  "Longer than the longest send ({1} s): the text status goes instead.": "Længere end den længste udsendelse ({1} s): tekststatussen sendes i stedet.",
+  "Could not make the beacon picture: {1}": "Kunne ikke lave fyrbilledet: {1}",
+  "Could not use that picture: {1}": "Kan ikke bruge det billede: {1}",
+  ", picture beacon every {1} min": ", billedfyr hvert {1}. min",
+  "The last beacon was the text status: no pictures chosen for it.": "Det sidste fyr var tekststatussen: ingen billeder valgt til det.",
+  "The last beacon was the text status: its picture would take {1} s, over the {2} s limit.": "Det sidste fyr var tekststatussen: billedet ville tage {1} s, over grænsen på {2} s.",
+  "The last beacon was the text status: the picture could not be made ({1}).": "Det sidste fyr var tekststatussen: billedet kunne ikke laves ({1}).",
+  "A picture beacon is a small JPEG 2000 picture sent instead of the text status, as EasyPal repeaters could send pictures. Any HamDRM station shows it in its gallery": "Et billedfyr er et lille JPEG 2000-billede, der sendes i stedet for tekststatussen, ligesom EasyPal-repeatere kunne sende billeder. Enhver HamDRM-station viser det i sit galleri",
+  "Beacon sends": "Fyret sender",
+  "its status as text": "sin status som tekst",
+  "a picture: a card with its callsign": "et billede: et kort med dets kaldesignal",
+  "a picture: my pictures, in turn": "et billede: mine billeder, på skift",
+  "The beacon picture's size: a bigger picture looks better but takes longer on air": "Fyrbilledets størrelse: et større billede ser bedre ud, men tager længere tid i luften",
+  "Picture up to": "Billede op til",
+  "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Billeder til fyret, sendt ét ad gangen (højst 4; skaleret til 320 pixels)",
+  "Add pictures…": "Tilføj billeder…"
  }
 }

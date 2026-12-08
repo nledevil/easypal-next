@@ -1339,6 +1339,27 @@
   "Transmitting {1}: {2} left ({3}% sent)": "Передача {1}: осталось {2} (отправлено {3}%)",
   "Web page updated without {3}: {1} picture on {2}.": "Страница обновлена без {3}: {1} {1|one=изображение|few=изображения|many=изображений|other=изображения} на {2}.",
   "Web page updated without {3}: {1} pictures on {2}.": "Страница обновлена без {3}: {1} {1|one=изображение|few=изображения|many=изображений|other=изображения} на {2}.",
-  "Not uploaded: {1}.": "Не загружено: {1}."
+  "Not uploaded: {1}.": "Не загружено: {1}.",
+  "Remove {1}": "Убрать {1}",
+  "{1}: a picture beacon (in the gallery)": "{1}: маяк-картинка (в галерее)",
+  "No pictures chosen yet: the beacon sends its status as text.": "Картинки ещё не выбраны: маяк передаёт своё состояние текстом.",
+  "The text status takes about {1} s on air in {2}.": "Текстовое состояние занимает около {1} с в эфире в {2}.",
+  "The beacon picture: {1}×{2}, {3} KB, about {4} s on air in {5} (the text status: about {6} s).": "Картинка маяка: {1}×{2}, {3} КБ, около {4} с в эфире в {5} (текстовое состояние: около {6} с).",
+  "Longer than the longest send ({1} s): the text status goes instead.": "Дольше самой длинной передачи ({1} с): вместо неё уходит текстовое состояние.",
+  "Could not make the beacon picture: {1}": "Не удалось создать картинку маяка: {1}",
+  "Could not use that picture: {1}": "Нельзя использовать эту картинку: {1}",
+  ", picture beacon every {1} min": ", маяк-картинка каждые {1} мин",
+  "The last beacon was the text status: no pictures chosen for it.": "Последний маяк был текстовым состоянием: картинки для него не выбраны.",
+  "The last beacon was the text status: its picture would take {1} s, over the {2} s limit.": "Последний маяк был текстовым состоянием: его картинка заняла бы {1} с, больше предела {2} с.",
+  "The last beacon was the text status: the picture could not be made ({1}).": "Последний маяк был текстовым состоянием: картинку не удалось создать ({1}).",
+  "A picture beacon is a small JPEG 2000 picture sent instead of the text status, as EasyPal repeaters could send pictures. Any HamDRM station shows it in its gallery": "Маяк-картинка — это небольшое изображение JPEG 2000, передаваемое вместо текстового состояния, как умели передавать картинки ретрансляторы EasyPal. Любая станция HamDRM покажет его в своей галерее",
+  "Beacon sends": "Маяк передаёт",
+  "its status as text": "своё состояние текстом",
+  "a picture: a card with its callsign": "картинку: карточку со своим позывным",
+  "a picture: my pictures, in turn": "картинку: мои картинки, по очереди",
+  "The beacon picture's size: a bigger picture looks better but takes longer on air": "Размер картинки маяка: бо́льшая картинка выглядит лучше, но дольше идёт в эфире",
+  "Picture up to": "Картинка до",
+  "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Картинки для маяка, передаются по одной (не более 4; уменьшаются до 320 пикселей)",
+  "Add pictures…": "Добавить картинки…"
  }
 }
