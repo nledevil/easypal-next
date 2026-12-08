@@ -1448,6 +1448,7 @@
   "Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call": "今すぐアバターを送信（fldigi のアバター欄と同じ）：THOR 局はあなたのコールサインの横に表示します",
   "Send avatar": "アバターを送信",
   "Submode": "サブモード",
-  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "WSJT-X と同じ JT65 のサブモード：HF では A。B と C はトーン間隔を 2 倍・4 倍に広げ（幅 355 Hz・711 Hz）、VHF 以上向けで、ドリフトにより強くなります。両局が同じものを使う必要があります。"
+  "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "WSJT-X と同じ JT65 のサブモード：HF では A。B と C はトーン間隔を 2 倍・4 倍に広げ（幅 355 Hz・711 Hz）、VHF 以上向けで、ドリフトにより強くなります。両局が同じものを使う必要があります。",
+  "Enlarge the picture": "画像を拡大"
  }
 }

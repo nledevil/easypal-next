@@ -198,7 +198,7 @@ The page is a **shell** with the digital **modes** plugged in. The shell handles
 The shell:
 
 - `app.js`, `index.html`, `style.css`: the page, and start-up: it plugs in the modes, then About and offline/install.
-- `ui.js`: small helpers (`$`, status lines, times, the header pill; `quietStatus`, `keyActivates`, `disableLink` for screen readers and the keyboard).
+- `ui.js`: small helpers (`$`, status lines, times, the header pill; `quietStatus`, `keyActivates`, `disableLink`, `enlargeable` for screen readers and the keyboard).
 - `audio.js`: the audio context and output device, live input from the sound card (handed to the active mode), the waterfall (with its gain, zero and auto level, the marks a mode sets with `setWaterfallMarks()`, and the labelled lines it draws with `markWaterfallRow(label)`), the channel monitor, and WAV and audio-file helpers.
 - `transmit.js`: `sendAudio()`: PTT, wait while busy, CW ID and waterfall text around a transmission, more audio as it plays (`item.more`, the keyboard modes' streaming), logging it; also Tune, CW ID and waterfall text on their own. Buttons with class `needs-tx` are disabled during a transmission, and modes hear about it with `onTxChange()`.
 - `log.js`: the station log, its exports, and the words for each kind of entry (`addLogLabels()`, from each mode). `log-format.js`: which entries are log records (`loggable`), the ADIF and CSV export, and `bandOf` (no browser APIs; `node web/test/log-format.test.mjs` checks the ADIF fields and lengths, FT8 and FT4 QSOs, CSV quoting and the band lookup).

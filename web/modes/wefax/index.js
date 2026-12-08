@@ -133,7 +133,7 @@ function onFax(m) {
   $('wefax-level').value = Math.max(0, Math.min(100, m.metric));
   $('wefax-manual').classList.toggle('active', !!m.manual);
   $('wefax-manual').setAttribute('aria-pressed', !!m.manual);
-  $('wefax-align').textContent = m.center;
+  if ($('wefax-align').textContent !== String(m.center)) $('wefax-align').textContent = m.center;   // polite: read when it moves, not on every update
   $('wefax-skip-apt').disabled = m.state !== 'APT start' || m.manual;
   $('wefax-skip-phasing').disabled = m.state !== 'Rx  Phasing';
   showMarks();

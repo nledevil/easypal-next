@@ -85,6 +85,9 @@ function activate(m) {
   setTransmitMode(m);
   setRsidMode(m);
   for (const el of document.querySelectorAll('[data-mode]')) el.hidden = !el.dataset.mode.split(' ').includes(m.id);
+  // The tabs and their panel: one <main> whose parts change with the mode (a part can belong to
+  // several modes, so there is no panel per tab), named by the selected tab.
+  $('mode-view').setAttribute('aria-labelledby', `mode-tab-${m.id}`);
   for (const b of $('mode-tabs').children) {
     b.setAttribute('aria-selected', b.dataset.id === m.id);
     b.tabIndex = b.dataset.id === m.id ? 0 : -1;   // one tab stop: the arrows move between the tabs
@@ -104,6 +107,8 @@ for (const m of MODES) {
   const b = document.createElement('button');
   b.type = 'button';
   b.role = 'tab';
+  b.id = `mode-tab-${m.id}`;
+  b.setAttribute('aria-controls', 'mode-view');
   b.dataset.id = m.id;
   b.textContent = m.name;
   b.title = m.title;
