@@ -175,6 +175,9 @@ function initPicker() {
   sel.onchange = () => { save({ language: sel.value }); setLanguage(pick(sel.value)); showLanguageStatus(''); };
   const file = document.getElementById('language-file');
   if (file) file.onchange = () => { if (file.files[0]) loadUserFile(file.files[0]); file.value = ''; };
+  // Its label is the button (the input is hidden): Enter and Space open the file picker too.
+  const pickFile = file?.closest('label');
+  if (pickFile) pickFile.addEventListener('keydown', (e) => { if (e.target === pickFile && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); file.click(); } });
   const exp = document.getElementById('language-export');
   if (exp) exp.onclick = exportTemplate;
 }

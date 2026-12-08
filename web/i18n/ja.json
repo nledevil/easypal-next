@@ -1416,6 +1416,12 @@
   "The beacon picture's size: a bigger picture looks better but takes longer on air": "ビーコン画像のサイズ: 大きいほどきれいですが、送信に時間がかかります",
   "Picture up to": "画像の上限",
   "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "ビーコン用の画像。順番に送ります（最大 4 枚、320 ピクセルに縮小）",
-  "Add pictures…": "画像を追加…"
+  "Add pictures…": "画像を追加…",
+  "Left and right arrows tune by 10 Hz, with Shift by 100 Hz.": "左右の矢印キーで10 Hzずつ、Shiftを押しながらで100 Hzずつ同調します。",
+  "Start tones, seconds": "開始トーン、秒",
+  "Morse speed, WPM": "モールス速度、WPM",
+  "Waterfall text": "ウォーターフォールの文字",
+  "Beacon every, minutes": "ビーコン間隔、分",
+  "Beacon preview": "ビーコンのプレビュー"
  }
 }

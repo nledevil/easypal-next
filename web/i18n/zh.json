@@ -1416,6 +1416,12 @@
   "The beacon picture's size: a bigger picture looks better but takes longer on air": "信标图片的大小：图片越大越清晰，但发射时间越长",
   "Picture up to": "图片最大",
   "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "用于信标的图片，逐张发送（最多 4 张；缩放到 320 像素）",
-  "Add pictures…": "添加图片…"
+  "Add pictures…": "添加图片…",
+  "Left and right arrows tune by 10 Hz, with Shift by 100 Hz.": "左右方向键以 10 Hz 为步进调谐，按住 Shift 以 100 Hz 为步进。",
+  "Start tones, seconds": "起始音，秒",
+  "Morse speed, WPM": "莫尔斯速度，WPM",
+  "Waterfall text": "瀑布图文字",
+  "Beacon every, minutes": "信标间隔，分钟",
+  "Beacon preview": "信标预览"
  }
 }

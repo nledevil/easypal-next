@@ -25,8 +25,8 @@
     <div class="row">
       <button id="station-call" type="button" class="pill" title="Station setup: callsign, grid, audio, radio">No callsign set</button>
       <span id="radio-freq" class="pill" hidden></span>
-      <span id="tx-state" class="pill">RX</span>
-      <div id="modem-state" class="pill">Loading modem…</div>
+      <span id="tx-state" class="pill" role="status">RX</span>
+      <div id="modem-state" class="pill" role="status">Loading modem…</div>
       <span id="offline-state" class="pill" hidden title="No network: running from the copy saved on this device. Everything works except hybrid mode.">Offline</span>
       <button id="setup-open" type="button" class="secondary" title="Station setup: callsign, grid, sound card, radio control (CAT and PTT), hybrid server"><span aria-hidden="true">⚙</span> Setup</button>
       <details id="help-menu" class="help-menu">
@@ -55,9 +55,9 @@
           <label title="Waterfall zero (WSJT-X's Zero): to the right the whole waterfall is brighter, to the left darker. Set it so the band noise is a dark blue.">Zero <input type="range" min="-40" max="40" step="1" data-setting="wfZero"></label>
           <label title="Start the colours at the band noise this computer measures, so the waterfall looks the same however loud the radio's audio is. Gain and Zero still adjust it." class="inline"><input type="checkbox" data-setting="wfAuto"> Auto</label>
         </span>
-        <span id="rx-status" class="status grow"></span>
+        <span id="rx-status" class="status grow" aria-live="polite"></span>
       </div>
-      <div class="wf-wrap"><canvas id="waterfall" width="1024" height="200" aria-label="Waterfall, 0 to 3 kHz"></canvas><div id="wf-rows" class="wf-rows"></div><div id="wf-marks" class="wf-marks"></div><div id="rsid-note" class="row rsid-note" role="status" hidden></div></div>
+      <div class="wf-wrap"><canvas id="waterfall" width="1024" height="200" aria-label="Waterfall, 0 to 3 kHz" aria-describedby="wf-keys"></canvas><span id="wf-keys" hidden>Left and right arrows tune by 10 Hz, with Shift by 100 Hz.</span><div id="wf-rows" class="wf-rows"></div><div id="wf-marks" class="wf-marks"></div><div id="rsid-note" class="row rsid-note" role="status" hidden></div></div>
       <div class="scale"><span>0</span><span>500</span><span>1000</span><span>1500</span><span>2000</span><span>2500</span><span>3000 Hz</span></div>
       <div data-mode="easypal">
       <div id="rx-now" class="rx-now" hidden>
@@ -71,7 +71,7 @@
       <div class="row">
         <label title="Decode a recording (WAV or other audio) instead of the live sound card" class="inline">Decode a recording <input id="wav-file" type="file" accept="audio/*,.wav"></label>
         <button id="replay-rx" class="secondary" disabled title="Decode the last reception again from its recorded audio (EasyPal's Replay RX). The page keeps the audio of the last reception heard while listening.">Replay RX</button>
-        <a id="save-rx" class="button secondary" hidden title="Save the audio of the last reception as a WAV file, for a bug report or to decode elsewhere">Save last RX as WAV</a>
+        <a id="save-rx" class="button secondary" role="button" tabindex="0" hidden title="Save the audio of the last reception as a WAV file, for a bug report or to decode elsewhere">Save last RX as WAV</a>
         <span class="grow"></span>
         <button title="Files received in part: ask the sender for only the missing segments (a BSR); they answer with a FIX" id="bsr-show" class="secondary">Ask for missing parts (BSR)…</button>
       </div>
@@ -86,7 +86,7 @@
         <span id="ft8-clock" class="meter" title="UTC by this computer's clock, with the correction below">--:--:--</span>
         <progress id="ft8-slot" max="15" value="0" title="Where we are in the period"></progress>
         <span id="ft8-idle" class="ft8-idle" hidden>Not listening: start listening to decode. <button title="Open the sound card input and decode every period" id="ft8-listen" class="secondary">Start listening</button></span>
-        <span id="ft8-status" class="status grow"></span>
+        <span id="ft8-status" class="status grow" aria-live="polite"></span>
       </div>
       <div class="ft8-cols">
         <div class="ft8-activity">
@@ -121,7 +121,7 @@
           </div>
           <div class="row"><button id="ft8-log" class="secondary" title="Log the QSO with the station in the DX call box now: opens the Log QSO dialog to check it first">Log QSO</button>
             <label class="inline" title="When a QSO ends, open the Log QSO dialog to check and correct it before it goes in the log (WSJT-X's &quot;Prompt me to log QSO&quot;). Off: QSOs are logged as they end."><input type="checkbox" data-setting="ft8LogPrompt"> Confirm before logging</label></div>
-          <p id="ft8-tx-status" class="status"></p>
+          <p id="ft8-tx-status" class="status" aria-live="polite"></p>
           <p id="ft8-tx-note" class="hint"></p>
         </div>
       </div>
@@ -141,7 +141,7 @@
       <div class="row">
         <h2 data-part="title"></h2>
         <span data-part="idle" class="kbd-idle" hidden>Not listening: start listening to decode. <button type="button" data-part="listen" class="secondary" title="Open the sound card input and decode at the frequency set">Start listening</button></span>
-        <span data-part="status" class="status grow"></span>
+        <span data-part="status" class="status grow" aria-live="polite"></span>
         <span class="kbd-rsid" title="RSID, fldigi's mode identifier: a short burst of tones before an over that names its mode. Station setup has more."><label class="inline" title="RxID: watch the whole passband for RSIDs; when one is heard, a notice above the waterfall offers to switch to its mode and frequency"><input type="checkbox" data-setting="rsidRx"> RxID</label>
           <label class="inline" title="TxID: start each over with the RSID for this mode and submode (1.4 s, or 3.2 s for the newer modes), so fldigi stations can find and follow you"><input type="checkbox" data-setting="rsidTx"> TxID</label></span>
       </div>
@@ -150,7 +150,7 @@
         <div class="kbd-main">
           <div class="row"><h3>Received</h3><span data-part="rx-hint" class="hint grow">Your own text shows in red as it goes out. Click a callsign to put it in the Call box.</span>
             <button type="button" data-part="rx-clear" class="secondary" title="Empty the received text">Clear</button></div>
-          <div data-part="rx" class="kbd-rx" role="log" aria-live="polite" aria-label="Received text" tabindex="0" title="The text decoded at the receive frequency, and what you send, in red. Click a callsign to put it in the Call box."></div>
+          <div data-part="rx" class="kbd-rx" role="log" aria-live="off" aria-label="Received text" tabindex="0" title="The text decoded at the receive frequency, and what you send, in red. Click a callsign to put it in the Call box."></div>
           <textarea data-part="tx" class="kbd-tx" rows="3" spellcheck="false" autocomplete="off" autocapitalize="characters" aria-label="Text to send" placeholder="Type here, then Send (Ctrl+Enter). Keep typing while it sends." title="Type ahead what you want to send, then Send. While it goes out, what you type goes out in the same over; each word leaves this box as it goes to the transmitter. It ends a few seconds after the box runs empty, or press End."></textarea>
           <div class="row">
             <button type="button" data-part="send">Send</button>
@@ -161,7 +161,7 @@
             <button type="button" data-part="callde" class="secondary kbd-callde">Call de me</button>
             <button type="button" data-part="tune" class="secondary needs-tx" title="A steady 1500 Hz tone, to set the TX level">Tune</button>
           </div>
-          <p data-part="tx-status" class="status"></p>
+          <p data-part="tx-status" class="status" aria-live="polite"></p>
         </div>
         <div class="kbd-qso">
           <h3>QSO</h3>
@@ -204,7 +204,7 @@
         <label class="inline" title="The receive filter's width around the frequency: narrower rejects nearby signals and noise, wider is easier to tune">Bandwidth <select data-setting="cwBandwidth" data-number id="cw-bw"><option value="50">50 Hz</option><option value="100">100 Hz</option><option value="150">150 Hz</option><option value="250">250 Hz</option><option value="400">400 Hz</option><option value="600">600 Hz</option></select></label>
         <label class="inline" title="Matched filter (fldigi's): the bandwidth follows the speed, twice the WPM in Hz, the best for a steady signal"><input type="checkbox" data-setting="cwMatched"> Matched</label>
         <label class="inline" title="Where the CW is in the audio, Hz: you receive and transmit here. Click a signal on the waterfall to set it.">Frequency <input type="number" min="200" max="3000" step="1" data-setting="cwFreq" data-number class="small"> Hz</label>
-        <label class="inline cw-sql" title="Squelch: when ticked, nothing is printed unless the signal's quality (the level bar) is above the slider. Stops the decoder printing noise between signals."><input type="checkbox" data-setting="cwSquelchOn"> Squelch <input type="range" min="0" max="100" step="1" data-setting="cwSquelch"></label>
+        <label class="inline cw-sql" title="Squelch: when ticked, nothing is printed unless the signal's quality (the level bar) is above the slider. Stops the decoder printing noise between signals."><input type="checkbox" data-setting="cwSquelchOn"> Squelch <input type="range" min="0" max="100" step="1" data-setting="cwSquelch" aria-label="Squelch level"></label>
         <span class="meter cw-level" title="Signal quality at the frequency (fldigi's metric, 0 to 100, from the signal over the noise). The mark is the squelch level.">Signal <span class="cw-bar"><span id="cw-level"></span><span id="cw-sql-mark"></span></span></span>
       </div>
     </section>
@@ -217,7 +217,7 @@
         <label class="inline" title="Mark below space instead of above: try it when a strong signal prints nonsense (a station on LSB, or a radio in reverse)"><input type="checkbox" data-setting="rttyReverse"> Reverse</label>
         <label class="inline" title="The audio frequency midway between mark and space, where you listen and transmit. Click a signal on the waterfall to set it.">Centre <span class="inline-input"><input type="number" min="200" max="3000" step="1" data-setting="rttyFreq" data-number class="small"> Hz</span></label>
         <label class="inline" title="Automatic frequency control: the receiver follows a signal that drifts or that you clicked a little off (within about 20 Hz). Transmitting stays at the centre set here."><input type="checkbox" data-setting="rttyAfc"> AFC</label>
-        <label class="inline" title="Print nothing while the signal metric is under the level, so noise doesn't fill the screen with letters. Noise alone reads about 3; turn it down for weak signals."><input type="checkbox" data-setting="rttySquelch"> Squelch <input type="range" min="0" max="60" step="1" data-setting="rttySquelchLevel" class="rtty-sql" title="Squelch level: the signal metric below which nothing prints (0 to 60)"></label>
+        <label class="inline" title="Print nothing while the signal metric is under the level, so noise doesn't fill the screen with letters. Noise alone reads about 3; turn it down for weak signals."><input type="checkbox" data-setting="rttySquelch"> Squelch <input type="range" min="0" max="60" step="1" data-setting="rttySquelchLevel" aria-label="Squelch level" class="rtty-sql" title="Squelch level: the signal metric below which nothing prints (0 to 60)"></label>
         <label class="inline" title="Unshift on space: after a space, read letters again even without a LTRS code, as most RTTY programs do. Turn it off if figures after a space come out as letters."><input type="checkbox" data-setting="rttyUsos"> USOS</label>
         <span class="meter" title="Signal metric (fldigi's): how strongly an RTTY signal stands out at the receiver's frequency, 0 to 100">Signal <meter id="rtty-level" class="rtty-level" min="0" max="100" low="10" high="40" optimum="100" value="0"></meter></span>
         <span class="meter" title="Signal to noise at the receiver's frequency, as fldigi's status bar shows it">s/n <b id="rtty-snr">–</b> dB</span>
@@ -232,7 +232,7 @@
         <label class="inline" title="The audio frequency you listen and transmit on: the middle of the tones (fldigi's). Click a signal on the waterfall to set it; it must be within about half a tone spacing of the signal (8 Hz in MFSK16), and the AFC follows from there.">Frequency <span class="inline-input"><input type="number" min="200" max="3000" step="1" data-setting="mfskFreq" data-number class="small"> Hz</span></label>
         <label class="inline" title="Tones descending instead of ascending: try it when a strong signal prints nothing (a station on LSB, or a radio in reverse)"><input type="checkbox" data-setting="mfskReverse"> Reverse</label>
         <label class="inline" title="Automatic frequency control: the receiver follows a signal that drifts, or that you clicked a little off (within a quarter of a tone spacing, 4 Hz in MFSK16). Transmitting stays at the frequency set here."><input type="checkbox" data-setting="mfskAfc"> AFC</label>
-        <label class="inline" title="Print nothing while the signal metric is under the level, so noise doesn't fill the screen. Noise alone reads up to about 18 (MFSK31: 45); turn it down for the weakest signals and the L modes."><input type="checkbox" data-setting="mfskSquelch"> Squelch <input type="range" min="0" max="60" step="1" data-setting="mfskSquelchLevel" class="mfsk-sql" title="Squelch level: the signal metric below which nothing prints (0 to 60)"></label>
+        <label class="inline" title="Print nothing while the signal metric is under the level, so noise doesn't fill the screen. Noise alone reads up to about 18 (MFSK31: 45); turn it down for the weakest signals and the L modes."><input type="checkbox" data-setting="mfskSquelch"> Squelch <input type="range" min="0" max="60" step="1" data-setting="mfskSquelchLevel" aria-label="Squelch level" class="mfsk-sql" title="Squelch level: the signal metric below which nothing prints (0 to 60)"></label>
         <span class="meter" title="Signal metric (fldigi's): how sure the error correction is, 0 to 100">Signal <meter id="mfsk-level" class="mfsk-level" min="0" max="100" low="20" high="50" optimum="100" value="0"></meter></span>
         <span class="meter" title="Signal to noise, as fldigi's status bar shows it">s/n <b id="mfsk-snr">–</b> dB</span>
         <span id="mfsk-afc-hz" class="meter" title="How far the AFC has moved the receiver from your frequency to follow the signal"></span>
@@ -245,7 +245,7 @@
         <label class="inline" title="Tones and bandwidth, which both stations must share. Olivia 8/250 is the usual one; more tones and bandwidth (32/1000) for poor paths. Contestia sends twice as fast, capitals only, a few dB less sensitive.">Mode <select data-setting="oliviaSubmode"><optgroup label="Olivia"><option value="olivia-8-250">Olivia 8/250</option><option value="olivia-8-500">Olivia 8/500</option><option value="olivia-16-500">Olivia 16/500</option><option value="olivia-32-1000">Olivia 32/1000</option><option value="olivia-4-250">Olivia 4/250</option><option value="olivia-8-1000">Olivia 8/1000</option><option value="olivia-4-125">Olivia 4/125</option><option value="olivia-16-1000">Olivia 16/1000</option></optgroup><optgroup label="Contestia"><option value="contestia-4-250">Contestia 4/250</option><option value="contestia-8-250">Contestia 8/250</option><option value="contestia-4-500">Contestia 4/500</option><option value="contestia-8-500">Contestia 8/500</option><option value="contestia-16-500">Contestia 16/500</option><option value="contestia-8-1000">Contestia 8/1000</option><option value="contestia-16-1000">Contestia 16/1000</option><option value="contestia-32-1000">Contestia 32/1000</option></optgroup></select></label>
         <label class="inline" title="The audio frequency you listen and transmit on, about the middle of the tones. Click a signal on the waterfall to set it; the receiver finds a signal within 4 tone spacings of it by itself.">Frequency <span class="inline-input"><input type="number" min="200" max="3000" step="1" data-setting="oliviaFreq" data-number class="small"> Hz</span></label>
         <label class="inline" title="Tones descending instead of ascending: try it when a strong signal prints nothing (a station on LSB, or a radio in reverse)"><input type="checkbox" data-setting="oliviaReverse"> Reverse</label>
-        <label class="inline" title="Print only what the decoder is sure of, so noise doesn't print junk between overs. Turn it down (or off) for the weakest signals."><input type="checkbox" data-setting="oliviaSquelch"> Squelch <input type="range" min="0" max="50" step="1" data-setting="oliviaSquelchLevel" class="olivia-sql" title="Squelch level, 0 to 50 (fldigi's slider): the decoder prints when its S/N is over level / 5 + 3"></label>
+        <label class="inline" title="Print only what the decoder is sure of, so noise doesn't print junk between overs. Turn it down (or off) for the weakest signals."><input type="checkbox" data-setting="oliviaSquelch"> Squelch <input type="range" min="0" max="50" step="1" data-setting="oliviaSquelchLevel" aria-label="Squelch level" class="olivia-sql" title="Squelch level, 0 to 50 (fldigi's slider): the decoder prints when its S/N is over level / 5 + 3"></label>
         <span class="meter" title="Signal metric: the decoder's S/N, 0 to 100. Noise alone reads 0 to 3.">Signal <meter id="olivia-level" class="olivia-level" min="0" max="100" low="10" high="40" optimum="100" value="0"></meter></span>
         <span class="meter" title="Signal to noise, as fldigi's status bar shows it, updated as characters print">s/n <b id="olivia-snr">–</b> dB</span>
         <span class="meter" title="How far the signal is from your frequency, as the receiver found it (fldigi's f/o)">Offset <b id="olivia-offset">–</b> Hz</span>
@@ -259,7 +259,7 @@
         <label class="inline" title="The audio frequency you listen and transmit on, the middle of the tones (as fldigi shows it). Click a signal on the waterfall to set it; a signal within a tone or two of it copies.">Frequency <span class="inline-input"><input type="number" min="200" max="3000" step="1" data-setting="thorFreq" data-number class="small"> Hz</span></label>
         <label class="inline" title="Tones descending instead of ascending: try it when a strong signal prints nothing (a station on LSB, or a radio in reverse)"><input type="checkbox" data-setting="thorReverse"> Reverse</label>
         <label class="inline" id="thor-fec-label" title="DominoEX with MultiPSK's error correction (fldigi's &quot;MultiPSK-compatible FEC&quot;): slower, and both stations must have it on. Off is plain DominoEX, as most stations send."><input type="checkbox" data-setting="thorFec"> FEC</label>
-        <label class="inline" title="Print only while the signal is over the level, so noise doesn't print junk between overs. Turn it down (or off) for the weakest signals."><input type="checkbox" data-setting="thorSquelch"> Squelch <input type="range" min="0" max="100" step="1" data-setting="thorSquelchLevel" id="thor-sql-thor" class="thor-sql" title="THOR's squelch level, 0 to 100 (fldigi's slider), against the signal metric: noise alone reads up to about 27"><input type="range" min="0" max="100" step="1" data-setting="dominoexSquelchLevel" id="thor-sql-dominoex" class="thor-sql" title="DominoEX's squelch level, 0 to 100 (fldigi's slider), against the signal metric: noise alone reads mostly 0 with spikes, and a new signal reads low for a few seconds while the receiver finds its timing" hidden></label>
+        <label class="inline" title="Print only while the signal is over the level, so noise doesn't print junk between overs. Turn it down (or off) for the weakest signals."><input type="checkbox" data-setting="thorSquelch"> Squelch <input type="range" min="0" max="100" step="1" data-setting="thorSquelchLevel" aria-label="Squelch level" id="thor-sql-thor" class="thor-sql" title="THOR's squelch level, 0 to 100 (fldigi's slider), against the signal metric: noise alone reads up to about 27"><input type="range" min="0" max="100" step="1" data-setting="dominoexSquelchLevel" aria-label="Squelch level" id="thor-sql-dominoex" class="thor-sql" title="DominoEX's squelch level, 0 to 100 (fldigi's slider), against the signal metric: noise alone reads mostly 0 with spikes, and a new signal reads low for a few seconds while the receiver finds its timing" hidden></label>
         <span class="meter" title="Signal metric, 0 to 100: fldigi's measure of the signal over the noise, which the squelch compares">Signal <meter id="thor-level" class="thor-level" min="0" max="100" low="30" high="50" optimum="100" value="0"></meter></span>
         <span class="meter" title="Signal to noise, as fldigi's status bar shows it, while the squelch is open">s/n <b id="thor-snr">–</b> dB</span>
         <span class="meter" id="thor-err-meter" title="THOR's error rate, as fldigi's status bar shows it: how much the error correction is fixing">err <b id="thor-err">–</b> %</span>
@@ -275,8 +275,8 @@
         <span class="meter" title="The band the carriers fill">Band <b id="mt63-band">–</b> Hz</span>
         <label class="inline" title="fldigi's 8-bit extended characters: accented letters and symbols go out (as UTF-8) and print. Both stations need it on; off, only plain ASCII is sent."><input type="checkbox" data-setting="mt63EightBit"> 8-bit</label>
         <label class="inline" title="fldigi's long receive integration: the receiver's sync averages over twice as long (32 symbols), steadier on a weak or fading signal, slower to lock on"><input type="checkbox" data-setting="mt63LongIntegration"> Long integration</label>
-        <span class="inline-input mt63-tones" title="fldigi's start tones: before the text, a steady tone on the band's lowest carrier (Lower) and its highest (Upper; only with Lower), for this many seconds (1 to 10). They let others tune in and set their levels. fldigi sends both, for 4 s.">Start tones <label class="inline"><input type="checkbox" data-setting="mt63StartTones"> lower</label> <label class="inline"><input type="checkbox" id="mt63-upper-tone" data-setting="mt63UpperTone"> upper</label> <span class="inline-input"><input type="number" id="mt63-tone-seconds" min="1" max="10" step="1" data-setting="mt63ToneSeconds" data-number class="small"> s</span></span>
-        <label class="inline" title="Print only what the decoder is sure of, so noise doesn't print junk between overs. Turn it down (or off) for the weakest signals."><input type="checkbox" data-setting="mt63Squelch"> Squelch <input type="range" min="0" max="30" step="1" data-setting="mt63SquelchLevel" class="mt63-sql" title="Squelch level, 0 to 30 (fldigi's slider): the decoder prints when its S/N, the Signal reading, is over it. Noise alone reads 3 to 6."></label>
+        <span class="inline-input mt63-tones" title="fldigi's start tones: before the text, a steady tone on the band's lowest carrier (Lower) and its highest (Upper; only with Lower), for this many seconds (1 to 10). They let others tune in and set their levels. fldigi sends both, for 4 s.">Start tones <label class="inline"><input type="checkbox" data-setting="mt63StartTones"> lower</label> <label class="inline"><input type="checkbox" id="mt63-upper-tone" data-setting="mt63UpperTone"> upper</label> <span class="inline-input"><input type="number" id="mt63-tone-seconds" aria-label="Start tones, seconds" min="1" max="10" step="1" data-setting="mt63ToneSeconds" data-number class="small"> s</span></span>
+        <label class="inline" title="Print only what the decoder is sure of, so noise doesn't print junk between overs. Turn it down (or off) for the weakest signals."><input type="checkbox" data-setting="mt63Squelch"> Squelch <input type="range" min="0" max="30" step="1" data-setting="mt63SquelchLevel" aria-label="Squelch level" class="mt63-sql" title="Squelch level, 0 to 30 (fldigi's slider): the decoder prints when its S/N, the Signal reading, is over it. Noise alone reads 3 to 6."></label>
         <span class="meter" title="Signal: the decoder's S/N, as fldigi's metric (0 while squelched). Noise alone reads 3 to 6, a good signal 20 to 60.">Signal <meter id="mt63-level" class="mt63-level" min="0" max="60" low="7" high="20" optimum="60" value="0"></meter></span>
         <span class="meter" title="Signal to noise, as fldigi's status bar shows it">s/n <b id="mt63-snr">–</b> dB</span>
         <span class="meter" title="How far the signal is from your frequency, as the receiver found it (fldigi's f/o)">Offset <b id="mt63-offset">–</b> Hz</span>
@@ -291,7 +291,7 @@
         <label class="inline" title="The receive filter's bandwidth (fldigi's), kept for each mode">Filter <span class="inline-input"><input id="hell-filter" type="number" step="5" class="small"> Hz</span></label>
         <button type="button" id="hell-filter-reset" class="secondary hell-reset" title="Back to the mode's own filter (fldigi's default for it)" aria-label="Default filter">↺</button>
         <label class="inline" id="hell-reverse-label" title="Swap black and white in the FSK modes: try it when the letters come out as white on a black background (a station on LSB, or a radio in reverse)"><input type="checkbox" data-setting="hellReverse"> Reverse</label>
-        <label class="inline" title="Paint only while the signal level in the filter is over the slider (fldigi's squelch, off by default: Hell is meant to be read through the noise)"><input type="checkbox" data-setting="hellSquelch"> Squelch <input type="range" min="0" max="100" step="1" data-setting="hellSquelchLevel" class="hell-sql" title="Squelch level, 0 to 100 (fldigi's slider), against the level meter"></label>
+        <label class="inline" title="Paint only while the signal level in the filter is over the slider (fldigi's squelch, off by default: Hell is meant to be read through the noise)"><input type="checkbox" data-setting="hellSquelch"> Squelch <input type="range" min="0" max="100" step="1" data-setting="hellSquelchLevel" aria-label="Squelch level" class="hell-sql" title="Squelch level, 0 to 100 (fldigi's slider), against the level meter"></label>
         <span class="meter" title="The level in the receive filter (fldigi's metric, 0 to 100), which the squelch compares">Level <meter id="hell-level" class="hell-level" min="0" max="100" value="0"></meter></span>
         <span id="hell-signal" class="lamp" data-state="idle" title="Lit while the level in the filter is well over the noise heard lately (6 dB for a second): a signal there. Transmissions wait while it is lit, when &quot;wait while busy&quot; is on.">Signal</span>
         <details class="hell-options">
@@ -317,7 +317,7 @@
         <label class="inline" title="The mode and speed, which both stations must share. FSQ (FSQCALL) at 2, 3, 4.5 or 6 baud, fldigi's speeds: 3 and 4.5 are usual on HF, 2 for the weakest signals, 6 for good paths. IFKP is fldigi's wider variant, at half, normal or twice its speed.">Mode <select data-setting="fsqSubmode"><optgroup label="FSQ"><option value="fsq-2">FSQ 2</option><option value="fsq-3">FSQ 3</option><option value="fsq-4.5">FSQ 4.5</option><option value="fsq-6">FSQ 6</option></optgroup><optgroup label="IFKP"><option value="ifkp-0.5">IFKP 0.5</option><option value="ifkp-1.0">IFKP 1.0</option><option value="ifkp-2.0">IFKP 2.0</option></optgroup></select></label>
         <label class="inline" title="The audio frequency you listen and transmit on, the middle of the tones (as fldigi shows it). Click a signal on the waterfall to set it; a signal within about 60 Hz of it copies (IFKP: 100 Hz).">Frequency <span class="inline-input"><input type="number" min="350" max="2850" step="1" data-setting="fsqFreq" data-number class="small"> Hz</span></label>
         <label class="inline" id="fsq-lock-label" title="IFKP always on 1500 Hz, as fldigi does by default (&quot;lock WF at 1500 Hz&quot;): untick to use the frequency above" hidden><input type="checkbox" data-setting="ifkpFreqLock"> 1500 Hz</label>
-        <label class="inline" title="Print only while the signal is over the level, so noise doesn't print junk between overs (FSQ then prints a whole over from its start). Turn it down (or off) for the weakest signals."><input type="checkbox" data-setting="fsqSquelch"> Squelch <input type="range" min="0" max="100" step="1" data-setting="fsqSquelchLevel" id="fsq-sql-fsq" class="fsq-sql" title="FSQ's squelch level, 0 to 100 (fldigi's slider), against the signal metric: noise alone reads up to about 18"><input type="range" min="0" max="100" step="1" data-setting="ifkpSquelchLevel" id="fsq-sql-ifkp" class="fsq-sql" title="IFKP's squelch level, 0 to 100 (fldigi's slider), against the signal metric: noise alone reads up to about 25" hidden></label>
+        <label class="inline" title="Print only while the signal is over the level, so noise doesn't print junk between overs (FSQ then prints a whole over from its start). Turn it down (or off) for the weakest signals."><input type="checkbox" data-setting="fsqSquelch"> Squelch <input type="range" min="0" max="100" step="1" data-setting="fsqSquelchLevel" aria-label="Squelch level" id="fsq-sql-fsq" class="fsq-sql" title="FSQ's squelch level, 0 to 100 (fldigi's slider), against the signal metric: noise alone reads up to about 18"><input type="range" min="0" max="100" step="1" data-setting="ifkpSquelchLevel" aria-label="Squelch level" id="fsq-sql-ifkp" class="fsq-sql" title="IFKP's squelch level, 0 to 100 (fldigi's slider), against the signal metric: noise alone reads up to about 25" hidden></label>
         <span class="meter" title="Signal metric, 0 to 100: fldigi's measure of the signal over the noise, which the squelch compares">Signal <meter id="fsq-level" class="fsq-level" min="0" max="100" low="30" high="50" optimum="100" value="0"></meter></span>
         <span class="meter" title="Signal to noise, fldigi's estimate">s/n <b id="fsq-snr">–</b> dB</span>
         <label class="inline" id="fsq-auto-label" title="FSQCALL: answer a station that asks your S/N (?) or your QTH (@, your grid square), and acknowledge a message it sends you to save (#), by yourself, as fldigi does. Off (the default), you see what fldigi would answer and nothing is sent. Other queries are never answered by the page."><input type="checkbox" data-setting="fsqAutoReply"> Answer ? @ #</label>
@@ -342,7 +342,7 @@
         <span id="wspr-clock" class="meter" title="UTC by this computer's clock, with the clock correction below">--:--:--</span>
         <progress id="wspr-slot" max="120" value="0" title="Where we are in the 2-minute slot"></progress>
         <span id="wspr-idle" class="wspr-idle" hidden>Not listening: start listening to decode. <button title="Open the sound card input and decode every 2-minute slot" id="wspr-listen" class="secondary">Start listening</button></span>
-        <span id="wspr-status" class="status grow"></span>
+        <span id="wspr-status" class="status grow" aria-live="polite"></span>
       </div>
       <p id="wspr-plan" class="wspr-plan" aria-live="polite" title="WSPR runs in 2-minute slots starting on each even UTC minute. A slot is decoded 114 s in; a transmission starts 1 s in and lasts 110.6 s."></p>
       <div class="wspr-cols">
@@ -373,7 +373,7 @@
             <button id="wspr-halt" class="secondary" title="Stop transmitting now, and turn TX off">Halt TX</button>
             <button id="wspr-tune" class="secondary needs-tx" title="A steady 1500 Hz tone, to set the TX level">Tune</button>
           </div>
-          <p id="wspr-tx-status" class="status"></p>
+          <p id="wspr-tx-status" class="status" aria-live="polite"></p>
           <p class="hint">Your transmissions go in the station log; decodes don't (WSPR has no QSOs).</p>
           <div class="row wspr-net">
             <label class="inline" title="Send each slot's decodes (or, for a slot with none, a note that you listened), with your callsign, grid square and the band, straight from this browser to wsprnet.org, as WSJT-X's Upload spots does. Needs your callsign and grid (Station setup) and the band. The site doesn't let a web page read its answer, so the page can say a spot was sent, not that it was accepted."><input type="checkbox" data-setting="wsprUpload"> Upload spots</label>
@@ -474,7 +474,7 @@
         </select></label>
         <label class="inline" title="Straighten a picture that leans because the sender's sound card (or ours) runs a little fast or slow, as QSSTV does, from the line syncs as they come in"><input type="checkbox" data-setting="sstvAutoSlant"> Auto slant</label>
         <label class="inline" title="Put each picture received in Received below, named by its mode and the UTC time, with the sender's callsign when its FSK ID follows the picture"><input type="checkbox" data-setting="sstvAutoSave"> Save pictures</label>
-        <span id="sstv-status" class="status grow"></span>
+        <span id="sstv-status" class="status grow" aria-live="polite"></span>
       </div>
       <div class="sstv-cols">
         <div class="sstv-rx">
@@ -502,7 +502,7 @@
             <span class="grow"></span>
             <button id="sstv-tune" class="secondary needs-tx" title="A steady 1500 Hz tone, to set the TX level">Tune</button>
           </div>
-          <p id="sstv-tx-status" class="status"></p>
+          <p id="sstv-tx-status" class="status" aria-live="polite"></p>
           <div class="sstv-frame"><canvas id="sstv-tx-canvas" width="320" height="256" aria-label="The picture as it will be sent"></canvas></div>
           <label title="Send your callsign after the picture as an FSK ID, as QSSTV and MMSSTV do: their receivers show it with the picture" class="inline"><input type="checkbox" data-setting="sstvFskId"> FSK ID: my callsign after the picture</label>
           <label title="Draw your callsign, date or other text onto the picture before it is sent" class="inline"><input type="checkbox" data-setting="sstvOverlayOn"> Add text to the picture</label>
@@ -553,7 +553,7 @@
         </span>
       </div>
       <div class="row">
-        <p id="tx-status" class="status grow"></p>
+        <p id="tx-status" class="status grow" aria-live="polite"></p>
         <button title="Stop waiting for a clear channel and transmit now" id="tx-now" class="secondary" hidden>Send now</button>
       </div>
       <details id="tx-settings" class="tx-settings">
@@ -605,7 +605,7 @@
           <button type="button" class="secondary small" data-load="0">Setup 1</button>
           <button type="button" class="secondary small" data-load="1">Setup 2</button>
           <button type="button" class="secondary small" data-load="2">Setup 3</button>
-          <select id="setup-save" title="Save the settings above, and whether text is added to the picture, as setup 1, 2 or 3; you can give it a short name">
+          <select id="setup-save" aria-label="Save as…" title="Save the settings above, and whether text is added to the picture, as setup 1, 2 or 3; you can give it a short name">
             <option value="">Save as…</option><option value="0">Setup 1</option><option value="1">Setup 2</option><option value="2">Setup 3</option>
           </select>
         </div>
@@ -687,7 +687,7 @@
       </div>
       <div id="messages" class="messages" aria-live="polite"><p class="hint">No messages yet.</p></div>
       <div class="row compose">
-        <textarea title="A text message, sent as EasyPal&#x27;s Send Text in the mode set under Transmit" id="message-text" rows="2" maxlength="2000" placeholder="Message (Ctrl+Enter to send)" spellcheck="true"></textarea>
+        <textarea title="A text message, sent as EasyPal&#x27;s Send Text in the mode set under Transmit" id="message-text" aria-label="Message" rows="2" maxlength="2000" placeholder="Message (Ctrl+Enter to send)" spellcheck="true"></textarea>
         <button title="Send the message (Ctrl+Enter)" id="message-send" class="needs-tx" disabled>Send</button>
       </div>
     </section>
@@ -730,7 +730,7 @@
       <p class="hint">Draws a test picture, encodes it, decodes the audio, and checks the result matches. Runs entirely in this browser; nothing is transmitted.</p>
       <div class="row">
         <button title="Encode and decode a test picture in this browser, to check the modem works (nothing is transmitted)" id="selftest" disabled>Run self-test</button>
-        <span id="selftest-status" class="status"></span>
+        <span id="selftest-status" class="status" aria-live="polite"></span>
       </div>
     </details>
   </main>
@@ -738,9 +738,9 @@
   <dialog id="setup" class="setup" aria-labelledby="setup-title">
     <form method="dialog" class="row setup-head"><h2 id="setup-title">Station setup</h2><span class="hint grow">Saved in this browser.</span><button class="secondary" value="close">Done</button></form>
       <div class="row"><label class="inline" title="The language of the page's words. Callsigns, mode names, frequencies and what you receive are never translated. The translations are machine drafts: corrections from hams who speak the language are welcome.">Language <select id="language"></select></label>
-        <label class="button secondary" title="Use your own translation: a JSON file made from the template below">Load my own… <input id="language-file" type="file" accept=".json,application/json" hidden></label>
+        <label class="button secondary" role="button" tabindex="0" title="Use your own translation: a JSON file made from the template below">Load my own… <input id="language-file" type="file" accept=".json,application/json" hidden></label>
         <button type="button" id="language-export" class="secondary" title="Save every English string of the page in a JSON file, to translate and load as your own language">Export template</button>
-        <span id="language-status" class="status grow"></span></div>
+        <span id="language-status" class="status grow" aria-live="polite"></span></div>
       <div class="grid">
         <label title="Your callsign: sent with every transmission and needed to transmit">Callsign <input id="callsign" data-setting="callsign" maxlength="9" autocapitalize="characters" placeholder="Required to transmit"></label>
         <label>Grid square <input id="grid" data-setting="grid" maxlength="6" spellcheck="false" placeholder="e.g. FN42" title="Maidenhead locator: FT8, FT4, JT65, JT9 and WSPR send the first 4 characters (WSPR sends all 6 with a compound callsign). WSPR also measures distances from it."></label>
@@ -781,16 +781,16 @@
       <div class="row">
         <button title="Key the radio for one second, with no audio" id="ptt-test" class="secondary">Test PTT (1 s)</button>
         <button title="Ask the radio for its frequency, to check radio control works" id="cat-test" class="secondary">Read frequency</button>
-        <span id="ptt-status" class="status"></span>
+        <span id="ptt-status" class="status" aria-live="polite"></span>
       </div>
 
       <h3>Around each transmission</h3>
       <p class="hint">For every mode that waits its turn or adds an ID: not FT8, FT4, JT65, JT9 and WSPR, which go out on the clock, nor PSK and CW, where you key and identify yourself. Tune waits in every mode. The user guide says what each mode does.</p>
       <label title="While listening, hold a transmission while a signal of the mode in use, or anything well above the noise, is heard, and send when the channel has been clear for 3 s. &quot;Send now&quot; sends anyway." class="inline"><input type="checkbox" data-setting="waitQrm"> Wait while the channel is busy (checked while listening)</label>
       <label title="Identify in Morse at the end of each transmission" class="inline"><input type="checkbox" data-setting="cwId"> Send my callsign in Morse after each transmission, at
-          <input title="Morse speed, in words per minute" type="number" min="10" max="40" step="1" data-setting="cwWpm" class="small"> WPM</label>
+          <input title="Morse speed, in words per minute" type="number" min="10" max="40" step="1" data-setting="cwWpm" class="small" aria-label="Morse speed, WPM"> WPM</label>
       <label title="Draw text in other stations&#x27; waterfalls before each transmission, so they see who is sending" class="inline"><input type="checkbox" data-setting="wfId"> Draw
-          <input title="The text drawn in the waterfall (blank: your callsign)" data-setting="wfText" maxlength="16" placeholder="my callsign" class="wf-text" spellcheck="false" autocapitalize="characters">
+          <input title="The text drawn in the waterfall (blank: your callsign)" data-setting="wfText" aria-label="Waterfall text" maxlength="16" placeholder="my callsign" class="wf-text" spellcheck="false" autocapitalize="characters">
           in the waterfall before each transmission <span id="wf-seconds" class="hint"></span></label>
 
       <div class="pskr">
@@ -824,7 +824,7 @@
       <label title="Leave a &quot;received&quot; note on the sender&#x27;s server, so they see who got their picture" class="inline"><input type="checkbox" data-setting="hybridNotify"> Tell the sender I received it (a note on their server)</label>
       <div class="row">
         <button title="Log in to the FTP server through the relay, to check the settings" id="hybrid-test" class="secondary">Test server</button>
-        <span id="hybrid-status" class="status"></span>
+        <span id="hybrid-status" class="status" aria-live="polite"></span>
       </div>
       </div>
 

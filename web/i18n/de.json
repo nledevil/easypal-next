@@ -1416,6 +1416,12 @@
   "The beacon picture's size: a bigger picture looks better but takes longer on air": "Die Größe des Bakenbilds: ein größeres Bild sieht besser aus, braucht aber länger auf Sendung",
   "Picture up to": "Bild bis zu",
   "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Bilder für die Bake, eins nach dem anderen gesendet (höchstens 4; auf 320 Pixel verkleinert)",
-  "Add pictures…": "Bilder hinzufügen…"
+  "Add pictures…": "Bilder hinzufügen…",
+  "Left and right arrows tune by 10 Hz, with Shift by 100 Hz.": "Pfeiltasten links und rechts stimmen in 10-Hz-Schritten ab, mit Umschalt in 100-Hz-Schritten.",
+  "Start tones, seconds": "Starttöne, Sekunden",
+  "Morse speed, WPM": "Morsetempo, WPM",
+  "Waterfall text": "Text im Wasserfall",
+  "Beacon every, minutes": "Bake alle, Minuten",
+  "Beacon preview": "Vorschau der Bake"
  }
 }

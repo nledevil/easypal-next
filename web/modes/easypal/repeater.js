@@ -74,7 +74,7 @@ panel.innerHTML = `
       <label title="A file that would take longer than this on air is not sent (EasyPal's limit was 600 s)">Longest send, seconds <input type="number" min="30" max="1800" data-setting="rptrMaxSeconds"></label>
     </div>
     <label title="Send the repeater's status, with its callsign, every 10-60 minutes when the channel is clear" class="inline">
-      <input type="checkbox" data-setting="rptrBeacon"> Beacon every <input type="number" min="10" max="60" data-setting="rptrBeaconMin" class="small"> minutes when the channel is clear</label>
+      <input type="checkbox" data-setting="rptrBeacon"> Beacon every <input type="number" min="10" max="60" data-setting="rptrBeaconMin" class="small" aria-label="Beacon every, minutes"> minutes when the channel is clear</label>
     <div class="row">
       <label title="A picture beacon is a small JPEG 2000 picture sent instead of the text status, as EasyPal repeaters could send pictures. Any HamDRM station shows it in its gallery" class="inline">Beacon sends
         <select data-setting="rptrBeaconPic">
@@ -87,11 +87,11 @@ panel.innerHTML = `
     </div>
     <div class="row" id="rptr-pics-row" hidden>
       <button type="button" class="secondary" id="rptr-pic-add" title="Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)">Add pictures…</button>
-      <input type="file" id="rptr-pic-file" accept="image/*" multiple hidden>
+      <input type="file" id="rptr-pic-file" accept="image/*" multiple hidden aria-label="Add pictures…">
       <span id="rptr-pic-list" class="grow"></span>
     </div>
     <div class="row" id="rptr-beacon-show">
-      <canvas id="rptr-beacon-preview" width="320" height="160" style="max-width: 100%; height: auto" hidden></canvas>
+      <canvas id="rptr-beacon-preview" role="img" aria-label="Beacon preview" width="320" height="160" style="max-width: 100%; height: auto" hidden></canvas>
       <span id="rptr-beacon-air" class="hint grow"></span>
     </div>
     <div class="grid">
@@ -272,6 +272,7 @@ function renderPictureList() {
   box.innerHTML = '';
   (settings.rptrBeaconPics || []).forEach((p, i) => {
     const x = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary small-btn', textContent: '×', title: `Remove ${p.name}` });
+    x.setAttribute('aria-label', x.title);
     x.onclick = () => save({ rptrBeaconPics: settings.rptrBeaconPics.filter((_, j) => j !== i), rptrBeaconNext: 0 });
     box.append(Object.assign(document.createElement('span'), { textContent: ` ${p.name} ` }), x);
   });

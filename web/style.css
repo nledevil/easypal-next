@@ -1,13 +1,19 @@
 :root {
   color-scheme: light dark;
-  --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #6a7385; --line: #dde1e8;
-  --accent: #1f6feb; --ok: #1a7f37; --bad: #cf222e; --warn: #bf8700;
+  --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #5f6879; --line: #dde1e8;
+  --accent: #1d6ae5; --ok: #1a7f37; --bad: #cf222e; --warn: #9a6700;
+  /* Fills behind white text (buttons, the selected tab, TX): the colours above in the light theme. */
+  --accent-fill: var(--accent); --ok-fill: var(--ok); --bad-fill: var(--bad);
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #0e1117; --panel: #161b22; --text: #e6edf3; --muted: #8b949e; --line: #30363d; --accent: #4493f8; --ok: #3fb950; --bad: #f85149; --warn: #d29922; }
+  :root { --bg: #0e1117; --panel: #161b22; --text: #e6edf3; --muted: #8b949e; --line: #30363d; --accent: #4493f8; --ok: #3fb950; --bad: #f85149; --warn: #d29922;
+    --accent-fill: #1f6feb; --ok-fill: #238636; --bad-fill: #da3633; }
 }
 * { box-sizing: border-box; }
+/* The keyboard's place, on every control (the browsers' own rings differ, and some are faint on the dark theme). */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+canvas#waterfall:focus-visible { outline-offset: -2px; }
 body { margin: 0; background: var(--bg); color: var(--text); }
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid var(--line); }
 #setup-open { padding: 3px 12px; font-size: 13px; }
@@ -25,9 +31,9 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color:
 label.inline { flex-direction: row; align-items: center; gap: 6px; }
 input, select, button, .button { font: inherit; font-size: 14px; color: var(--text); }
 input:not([type=file]), select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
-button, .button { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; text-decoration: none; }
+button, .button { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent-fill); background: var(--accent-fill); color: #fff; cursor: pointer; text-decoration: none; }
 button:disabled, .button.disabled { opacity: .45; cursor: default; pointer-events: none; }
-button.active { background: var(--bad); border-color: var(--bad); }
+button.active { background: var(--bad-fill); border-color: var(--bad-fill); }
 canvas#waterfall { width: 100%; height: 220px; background: #000; border-radius: 4px; image-rendering: pixelated; display: block; }
 /* Frequency marks a mode puts on the waterfall (FT8: TX, the station worked). */
 .wf-wrap { position: relative; }
@@ -80,7 +86,7 @@ canvas#waterfall { width: 100%; height: 220px; background: #000; border-radius: 
 footer { text-align: center; font-size: 12px; color: var(--muted); padding: 16px; }
 header .row { gap: 8px; }
 .grow { flex: 1; }
-.secondary { background: transparent; color: var(--accent); }
+.secondary { background: transparent; color: var(--accent); border-color: var(--accent); }
 button.secondary:disabled { opacity: .45; }
 .inline-input { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .inline-input input[type=number] { width: 80px; }
@@ -90,7 +96,7 @@ button.secondary:disabled { opacity: .45; }
 /* Effects on the TX picture: a button over the preview's corner (no extra line), and its dialog. */
 #tx-preview { position: relative; }
 .fx-open { position: absolute; right: 6px; bottom: 6px; padding: 3px 10px; font-size: 13px; background: var(--panel); }
-.fx-open.on { background: var(--accent); color: #fff; }
+.fx-open.on { background: var(--accent-fill); color: #fff; }
 dialog.fx-dialog { width: min(720px, calc(100vw - 24px)); }
 #fx-form { display: flex; flex-direction: column; gap: 10px; }
 .fx-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
@@ -105,7 +111,7 @@ dialog.fx-dialog { width: min(720px, calc(100vw - 24px)); }
 #wfpic-line { color: var(--muted); }
 .summary { font-size: 13px; margin: 0; min-height: 1.2em; }
 .pill.bad { background: transparent; }
-#tx-state.bad { color: #fff; background: var(--bad); border-color: var(--bad); font-weight: 600; }
+#tx-state.bad { color: #fff; background: var(--bad-fill); border-color: var(--bad-fill); font-weight: 600; }
 /* Waiting for a clear channel (transmit.js): the TX pill says "Wait", and "Send now" follows the
    mode's transmitter status line, which in most modes is a block of its own. */
 .pill.warn { color: var(--warn); border-color: var(--warn); font-weight: 600; }
@@ -210,7 +216,7 @@ details.tx-settings > summary:hover { border-color: var(--accent); }
 details.tx-settings[open] { display: flex; flex-direction: column; gap: 8px; }
 .setups { gap: 6px; }
 .setups button { padding: 3px 10px; font-size: 13px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.setups button[aria-pressed=true] { background: var(--accent); color: #fff; }
+.setups button[aria-pressed=true] { background: var(--accent-fill); color: #fff; }
 .setups select { width: auto; font-size: 13px; padding: 3px 6px; }
 details.more[open] { display: flex; flex-direction: column; gap: 8px; }
 details.more[open] > summary { margin-bottom: 2px; }
@@ -297,7 +303,7 @@ table.credits td:last-child { white-space: nowrap; color: var(--muted); }
 /* ---------------------------------------------------------------- mode tabs */
 .tabs { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; }
 .tabs button { background: transparent; color: var(--muted); border: 0; padding: 5px 14px; border-radius: 6px; }
-.tabs button[aria-selected="true"] { background: var(--accent); color: #fff; }
+.tabs button[aria-selected="true"] { background: var(--accent-fill); color: #fff; }
 .tabs button:disabled { opacity: .5; }
 /* Seven modes: tighter tabs below 1280 px keep the header on one line at 1024. */
 @media (max-width: 1280px) { .tabs button { padding: 5px 9px; } header h1 { min-width: 100px; } }
@@ -427,7 +433,7 @@ table.wspr-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, 
 .wefax-align b { min-width: 3ch; text-align: center; color: var(--text); }
 .wefax-tilt input { width: 88px; }
 button.small-btn { padding: 3px 9px; }
-#wefax-manual[aria-pressed=true] { background: var(--ok); border-color: var(--ok); color: #fff; }
+#wefax-manual[aria-pressed=true] { background: var(--ok-fill); border-color: var(--ok-fill); color: #fff; }
 /* The picture at the panel's width, the newest line kept in view. */
 .wefax-pic-wrap { max-height: 65vh; overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
 .wefax-canvas { display: block; width: 100%; height: auto; image-rendering: auto; }

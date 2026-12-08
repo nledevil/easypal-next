@@ -75,6 +75,7 @@ function showRecent(list) {
     del.type = 'button';
     del.className = 'recent-del';
     del.title = `Take ${rec.name} off this list`;
+    del.setAttribute('aria-label', del.title);   // its × alone says nothing
     del.textContent = '×';
     del.onclick = async () => { await deleteRecent(rec.id); showRecent(await allRecent()); };
     item.append(pick, del);

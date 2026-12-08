@@ -13,7 +13,7 @@ import { sendAudio, transmitting, stopTransmitting, onTxChange, idExtras } from 
 import { log } from '../../log.js';
 import { addToGallery, addGalleryLink, IMAGE_TYPES } from '../../gallery.js';
 import { printPicture } from '../../print.js';
-import { $, setStatus, setText, fmtTime, flash, showHeaderState } from '../../ui.js';
+import { $, setStatus, setText, fmtTime, flash, showHeaderState, keyActivates, disableLink } from '../../ui.js';
 import { plural } from '../../i18n.js';
 import { worker, handlers, state, request, encode, encodeJp2, nextFile, snrNow, txOptions, stamp, modeName } from './modem.js';
 import { hybridConfigured, hybridServer, fileSafe, transmitHybrid, fetchHybrid, initHybrid } from './hybrid.js';
@@ -91,6 +91,7 @@ $('replay-rx').onclick = async () => {
   }
 };
 
+keyActivates($('save-rx'));
 $('save-rx').onclick = async (e) => {
   const a = $('save-rx');
   if (a.href) return;   // already made: let the browser save it
@@ -268,7 +269,7 @@ const overlayHas = (field) => settings.overlayOn && settings.picFormat !== 'raw'
 function updateTxButtons() {
   const tx = transmitting();
   $('transmit').disabled = !(prepared || tx);
-  $('download').classList.toggle('disabled', !prepared);
+  disableLink($('download'), !prepared);
   $('transmit').textContent = tx ? 'Stop' : 'Transmit';
   $('transmit').classList.toggle('active', tx);
   showMessageSend();

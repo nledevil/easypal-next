@@ -6,7 +6,7 @@ import { setPtt, currentFrequency } from './ptt.js';
 import { tonePcm, morsePcm, joinPcm, waterfallTextPcm as textInWaterfallPcm } from './ops.js';
 import { SAMPLE_RATE, audioContext, pcmToFloat, ensureAnalyser, channel, setOnAir, isListening } from './audio.js';
 import { log } from './log.js';
-import { $, setTxStatus, setTxStatusTarget, txStatusElement, openSetup, fmtTime, sleep } from './ui.js';
+import { $, setTxStatus, setTxStatusTarget, txStatusElement, openSetup, fmtTime, sleep, quietStatus } from './ui.js';
 
 let mode = null;   // the active mode
 export function setTransmitMode(m) { mode = m; setTxStatusTarget(m.txStatusId); }
@@ -136,8 +136,9 @@ export async function sendAudio(item) {
       };
       play(item.pcm);
       const startAt = endAt - item.pcm.length / SAMPLE_RATE;
-      let seconds = item.seconds;
+      let seconds = item.seconds, ticks = 0;
       const tick = setInterval(() => {
+        if (ticks++ === 1) quietStatus(txStatusElement(), true);   // the first is read, not each one after
         const queued = Math.max(0, endAt - ac.currentTime);
         if (!item.total) { setTxStatus(`Transmitting ${item.name}: ${fmtTime(queued)} left`); return; }
         const gone = Math.max(0, ac.currentTime - startAt);
@@ -158,6 +159,7 @@ export async function sendAudio(item) {
       while (!run.stopped && ac.currentTime < endAt - 0.05) await Promise.race([ended, sleep(200)]);
       if (!run.stopped) await ended;
       clearInterval(tick);
+      quietStatus(txStatusElement(), false);
       item = { ...item, seconds };
       await sleep(settings.pttTailMs);
       completed = !run.stopped;
@@ -175,6 +177,7 @@ export async function sendAudio(item) {
   } catch (err) {
     setTxStatus(err.message, err.quiet ? '' : 'bad');
   } finally {
+    quietStatus(txStatusElement(), false);
     try { await setPtt(false); } catch (err) { setTxStatus(`Could not release PTT: ${err.message}`, 'bad'); }
     setTxState(false);
     txRun = null;

@@ -1416,6 +1416,12 @@
   "The beacon picture's size: a bigger picture looks better but takes longer on air": "De grootte van het bakenbeeld: een groter beeld ziet er beter uit, maar duurt langer in de lucht",
   "Picture up to": "Beeld tot",
   "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Beelden voor het baken, na elkaar gezonden (hoogstens 4; verkleind tot 320 pixels)",
-  "Add pictures…": "Beelden toevoegen…"
+  "Add pictures…": "Beelden toevoegen…",
+  "Left and right arrows tune by 10 Hz, with Shift by 100 Hz.": "De pijltjes links en rechts stemmen af in stappen van 10 Hz, met Shift in stappen van 100 Hz.",
+  "Start tones, seconds": "Starttonen, seconden",
+  "Morse speed, WPM": "Morsesnelheid, WPM",
+  "Waterfall text": "Tekst in de waterval",
+  "Beacon every, minutes": "Baken elke, minuten",
+  "Beacon preview": "Voorbeeld van het baken"
  }
 }

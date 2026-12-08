@@ -1416,6 +1416,12 @@
   "The beacon picture's size: a bigger picture looks better but takes longer on air": "Fyrbilledets størrelse: et større billede ser bedre ud, men tager længere tid i luften",
   "Picture up to": "Billede op til",
   "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Billeder til fyret, sendt ét ad gangen (højst 4; skaleret til 320 pixels)",
-  "Add pictures…": "Tilføj billeder…"
+  "Add pictures…": "Tilføj billeder…",
+  "Left and right arrows tune by 10 Hz, with Shift by 100 Hz.": "Venstre- og højrepil tuner i trin på 10 Hz, med Skift i trin på 100 Hz.",
+  "Start tones, seconds": "Starttoner, sekunder",
+  "Morse speed, WPM": "Morsehastighed, WPM",
+  "Waterfall text": "Tekst i vandfaldet",
+  "Beacon every, minutes": "Fyr hvert, minutter",
+  "Beacon preview": "Forhåndsvisning af fyret"
  }
 }

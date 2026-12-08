@@ -1416,6 +1416,12 @@
   "The beacon picture's size: a bigger picture looks better but takes longer on air": "Rozmiar obrazu beaconu: większy obraz wygląda lepiej, ale dłużej trwa w eterze",
   "Picture up to": "Obraz do",
   "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Obrazy dla beaconu, wysyłane jeden po drugim (najwyżej 4; zmniejszone do 320 pikseli)",
-  "Add pictures…": "Dodaj obrazy…"
+  "Add pictures…": "Dodaj obrazy…",
+  "Left and right arrows tune by 10 Hz, with Shift by 100 Hz.": "Strzałki w lewo i w prawo stroją co 10 Hz, z Shift co 100 Hz.",
+  "Start tones, seconds": "Tony startowe, sekundy",
+  "Morse speed, WPM": "Szybkość Morse'a, WPM",
+  "Waterfall text": "Tekst na wodospadzie",
+  "Beacon every, minutes": "Beacon co, minuty",
+  "Beacon preview": "Podgląd beaconu"
  }
 }

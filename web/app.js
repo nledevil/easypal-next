@@ -85,7 +85,10 @@ function activate(m) {
   setTransmitMode(m);
   setRsidMode(m);
   for (const el of document.querySelectorAll('[data-mode]')) el.hidden = !el.dataset.mode.split(' ').includes(m.id);
-  for (const b of $('mode-tabs').children) b.setAttribute('aria-selected', b.dataset.id === m.id);
+  for (const b of $('mode-tabs').children) {
+    b.setAttribute('aria-selected', b.dataset.id === m.id);
+    b.tabIndex = b.dataset.id === m.id ? 0 : -1;   // one tab stop: the arrows move between the tabs
+  }
   $('mode-select').value = m.id;
   $('mode-sub').textContent = m.title;
   $('mode-sub').parentElement.title = `EasyPal Next: ${m.title}`;   // the whole of it, when the header shortens it
@@ -107,6 +110,17 @@ for (const m of MODES) {
   b.onclick = () => activate(m);
   $('mode-tabs').append(b);
 }
+// The keyboard, as for any tab list: Left and Right (Home, End) move between the tabs, Enter or Space
+// picks one (not on the move: switching modes is not instant).
+$('mode-tabs').addEventListener('keydown', (e) => {
+  const tabs = [...$('mode-tabs').children].filter((b) => !b.disabled);
+  const i = tabs.indexOf(document.activeElement);
+  if (i < 0) return;
+  const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  tabs[(to + tabs.length) % tabs.length].focus();
+});
 // The same, as a drop-down, for a header too narrow for the tabs (fitHeader).
 $('mode-select').append(...MODES.map((m) => Object.assign(new Option(m.name, m.id), { title: m.title })));
 $('mode-select').onchange = () => activate(MODES.find((m) => m.id === $('mode-select').value));

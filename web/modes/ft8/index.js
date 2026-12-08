@@ -237,6 +237,7 @@ const tx5Count = Object.assign(document.createElement('span'), { className: 'ft8
 const tx5Reset = Object.assign(document.createElement('button'), {
   type: 'button', className: 'secondary ft8-tx5-reset', textContent: '↺', title: 'Back to the standard 73 message',
 });
+tx5Reset.setAttribute('aria-label', 'Back to the standard 73 message');   // its ↺ alone says nothing
 const tx5Warn = Object.assign(document.createElement('p'), { className: 'hint bad ft8-tx5-warn', title: FREE_TEXT_HELP });
 const standardTx5 = () => messages({ me: myCall() || 'MYCALL', dx: qso?.dx, style: style() })[5];
 
