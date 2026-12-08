@@ -58,7 +58,7 @@ const kb = keyboardMode({
   },
   tips: {
     tx: 'Text to send. THOR and DominoEX carry any text (as UTF-8, like fldigi). Keep typing while it goes out: it goes in the same over. While you pause, your callsign goes out as idle text.',
-    log: 'Put this QSO in the station log: their call, name, both reports, the time, the frequency (the dial plus the audio frequency, when the radio\'s frequency is known), and the mode: ADIF THOR with its submode (THOR16), or DOMINO with SUBMODE DOMINOEX',
+    log: 'Put this QSO in the station log: their call, name, both reports, the time, the frequency (the dial plus the audio frequency, when the radio\'s frequency is known), and the mode: ADIF THOR with its submode (THOR16), or DOMINO with its speed (DOM11)',
   },
   signalName: 'a THOR or DominoEX signal',
   waterfallHint: 'click to receive and transmit here',
@@ -66,7 +66,7 @@ const kb = keyboardMode({
   tour: {
     controls: { title: 'Mode, frequency, squelch', text: 'The submode both stations must share: THOR 16 and 22 and DominoEX 11 and 16 are common on HF; the slow ones (THOR 4, DominoEX 4, the Micro modes) are for weak signals on the low bands. THOR has error correction, DominoEX is plain (FEC is MultiPSK\'s, rarely used). Frequency is where you listen and transmit (a click on the waterfall sets it); the receiver copies a signal within a tone or two of it. Reverse is for a station on LSB. Squelch keeps noise from printing. Idle shows the other station\'s idle text, usually its callsign.' },
     idle: 'with your callsign (the idle text, which the other station sees under its controls) filling any pause',
-    logMode: 'ADIF MODE THOR with SUBMODE THOR16 and so on, or MODE DOMINO with SUBMODE DOMINOEX',
+    logMode: 'ADIF MODE THOR with SUBMODE THOR16 and so on, or MODE DOMINO with SUBMODE DOM11 and so on',
   },
   init() {
     sendConfig();

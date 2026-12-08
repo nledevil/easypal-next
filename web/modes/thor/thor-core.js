@@ -34,15 +34,15 @@ export const SUBMODES = [
   S('thor-50x1', 'THOR 50 x1', 'thor', 8000, 160, 1, 40, 'THOR50X1'),
   S('thor-50x2', 'THOR 50 x2', 'thor', 8000, 160, 2, 40, 'THOR50X2'),
   S('thor-100', 'THOR 100', 'thor', 8000, 80, 1, 40, 'THOR100'),
-  S('dominoex-micro', 'DominoEX Micro', 'dominoex', 8000, 4000, 1, 0, 'DOMINOEX'),
-  S('dominoex-4', 'DominoEX 4', 'dominoex', 8000, 2048, 2, 0, 'DOMINOEX'),
-  S('dominoex-5', 'DominoEX 5', 'dominoex', 11025, 2048, 2, 0, 'DOMINOEX'),
-  S('dominoex-8', 'DominoEX 8', 'dominoex', 8000, 1024, 2, 0, 'DOMINOEX'),
-  S('dominoex-11', 'DominoEX 11', 'dominoex', 11025, 1024, 1, 0, 'DOMINOEX'),
-  S('dominoex-16', 'DominoEX 16', 'dominoex', 8000, 512, 1, 0, 'DOMINOEX'),
-  S('dominoex-22', 'DominoEX 22', 'dominoex', 11025, 512, 1, 0, 'DOMINOEX'),
-  S('dominoex-44', 'DominoEX 44', 'dominoex', 11025, 256, 2, 0, 'DOMINOEX'),
-  S('dominoex-88', 'DominoEX 88', 'dominoex', 11025, 128, 1, 0, 'DOMINOEX'),
+  S('dominoex-micro', 'DominoEX Micro', 'dominoex', 8000, 4000, 1, 0, 'DOM-M'),
+  S('dominoex-4', 'DominoEX 4', 'dominoex', 8000, 2048, 2, 0, 'DOM4'),
+  S('dominoex-5', 'DominoEX 5', 'dominoex', 11025, 2048, 2, 0, 'DOM5'),
+  S('dominoex-8', 'DominoEX 8', 'dominoex', 8000, 1024, 2, 0, 'DOM8'),
+  S('dominoex-11', 'DominoEX 11', 'dominoex', 11025, 1024, 1, 0, 'DOM11'),
+  S('dominoex-16', 'DominoEX 16', 'dominoex', 8000, 512, 1, 0, 'DOM16'),
+  S('dominoex-22', 'DominoEX 22', 'dominoex', 11025, 512, 1, 0, 'DOM22'),
+  S('dominoex-44', 'DominoEX 44', 'dominoex', 11025, 256, 2, 0, 'DOM44'),
+  S('dominoex-88', 'DominoEX 88', 'dominoex', 11025, 128, 1, 0, 'DOM88'),
 ];
 const BY_ID = new Map(SUBMODES.map((s) => [s.id, s]));
 export const DEFAULT_SUBMODE = 'thor-16';
@@ -234,14 +234,15 @@ export const callDeText = (call, me) => `${call || 'CALL'} de ${me || 'MYCALL'} 
 
 // ADIF 3.1: THOR is a mode, with the submodes THOR-M, THOR4, THOR5, THOR8, THOR11, THOR16,
 // THOR22, THOR25X4, THOR50X1, THOR50X2 and THOR100 (THOR 25, 32, 44 and 56 have none); DominoEX
-// is MODE DOMINO, SUBMODE DOMINOEX (the original Domino is DOMINOF).
+// is MODE DOMINO with its speed as SUBMODE: DOM-M, DOM4, DOM5, DOM8, DOM11, DOM16, DOM22, DOM44 or
+// DOM88 (ADIF 3.1.6; it also has DOMINOEX and DOMINOF, without the speed).
 export function adifMode(id) {
   const s = submodeOf(id);
   return { mode: s.family === 'thor' ? 'THOR' : 'DOMINO', submode: s.adif };
 }
 
 // A QSO's station-log entry (../../log.js): ADIF MODE THOR with its SUBMODE (THOR16), or MODE
-// DOMINO SUBMODE DOMINOEX; the submode's name also in the entry's mode text. freqHz: the dial plus
+// DOMINO with its speed (DOM11); the submode's name also in the entry's mode text. freqHz: the dial plus
 // the audio frequency (USB), as fldigi logs it, or null when the dial isn't known.
 export function qsoEntry({ call, rstSent = '599', rstRcvd = '599', timeOn, now = Date.now(), dialHz = 0, audioHz = 0, submode = DEFAULT_SUBMODE, opName = '' }) {
   const callsign = String(call || '').trim().toUpperCase();
