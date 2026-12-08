@@ -408,3 +408,33 @@ table.wspr-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, 
 .wspr-net-status:empty { display: none; }
 /* WSPR's 200 Hz window on the waterfall, under our TX mark. */
 .wf-mark.wspr-window { border-color: rgba(255, 255, 255, 0.35); border-style: dashed; border-left-width: 1px; border-right-width: 1px; background: rgba(255, 255, 255, 0.06); }
+
+/* ---------------------------------------------------------------- Weather fax and NAVTEX */
+.wefax-idle { color: var(--muted); font-size: 13px; }
+.wefax-idle button { margin-left: 4px; }
+#wefax-status:empty { display: none; }
+.wefax-level { width: 90px; vertical-align: middle; }
+.wefax-station { width: 90px; }
+.wefax-buttons { row-gap: 6px; }
+.wefax-align, .wefax-tilt { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
+.wefax-align b { min-width: 3ch; text-align: center; color: var(--text); }
+.wefax-tilt input { width: 88px; }
+button.small-btn { padding: 3px 9px; }
+#wefax-manual[aria-pressed=true] { background: var(--ok); border-color: var(--ok); color: #fff; }
+/* The picture at the panel's width, the newest line kept in view. */
+.wefax-pic-wrap { max-height: 65vh; overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.wefax-canvas { display: block; width: 100%; height: auto; image-rendering: auto; }
+.navtex-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; }
+@media (max-width: 800px) { .navtex-cols { grid-template-columns: minmax(0, 1fr); } }
+.navtex-text { margin: 0; min-height: 260px; max-height: 420px; overflow: auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg); font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.navtex-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.navtex-list-wrap { max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+table.navtex-list { width: 100%; border-collapse: collapse; font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; }
+table.navtex-list th { position: sticky; top: 0; background: var(--panel); text-align: left; font-weight: 600; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+table.navtex-list td { padding: 1px 6px; cursor: pointer; }
+table.navtex-list td:nth-child(4) { white-space: normal; }
+table.navtex-list tr:hover td, table.navtex-list tr.selected td { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+.navtex-message:empty { display: none; }
+.navtex-message { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+.navtex-message pre { margin: 6px 0 0; max-height: 200px; overflow: auto; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }

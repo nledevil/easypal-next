@@ -366,6 +366,76 @@
       </div>
     </section>
 
+    <section id="wefax-panel" class="panel wide" data-mode="wefax" hidden>
+      <div class="row wefax-head">
+        <h2>Fax &amp; NAVTEX</h2>
+        <label class="inline" title="What to receive: weather fax pictures, NAVTEX messages (ZCZC to NNNN), or any SITOR-B text. Receive only: nothing is sent.">Receive <select data-setting="wefaxSubmode"><option value="fax">Weather fax</option><option value="navtex">NAVTEX</option><option value="sitorb">SITOR-B text</option></select></label>
+        <span id="wefax-state" class="pill" title="What the receiver is doing (fldigi's status)">–</span>
+        <span class="meter" title="Signal to noise, as fldigi's status bar shows it">s/n <b id="wefax-snr">–</b> dB</span>
+        <span id="wefax-idle" class="wefax-idle" hidden>Not listening. <button id="wefax-listen" class="secondary" title="Open the sound card input and decode">Start listening</button></span>
+      </div>
+      <p id="wefax-status" class="status" aria-live="polite"></p>
+
+      <div id="wefax-fax">
+        <div class="row wefax-settings">
+          <label class="inline" title="Index of cooperation, as the station sends it: 576 (almost all; 1809 pixels a line) or 288 (904)">IOC <select data-setting="wefaxIoc" data-number><option value="576">576</option><option value="288">288</option></select></label>
+          <label class="inline" title="Lines a minute, as the station sends it: 120 for nearly all charts, 60 for some satellite pictures">LPM <select data-setting="wefaxLpm" data-number><option value="120">120</option><option value="60">60</option><option value="90">90</option><option value="240">240</option></select></label>
+          <label class="inline" title="fldigi's input filter. Narrow is fldigi's own default, but through noise it misses the APT stop tone; Medium catches it">Filter <select data-setting="wefaxFilter" data-number><option value="0">Narrow</option><option value="1">Medium</option><option value="2">Wide</option></select></label>
+          <label class="inline" title="Automatic frequency control (fldigi's AFC): follow a carrier a little off 1900 Hz"><input type="checkbox" data-setting="wefaxAfc"> AFC</label>
+          <label class="inline" title="fldigi's auto-centre: find the picture's dark margin and move it to the left edge"><input type="checkbox" data-setting="wefaxAutoCenter"> Auto-centre</label>
+          <label class="inline" title="The station's name or call (NMF, NOJ, DDK3...), for the names of the pictures kept">Station <input type="text" data-setting="wefaxStation" class="small wefax-station" maxlength="24" autocomplete="off" spellcheck="false"></label>
+          <span class="meter" title="Where the receiver has the carrier (the middle of black and white), Hz; AFC moves it">Carrier <b id="wefax-carrier">1900</b> Hz</span>
+          <span class="meter" title="Rows received of this picture">Rows <b id="wefax-rows">0</b></span>
+          <span class="meter" title="Line-to-line correlation (fldigi's signal bar): high on a picture, low on noise">Signal <meter id="wefax-level" class="wefax-level" min="0" max="100" low="20" high="50" optimum="100" value="0"></meter></span>
+        </div>
+        <div class="row wefax-buttons">
+          <button id="wefax-skip-apt" class="secondary" title="Start now, as if the APT start tone had been heard: look for the phasing lines (fldigi's Skip APT)">Skip APT</button>
+          <button id="wefax-skip-phasing" class="secondary" title="Start the picture now, as if phasing had been found (fldigi's Skip phasing)" disabled>Skip phasing</button>
+          <button id="wefax-manual" class="secondary" aria-pressed="false" title="Take every line as it comes, with no APT tones or phasing, until pressed again (fldigi's Non stop)">Non-stop</button>
+          <button id="wefax-abort" class="secondary" title="Drop this picture and wait for the next APT start tone (fldigi's Abort)">Abort</button>
+          <button id="wefax-save" class="secondary" title="Keep the picture as it is now in Received (fldigi's Save)">Save</button>
+          <span class="inline wefax-align" title="Move the picture sideways when its edge is not at the left (fldigi's Align; Auto-centre does it by itself)">Align
+            <button id="wefax-left" class="secondary small-btn" aria-label="Move the picture left">◀</button>
+            <b id="wefax-align">0</b>
+            <button id="wefax-right" class="secondary small-btn" aria-label="Move the picture right">▶</button>
+            <select id="wefax-align-step" aria-label="Pixels a press"><option value="5">5 px</option><option value="20" selected>20 px</option><option value="100">100 px</option></select></span>
+          <span class="inline wefax-tilt" title="Straighten a picture that leans: a sound card's clock a little fast or slow (fldigi's Tilt, percent; 0.0001 is 1 ppm). Redraws what is already there.">Tilt
+            <button id="wefax-tilt-down" class="secondary small-btn" aria-label="Tilt less">−</button>
+            <input type="number" step="0.0001" min="-1" max="1" data-setting="wefaxSlant" data-number class="small" aria-label="Tilt, percent">
+            <button id="wefax-tilt-up" class="secondary small-btn" aria-label="Tilt more">+</button> %</span>
+        </div>
+        <div class="wefax-pic-wrap"><canvas id="wefax-canvas" class="wefax-canvas" width="1809" height="200" aria-label="The weather fax picture as it is received"></canvas></div>
+      </div>
+
+      <div id="wefax-navtex" hidden>
+        <div class="row wefax-settings">
+          <label class="inline" title="The audio frequency: the middle between the two tones (fldigi's 1000 Hz). Click the signal on the waterfall to set it.">Frequency <span class="inline-input"><input type="number" min="300" max="2800" step="1" data-setting="navtexFreq" data-number class="small"> Hz</span></label>
+          <span class="meter" title="Where the receiver is now (AFC moves it)">At <b id="navtex-at">1000</b> Hz</span>
+          <label class="inline" title="Automatic frequency control (fldigi's AFC): follow a signal that drifts"><input type="checkbox" data-setting="navtexAfc"> AFC</label>
+          <label class="inline" title="Mark and space swapped, for a receiver on LSB"><input type="checkbox" data-setting="navtexReverse"> Reverse</label>
+          <label class="inline" title="Figures as ITA2 (European stations) rather than US TTY: only a few symbols differ"><input type="checkbox" data-setting="navtexIta2"> ITA2 figures</label>
+          <span class="meter" title="How sure the decoder is (fldigi's signal bar)">Signal <meter id="navtex-level" class="wefax-level" min="0" max="100" low="20" high="50" optimum="100" value="0"></meter></span>
+          <span id="navtex-count" class="hint grow"></span>
+          <button id="navtex-clear" class="secondary" title="Empty the text and the list of messages">Clear</button>
+        </div>
+        <div class="navtex-cols">
+          <pre id="navtex-text" class="navtex-text" aria-label="Decoded text" aria-live="off"></pre>
+          <div class="navtex-side">
+            <div class="navtex-list-wrap"><table id="navtex-list" class="navtex-list">
+              <thead><tr><th title="When it ended, UTC">UTC</th><th title="B1 B2 B3 B4, as after ZCZC">ID</th><th title="B1: the station's letter">Stn</th><th title="B2: the kind of message">Kind</th><th title="B3 B4: its number">No.</th></tr></thead>
+              <tbody></tbody>
+            </table></div>
+            <div id="navtex-message" class="navtex-message" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+
+      <p id="wefax-dial" class="hint"></p>
+      <div class="row">
+        <label title="Decode a recording (WAV or other audio) as if it came from the sound card" class="inline">Decode a recording <input id="wefax-file" type="file" accept="audio/*,.wav"></label>
+      </div>
+    </section>
+
     <section id="tx-panel" class="panel" data-mode="easypal">
       <h2>Transmit</h2>
       <label title="A picture (scaled and compressed to fit) or any file (sent as it is)">Picture or file <input id="tx-file" type="file"></label>
@@ -502,7 +572,7 @@
       <div id="fix-requests"></div>
     </section>
 
-    <section id="received-panel" class="panel" data-mode="easypal">
+    <section id="received-panel" class="panel" data-mode="easypal wefax">
       <div class="row">
         <h2>Received</h2>
         <span id="gallery-count" class="hint grow"></span>

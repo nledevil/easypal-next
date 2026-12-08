@@ -59,8 +59,9 @@ import hell from './modes/hell/index.js';
 import thor from './modes/thor/index.js';
 import cw from './modes/cw/index.js';
 import wspr from './modes/wspr/index.js';
+import wefax from './modes/wefax/index.js';
 
-const MODES = [easypal, ft8, ft4, wspr, psk, rtty, mfsk, olivia, thor, mt63, hell, cw];
+const MODES = [easypal, ft8, ft4, wspr, psk, rtty, mfsk, olivia, thor, mt63, hell, cw, wefax];
 for (const m of MODES) addLogLabels(m.logLabels);
 let mode = null;
 

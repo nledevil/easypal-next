@@ -112,3 +112,12 @@ Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/thor/` 
 - `COPYING`
 
 Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/hell/` (`fldigi/`: the modem base class and one-line stand-ins for the other headers, FLTK's among them; `fldigi_shim.h`, `fldigi_shim.cpp`: the Hell raster's input, `put_rx_data`, collects the columns).
+
+## Weather fax and NAVTEX (`modem/modes/wefax/`)
+
+- `src/wefax/wefax.cxx`, `src/include/wefax.h`: the weather fax modem (APT and phasing detection, the FM demodulator, line-to-line correlation, the save rules)
+- `src/navtex/navtex.cxx`, `src/include/navtex.h`: the NAVTEX and SITOR-B modem (CCIR 476 with the FEC repeat, the message headers, its station catalogue code)
+- `src/filters/filters.cxx`, `src/include/filters.h`, `src/filters/fftfilt.cxx`, `src/include/fftfilt.h`, `src/include/gfft.h`, `src/include/mbuffer.h`, `src/include/complex.h`, `src/misc/misc.cxx`, `src/include/misc.h`, `src/include/globals.h` (the mode numbers)
+- `COPYING`
+
+Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/wefax/` (`fldigi/`: the modem base class, one-line stand-ins for the other headers and `wefax-pic.h`; `fldigi_shim.h`, `fldigi_shim.cpp`; `wefax_pic.cpp`). Not vendored: `src/wefax/wefax-pic.cxx` and `src/wefax/wefax_map.cxx` (FLTK windows), which `wefax_pic.cpp` stands in for.

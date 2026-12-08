@@ -38,6 +38,8 @@ const FILES = [
   'modes/hell/index.js', 'modes/hell/defaults.js', 'modes/hell/hell-core.js', 'modes/hell/raster.js', 'modes/hell/hell-worker.js', 'modes/hell/hell.css', 'wasm/hell.mjs', 'wasm/hell.wasm',
   // the WSPR mode
   'modes/wspr/index.js', 'modes/wspr/defaults.js', 'modes/wspr/wspr.js', 'modes/wspr/signal.js', 'modes/wspr/wspr-worker.js', 'modes/wspr/wsprnet.js', 'modes/wspr/hopping.js', 'wasm/wspr.mjs', 'wasm/wspr.wasm',
+  // the weather fax and NAVTEX mode
+  'modes/wefax/index.js', 'modes/wefax/defaults.js', 'modes/wefax/wefax-core.js', 'modes/wefax/wefax-worker.js', 'wasm/wefax.mjs', 'wasm/wefax.wasm',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
 
