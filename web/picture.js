@@ -1,7 +1,7 @@
 // Prepares a picture for transmission: scale it down and compress it to a target size.
 // EasyPal's own format is JPEG 2000, which looks much better than JPEG at the small sizes
 // that suit HF (a 640x480 picture at 8-15 KB). Other files are sent unchanged.
-import { cropRect, applyColour, orient, isPlain } from './picture-effects.js';
+import { cropRect, applyColour, sharpen, orient, isPlain } from './picture-effects.js';
 
 const PICTURE = /^image\/(jpeg|png|gif|bmp|webp|avif)$/;
 
@@ -126,6 +126,7 @@ export function renderPicture(source, { maxSide = 0, effects = null, overlay = n
   if (effects && !isPlain(effects)) {
     const img = g.getImageData(0, 0, width, height);
     applyColour(img.data, effects);
+    sharpen(img.data, width, height, effects.sharpen);
     const o = orient(img.data, width, height, effects);
     if (o.width !== width) {
       ({ width, height } = o);

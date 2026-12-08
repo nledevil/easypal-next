@@ -30,7 +30,11 @@ function showValues() {
     if (el.type === 'checkbox') el.checked = !!v;
     else el.value = v;
     const out = $('fx-dialog').querySelector(`[data-fx-out="${el.dataset.fx}"]`);
-    if (out) out.value = el.dataset.fx === 'gamma' ? Number(v).toFixed(2) : (v > 0 ? '+' : '') + v;
+    const key = el.dataset.fx;
+    if (out) {
+      out.value = key === 'gamma' ? Number(v).toFixed(2) : key === 'sharpen' ? String(v)
+        : (v > 0 ? '+' : '') + v + (key === 'hue' ? '°' : '');
+    }
   }
   const what = describeFx(fx);
   $('fx-open').classList.toggle('on', !!what);

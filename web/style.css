@@ -103,6 +103,8 @@ dialog.fx-dialog { width: min(720px, calc(100vw - 24px)); }
 .fx-show canvas { width: 100%; height: auto; max-height: 300px; object-fit: contain; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; display: block; }
 .fx-show p { margin: 4px 0 0; }
 .fx-controls { display: flex; flex-direction: column; gap: 6px; }
+/* A slider's name to its left, so the dialog fits a 768 px high window. */
+.fx-controls > label { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); align-items: center; gap: 6px; }
 .fx-controls output { width: 36px; text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
 .fx-checks { gap: 6px 12px; }
 .fx-crop input.small { width: 52px; }

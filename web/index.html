@@ -540,7 +540,7 @@
       <h2>Transmit</h2>
       <label title="A picture (scaled and compressed to fit) or any file (sent as it is)">Picture or file <input id="tx-file" type="file"></label>
       <div id="tx-recent" class="recent" hidden><span class="hint">Sent lately:</span></div>
-      <div id="tx-preview" class="preview" hidden><img alt="Picture as it will be sent"><button type="button" id="fx-open" class="secondary small fx-open" title="Brightness, contrast, colour, greyscale, invert, rotate, flip and crop (EasyPal&#x27;s Color Adjust and Effects), applied before the picture is compressed">Effects…</button></div>
+      <div id="tx-preview" class="preview" hidden><img alt="Picture as it will be sent"><button type="button" id="fx-open" class="secondary small fx-open" title="Brightness, contrast, colour, hue, equalize, sharpen, greyscale, invert, rotate, flip and crop (EasyPal&#x27;s Color Adjust and Effects), applied before the picture is compressed">Effects…</button></div>
       <p id="tx-summary" class="summary"></p>
       <div class="row">
         <button title="Key the radio and send the picture or file in the mode set below" id="transmit" disabled>Transmit</button>
@@ -871,9 +871,12 @@
           <label title="Colour balance: more or less red">Red <span class="inline-input"><input type="range" min="-100" max="100" step="1" data-fx="red"><output data-fx-out="red"></output></span></label>
           <label title="Colour balance: more or less green">Green <span class="inline-input"><input type="range" min="-100" max="100" step="1" data-fx="green"><output data-fx-out="green"></output></span></label>
           <label title="Colour balance: more or less blue">Blue <span class="inline-input"><input type="range" min="-100" max="100" step="1" data-fx="blue"><output data-fx-out="blue"></output></span></label>
+          <label title="Turn the colours around the colour wheel, in degrees: 120 makes red green">Hue <span class="inline-input"><input type="range" min="-180" max="180" step="1" data-fx="hue"><output data-fx-out="hue"></output></span></label>
+          <label title="Crisper edges and detail (an unsharp mask); flat areas stay as they are">Sharpen <span class="inline-input"><input type="range" min="0" max="100" step="1" data-fx="sharpen"><output data-fx-out="sharpen"></output></span></label>
           <div class="row fx-checks">
             <label class="inline" title="Black and white"><input type="checkbox" data-fx="grey"> Greyscale</label>
             <label class="inline" title="A negative"><input type="checkbox" data-fx="invert"> Invert</label>
+            <label class="inline" title="Spread the light and dark tones over the whole range, keeping each colour's hue"><input type="checkbox" data-fx="equalize"> Equalize</label>
             <label class="inline" title="Mirror left to right"><input type="checkbox" data-fx="flipH"> Mirror</label>
             <label class="inline" title="Upside down"><input type="checkbox" data-fx="flipV"> Flip</label>
           </div>
