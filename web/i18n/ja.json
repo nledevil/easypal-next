@@ -1354,6 +1354,27 @@
   "not uploaded:": "アップロードされず:",
   "Uploading {1} as TX1.jpg…": "{1} を TX1.jpg としてアップロード中…",
   "Uploaded {1} as TX1.jpg to {2}.": "{1} を TX1.jpg として {2} にアップロードしました。",
-  "TX1.jpg not uploaded: {1}": "TX1.jpg はアップロードされませんでした: {1}"
+  "TX1.jpg not uploaded: {1}": "TX1.jpg はアップロードされませんでした: {1}",
+  "Remove {1}": "{1} を削除",
+  "{1}: a picture beacon (in the gallery)": "{1}: 画像ビーコン（ギャラリーにあります）",
+  "No pictures chosen yet: the beacon sends its status as text.": "画像がまだ選ばれていません: ビーコンは状態をテキストで送ります。",
+  "The text status takes about {1} s on air in {2}.": "テキストの状態は {2} で約 {1} 秒の送信です。",
+  "The beacon picture: {1}×{2}, {3} KB, about {4} s on air in {5} (the text status: about {6} s).": "ビーコン画像: {1}×{2}、{3} KB、{5} で約 {4} 秒の送信（テキストの状態: 約 {6} 秒）。",
+  "Longer than the longest send ({1} s): the text status goes instead.": "最長送信時間（{1} 秒）より長いため、代わりにテキストの状態を送ります。",
+  "Could not make the beacon picture: {1}": "ビーコン画像を作れませんでした: {1}",
+  "Could not use that picture: {1}": "その画像は使えません: {1}",
+  ", picture beacon every {1} min": "、{1} 分ごとに画像ビーコン",
+  "The last beacon was the text status: no pictures chosen for it.": "前回のビーコンはテキストの状態でした: 画像が選ばれていません。",
+  "The last beacon was the text status: its picture would take {1} s, over the {2} s limit.": "前回のビーコンはテキストの状態でした: 画像は {1} 秒かかり、上限の {2} 秒を超えます。",
+  "The last beacon was the text status: the picture could not be made ({1}).": "前回のビーコンはテキストの状態でした: 画像を作れませんでした（{1}）。",
+  "A picture beacon is a small JPEG 2000 picture sent instead of the text status, as EasyPal repeaters could send pictures. Any HamDRM station shows it in its gallery": "画像ビーコンは、テキストの状態の代わりに送る小さな JPEG 2000 画像です。EasyPal のレピーターも画像を送れました。どの HamDRM 局でもギャラリーに表示されます",
+  "Beacon sends": "ビーコンの内容",
+  "its status as text": "状態をテキストで",
+  "a picture: a card with its callsign": "画像: コールサイン入りのカード",
+  "a picture: my pictures, in turn": "画像: 自分の画像を順番に",
+  "The beacon picture's size: a bigger picture looks better but takes longer on air": "ビーコン画像のサイズ: 大きいほどきれいですが、送信に時間がかかります",
+  "Picture up to": "画像の上限",
+  "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "ビーコン用の画像。順番に送ります（最大 4 枚、320 ピクセルに縮小）",
+  "Add pictures…": "画像を追加…"
  }
 }

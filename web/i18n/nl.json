@@ -1354,6 +1354,27 @@
   "not uploaded:": "niet geüpload:",
   "Uploading {1} as TX1.jpg…": "{1} uploaden als TX1.jpg…",
   "Uploaded {1} as TX1.jpg to {2}.": "{1} geüpload als TX1.jpg naar {2}.",
-  "TX1.jpg not uploaded: {1}": "TX1.jpg niet geüpload: {1}"
+  "TX1.jpg not uploaded: {1}": "TX1.jpg niet geüpload: {1}",
+  "Remove {1}": "{1} verwijderen",
+  "{1}: a picture beacon (in the gallery)": "{1}: een beeldbaken (in de galerij)",
+  "No pictures chosen yet: the beacon sends its status as text.": "Nog geen beelden gekozen: het baken zendt zijn status als tekst.",
+  "The text status takes about {1} s on air in {2}.": "De tekststatus duurt ongeveer {1} s in de lucht in {2}.",
+  "The beacon picture: {1}×{2}, {3} KB, about {4} s on air in {5} (the text status: about {6} s).": "Het bakenbeeld: {1}×{2}, {3} KB, ongeveer {4} s in de lucht in {5} (de tekststatus: ongeveer {6} s).",
+  "Longer than the longest send ({1} s): the text status goes instead.": "Langer dan de langste uitzending ({1} s): de tekststatus gaat in plaats daarvan.",
+  "Could not make the beacon picture: {1}": "Kon het bakenbeeld niet maken: {1}",
+  "Could not use that picture: {1}": "Kan dat beeld niet gebruiken: {1}",
+  ", picture beacon every {1} min": ", beeldbaken elke {1} min",
+  "The last beacon was the text status: no pictures chosen for it.": "Het laatste baken was de tekststatus: er zijn geen beelden voor gekozen.",
+  "The last beacon was the text status: its picture would take {1} s, over the {2} s limit.": "Het laatste baken was de tekststatus: het beeld zou {1} s duren, boven de grens van {2} s.",
+  "The last beacon was the text status: the picture could not be made ({1}).": "Het laatste baken was de tekststatus: het beeld kon niet worden gemaakt ({1}).",
+  "A picture beacon is a small JPEG 2000 picture sent instead of the text status, as EasyPal repeaters could send pictures. Any HamDRM station shows it in its gallery": "Een beeldbaken is een klein JPEG 2000-beeld dat in plaats van de tekststatus wordt gezonden, zoals EasyPal-repeaters beelden konden zenden. Elk HamDRM-station toont het in zijn galerij",
+  "Beacon sends": "Het baken zendt",
+  "its status as text": "zijn status als tekst",
+  "a picture: a card with its callsign": "een beeld: een kaart met zijn roepnaam",
+  "a picture: my pictures, in turn": "een beeld: mijn beelden, om de beurt",
+  "The beacon picture's size: a bigger picture looks better but takes longer on air": "De grootte van het bakenbeeld: een groter beeld ziet er beter uit, maar duurt langer in de lucht",
+  "Picture up to": "Beeld tot",
+  "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Beelden voor het baken, na elkaar gezonden (hoogstens 4; verkleind tot 320 pixels)",
+  "Add pictures…": "Beelden toevoegen…"
  }
 }

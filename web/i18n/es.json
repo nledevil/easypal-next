@@ -1354,6 +1354,27 @@
   "not uploaded:": "no subido:",
   "Uploading {1} as TX1.jpg…": "Subiendo {1} como TX1.jpg…",
   "Uploaded {1} as TX1.jpg to {2}.": "{1} subido como TX1.jpg a {2}.",
-  "TX1.jpg not uploaded: {1}": "TX1.jpg no subido: {1}"
+  "TX1.jpg not uploaded: {1}": "TX1.jpg no subido: {1}",
+  "Remove {1}": "Quitar {1}",
+  "{1}: a picture beacon (in the gallery)": "{1}: una baliza de imagen (en la galería)",
+  "No pictures chosen yet: the beacon sends its status as text.": "Aún no hay imágenes elegidas: la baliza envía su estado como texto.",
+  "The text status takes about {1} s on air in {2}.": "El estado en texto dura unos {1} s en el aire en {2}.",
+  "The beacon picture: {1}×{2}, {3} KB, about {4} s on air in {5} (the text status: about {6} s).": "La imagen de baliza: {1}×{2}, {3} KB, unos {4} s en el aire en {5} (el estado en texto: unos {6} s).",
+  "Longer than the longest send ({1} s): the text status goes instead.": "Más larga que el envío más largo ({1} s): se envía el estado en texto en su lugar.",
+  "Could not make the beacon picture: {1}": "No se pudo crear la imagen de baliza: {1}",
+  "Could not use that picture: {1}": "No se puede usar esa imagen: {1}",
+  ", picture beacon every {1} min": ", baliza de imagen cada {1} min",
+  "The last beacon was the text status: no pictures chosen for it.": "La última baliza fue el estado en texto: no hay imágenes elegidas para ella.",
+  "The last beacon was the text status: its picture would take {1} s, over the {2} s limit.": "La última baliza fue el estado en texto: su imagen tardaría {1} s, por encima del límite de {2} s.",
+  "The last beacon was the text status: the picture could not be made ({1}).": "La última baliza fue el estado en texto: no se pudo crear la imagen ({1}).",
+  "A picture beacon is a small JPEG 2000 picture sent instead of the text status, as EasyPal repeaters could send pictures. Any HamDRM station shows it in its gallery": "Una baliza de imagen es una pequeña imagen JPEG 2000 enviada en lugar del estado en texto, como podían enviar imágenes los repetidores EasyPal. Cualquier estación HamDRM la muestra en su galería",
+  "Beacon sends": "La baliza envía",
+  "its status as text": "su estado como texto",
+  "a picture: a card with its callsign": "una imagen: una tarjeta con su indicativo",
+  "a picture: my pictures, in turn": "una imagen: mis imágenes, por turnos",
+  "The beacon picture's size: a bigger picture looks better but takes longer on air": "El tamaño de la imagen de baliza: una imagen mayor se ve mejor pero tarda más en el aire",
+  "Picture up to": "Imagen de hasta",
+  "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Imágenes para la baliza, enviadas una tras otra (como mucho 4; reducidas a 320 píxeles)",
+  "Add pictures…": "Añadir imágenes…"
  }
 }

@@ -5,7 +5,7 @@
 // "Act as a repeater" on, this station keeps the files it receives completely (marked in the
 // received store, so the gallery and the repeater share them; size and age limits decide which are
 // offered), answers those requests, answers BSRs for what it sent with a FIX by itself, and can
-// send a beacon. Nothing goes out by itself unless the repeater is on, and everything goes through
+// send a beacon (its status as text, or a small picture: repeater-card.js). Nothing goes out by itself unless the repeater is on, and everything goes through
 // sendAudio: the wait for a clear channel, the CW ID and the log. Not with hybrid sending, as in
 // EasyPal. The on-air format is in repeater-format.js.
 import { settings, save, addDefaults, onSettingsChange, refreshBound } from '../../settings.js';
@@ -15,11 +15,15 @@ import { sendAudio, transmitting, onTxChange } from '../../transmit.js';
 import { log, addLogLabels } from '../../log.js';
 import { $, setStatus, setText, sleep } from '../../ui.js';
 import { plural } from '../../i18n.js';
-import { encode, txOptions, modeName, state } from './modem.js';
+import { renderPicture } from '../../picture.js';
+import { encode, encodeJp2, txOptions, modeName, state } from './modem.js';
 import {
-  COMMANDS, encodeRequest, parseRepeaterFile, isRepeaterName, keepForRepeater, beaconMinutes, exclusive, refusal,
+  COMMANDS, encodeRequest, encodeStatus, parseRepeaterFile, isRepeaterName, keepForRepeater, beaconMinutes, exclusive, refusal,
 } from './repeater-format.js';
 import { RepeaterCore } from './repeater-core.js';
+import {
+  beaconCard, stampPicture, beaconPictureName, beaconBytes, isBeaconPicture, CARD_WIDTH, MAX_BEACON_PICTURES,
+} from './repeater-card.js';
 
 addDefaults({
   rptrOn: false,          // act as a repeater
@@ -29,6 +33,10 @@ addDefaults({
   rptrMaxSeconds: 600,    // a file longer than this on air is not sent (EasyPal's repeater limit)
   rptrBeacon: false,      // send the repeater's status every rptrBeaconMin minutes when the channel is clear
   rptrBeaconMin: 30,      // 10-60
+  rptrBeaconPic: 'text',  // what the beacon sends: text (its status) | card (a picture drawn with its call) | pictures (the user's, in turn)
+  rptrBeaconKB: 3,        // the beacon picture's size, 1-8 KB (JPEG 2000), which sets its airtime
+  rptrBeaconPics: [],     // the user's beacon pictures: [{ name, url }] (a JPEG data URL, longer side 320)
+  rptrBeaconNext: 0,      // which of them goes next
   rptrBanned: '',         // callsigns it ignores (EasyPal's banned callsigns); K1* matches K1…
   rptrAllowed: '',        // if set, only these may use it
   rptrControl: '',        // callsigns that may pause it or switch its beacon over the air
@@ -67,6 +75,25 @@ panel.innerHTML = `
     </div>
     <label title="Send the repeater's status, with its callsign, every 10-60 minutes when the channel is clear" class="inline">
       <input type="checkbox" data-setting="rptrBeacon"> Beacon every <input type="number" min="10" max="60" data-setting="rptrBeaconMin" class="small"> minutes when the channel is clear</label>
+    <div class="row">
+      <label title="A picture beacon is a small JPEG 2000 picture sent instead of the text status, as EasyPal repeaters could send pictures. Any HamDRM station shows it in its gallery" class="inline">Beacon sends
+        <select data-setting="rptrBeaconPic">
+          <option value="text">its status as text</option>
+          <option value="card">a picture: a card with its callsign</option>
+          <option value="pictures">a picture: my pictures, in turn</option>
+        </select></label>
+      <label title="The beacon picture's size: a bigger picture looks better but takes longer on air" class="inline">Picture up to
+        <input type="number" min="1" max="8" data-setting="rptrBeaconKB" class="small"> KB</label>
+    </div>
+    <div class="row" id="rptr-pics-row" hidden>
+      <button type="button" class="secondary" id="rptr-pic-add" title="Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)">Add pictures…</button>
+      <input type="file" id="rptr-pic-file" accept="image/*" multiple hidden>
+      <span id="rptr-pic-list" class="grow"></span>
+    </div>
+    <div class="row" id="rptr-beacon-show">
+      <canvas id="rptr-beacon-preview" width="320" height="160" style="max-width: 100%; height: auto" hidden></canvas>
+      <span id="rptr-beacon-air" class="hint grow"></span>
+    </div>
     <div class="grid">
       <label title="Callsigns the repeater ignores, and whose files it doesn't keep. K1* matches every call starting K1">Banned callsigns <input data-setting="rptrBanned" placeholder="none" spellcheck="false" autocomplete="off"></label>
       <label title="If set, only these callsigns may use the repeater">Only these callsigns <input data-setting="rptrAllowed" placeholder="anyone" spellcheck="false" autocomplete="off"></label>
@@ -106,6 +133,13 @@ function renderHeard() {
     row.className = 'rptr-row';
     const use = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary small-btn', textContent: 'Use', title: `Ask ${h.from} from now on` });
     use.onclick = () => { save({ rptrTarget: h.from }); refreshBound('rptrTarget'); };
+    if (h.picture) {
+      const line = document.createElement('span');
+      setText(line, [` ${utc(h.time)}: a picture beacon (in the gallery) `]);
+      row.append(Object.assign(document.createElement('b'), { textContent: h.from }), line, use);
+      box.append(row);
+      continue;
+    }
     const s = h.status;
     // Phrases, one text node each, so each is found in the dictionaries; the station's own info as sent.
     const line = document.createElement('span');
@@ -143,7 +177,7 @@ function renderDirectory() {
 
 // ---------------------------------------------------------------- being a repeater
 const core = new RepeaterCore({
-  settings, now: Date.now, sleep, random: Math.random,
+  settings, now: () => Date.now(), sleep, random: Math.random,
   files: () => allReceived(),
   async encode(bytes, name, { text }) {
     const opts = { ...txOptions(), ...(text ? { reedSolomon: 0 } : {}) };
@@ -164,7 +198,109 @@ const core = new RepeaterCore({
   busy: () => transmitting() || (isListening() && channel.busy(performance.now())),
   modeName: (opts) => modeName(opts || txOptions()),
   save, log,
+  beaconPicture,
 });
+
+// ---------------------------------------------------------------- the picture beacon
+// The next of the user's beacon pictures, with the band giving the callsign and time. -> RGBA, or null.
+async function userPicture(call, date, { advance = true } = {}) {
+  const pics = settings.rptrBeaconPics || [];
+  if (!pics.length) return null;
+  const i = (Number(settings.rptrBeaconNext) || 0) % pics.length;
+  if (advance) save({ rptrBeaconNext: (i + 1) % pics.length });
+  const bmp = await createImageBitmap(await (await fetch(pics[i].url)).blob());
+  const canvas = renderPicture(bmp, { maxSide: CARD_WIDTH });
+  bmp.close();
+  const img = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+  return stampPicture(img, { call, date });
+}
+
+// The beacon picture as RGBA (no encoding): the card, or the user's next picture.
+const beaconImage = ({ kind, call, date, files, state: st, advance }) =>
+  (kind === 'pictures' ? userPicture(call, date, { advance }) : Promise.resolve(beaconCard({ call, date, files, state: st })));
+
+// For the core: the picture as a .jp2 file, in the size the settings ask for.
+async function beaconPicture(info) {
+  const img = await beaconImage(info);
+  if (!img) return null;
+  const bytes = await encodeJp2(img.data, img.width, img.height, beaconBytes(settings.rptrBeaconKB));
+  return { name: beaconPictureName(info.date), bytes };
+}
+
+// Show what the beacon will look like and how long it takes on air, in the station's TX mode.
+let airRun = 0;
+async function showBeacon() {
+  const run = ++airRun;
+  const kind = settings.rptrBeaconPic || 'text';
+  $('rptr-pics-row').hidden = kind !== 'pictures';
+  renderPictureList();
+  const preview = $('rptr-beacon-preview');
+  if (!state.ready || !$('rptr-own-box').open) return;
+  const opts = { ...txOptions(), reedSolomon: 0 }, mode = modeName(opts), date = new Date(), call = settings.callsign || 'N0CALL';
+  const limit = Number(settings.rptrMaxSeconds) || 600;
+  try {
+    const text = encodeStatus({ from: call, files: own.files, beaconMin: beaconMinutes(settings.rptrBeaconMin), mode, date });
+    const textSec = (await encode(text.bytes, text.name, opts)).pcm.length / SAMPLE_RATE;
+    if (run !== airRun) return;
+    const img = kind === 'text' ? null : await beaconImage({ kind, call, date, files: own.files, state: 'on', advance: false });
+    if (!img) {
+      preview.hidden = true;
+      setStatus('rptr-beacon-air', [kind === 'pictures' ? 'No pictures chosen yet: the beacon sends its status as text.' : '',
+        `The text status takes about ${Math.round(textSec)} s on air in ${mode}.`]);
+      return;
+    }
+    const bytes = await encodeJp2(img.data, img.width, img.height, beaconBytes(settings.rptrBeaconKB));
+    const sec = (await encode(bytes, beaconPictureName(date), opts)).pcm.length / SAMPLE_RATE;
+    if (run !== airRun) return;
+    preview.width = img.width; preview.height = img.height;
+    preview.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(img.data), img.width, img.height), 0, 0);
+    preview.hidden = false;
+    setStatus('rptr-beacon-air', [
+      `The beacon picture: ${img.width}×${img.height}, ${(bytes.length / 1024).toFixed(1)} KB, about ${Math.round(sec)} s on air in ${mode} (the text status: about ${Math.round(textSec)} s).`,
+      sec > limit ? ` Longer than the longest send (${limit} s): the text status goes instead.` : '',
+    ], sec > limit ? 'bad' : '');
+  } catch (err) {
+    if (run === airRun) setStatus('rptr-beacon-air', `Could not make the beacon picture: ${err.message}`, 'bad');
+  }
+}
+let airTimer = 0;
+const showBeaconSoon = () => { clearTimeout(airTimer); airTimer = setTimeout(showBeacon, 300); };
+$('rptr-own-box').addEventListener('toggle', showBeaconSoon);
+
+function renderPictureList() {
+  const box = $('rptr-pic-list');
+  box.innerHTML = '';
+  (settings.rptrBeaconPics || []).forEach((p, i) => {
+    const x = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary small-btn', textContent: '×', title: `Remove ${p.name}` });
+    x.onclick = () => save({ rptrBeaconPics: settings.rptrBeaconPics.filter((_, j) => j !== i), rptrBeaconNext: 0 });
+    box.append(Object.assign(document.createElement('span'), { textContent: ` ${p.name} ` }), x);
+  });
+  $('rptr-pic-add').disabled = (settings.rptrBeaconPics || []).length >= MAX_BEACON_PICTURES;
+}
+
+$('rptr-pic-add').onclick = () => $('rptr-pic-file').click();
+$('rptr-pic-file').onchange = async (e) => {
+  const pics = [...(settings.rptrBeaconPics || [])];
+  try {
+    for (const file of [...e.target.files].slice(0, MAX_BEACON_PICTURES - pics.length)) {
+      const bmp = await createImageBitmap(file);
+      const canvas = renderPicture(bmp, { maxSide: CARD_WIDTH });
+      bmp.close();
+      const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 });
+      const url = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+        r.readAsDataURL(blob);
+      });
+      pics.push({ name: file.name, url });
+    }
+    save({ rptrBeaconPics: pics });
+  } catch (err) {
+    setStatus('rptr-beacon-air', `Could not use that picture: ${err.message}`, 'bad');
+  }
+  e.target.value = '';
+};
 
 let own = { files: 0, bytes: 0 };
 async function showOwn() {
@@ -176,10 +312,16 @@ async function showOwn() {
   const why = on && (!settings.callsign || !isListening());
   // Whole phrases, each in the dictionaries (setStatus shows them as one line).
   const n = own.files, size = kb(own.bytes);
+  const note = core.beaconNote;
   setStatus('rptr-own', !on ? 'Off.' : [
     core.paused ? plural(n, 'On, paused by remote control: offering {1} file ({2})', 'On, paused by remote control: offering {1} files ({2})', [n, size])
       : plural(n, 'On: offering {1} file ({2})', 'On: offering {1} files ({2})', [n, size]),
-    settings.rptrBeacon && `, beacon every ${beaconMinutes(settings.rptrBeaconMin)} min`, '.',
+    settings.rptrBeacon && (settings.rptrBeaconPic === 'text' ? `, beacon every ${beaconMinutes(settings.rptrBeaconMin)} min`
+      : `, picture beacon every ${beaconMinutes(settings.rptrBeaconMin)} min`), '.',
+    // Why the last beacon was the text status when a picture was asked for.
+    note?.why === 'none' && ' The last beacon was the text status: no pictures chosen for it.',
+    note?.why === 'long' && ` The last beacon was the text status: its picture would take ${note.seconds} s, over the ${note.limit} s limit.`,
+    note?.why === 'failed' && ` The last beacon was the text status: the picture could not be made (${note.error}).`,
     !settings.callsign ? ' Set your callsign in Station setup: the repeater answers nothing without it.'
       : !isListening() ? ' Start listening, or it hears no requests.' : '',
   ], why ? 'bad' : on ? 'ok' : '');
@@ -202,7 +344,8 @@ onSettingsChange((changes) => {
     setStatus('tx-status', x.note);
   }
   if (changes.rptrOn) core.restart();
-  if (['rptrOn', 'rptrBeacon', 'rptrBeaconMin', 'rptrMaxAgeDays', 'rptrMaxMB', 'rptrMaxFiles', 'callsign'].some((k) => k in changes)) showOwn();
+  if (['rptrOn', 'rptrBeacon', 'rptrBeaconMin', 'rptrBeaconPic', 'rptrMaxAgeDays', 'rptrMaxMB', 'rptrMaxFiles', 'callsign'].some((k) => k in changes)) showOwn();
+  if (['rptrBeaconPic', 'rptrBeaconKB', 'rptrBeaconPics', 'rptrBeaconMin', 'rptrMaxSeconds', 'callsign', 'mode', 'qam', 'bandwidth', 'interleave'].some((k) => k in changes)) showBeaconSoon();
   if ('rptrLastDir' in changes) renderDirectory();
 });
 onTxChange(() => { for (const b of $('rptr-files').querySelectorAll('button')) b.disabled = transmitting(); });
@@ -211,6 +354,15 @@ onTxChange(() => { for (const b of $('rptr-files').querySelectorAll('button')) b
 // A file received: if it is repeater traffic, deal with it here and return true (it is not shown as
 // a file or a message). ctx: { snr, source } (state.source: only requests heard on the air are answered).
 export function repeaterHears(msg, { snr = null, source = 'air' } = {}) {
+  if (isBeaconPicture(msg.name)) {
+    // A repeater's picture beacon: listed here, and shown in the gallery like any picture.
+    if (source !== 'selftest' && msg.callsign) {
+      heard.unshift({ from: msg.callsign.toUpperCase(), time: Date.now(), picture: true });
+      heard.splice(5);
+      renderHeard();
+    }
+    return false;
+  }
   if (!isRepeaterName(msg.name)) return false;
   const p = parseRepeaterFile(msg.name, msg.data, msg.callsign);
   if (!p) return false;
@@ -254,3 +406,4 @@ export function repeaterFix(sent, callsign, sendFix) {
 
 renderDirectory();
 showOwn();
+showBeacon();

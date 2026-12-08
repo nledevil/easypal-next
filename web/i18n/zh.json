@@ -1354,6 +1354,27 @@
   "not uploaded:": "未上传：",
   "Uploading {1} as TX1.jpg…": "正在将 {1} 上传为 TX1.jpg…",
   "Uploaded {1} as TX1.jpg to {2}.": "已将 {1} 作为 TX1.jpg 上传到 {2}。",
-  "TX1.jpg not uploaded: {1}": "TX1.jpg 未上传：{1}"
+  "TX1.jpg not uploaded: {1}": "TX1.jpg 未上传：{1}",
+  "Remove {1}": "移除 {1}",
+  "{1}: a picture beacon (in the gallery)": "{1}：图片信标（在图库中）",
+  "No pictures chosen yet: the beacon sends its status as text.": "尚未选择图片：信标以文本发送其状态。",
+  "The text status takes about {1} s on air in {2}.": "文本状态在 {2} 下约需发射 {1} 秒。",
+  "The beacon picture: {1}×{2}, {3} KB, about {4} s on air in {5} (the text status: about {6} s).": "信标图片：{1}×{2}，{3} KB，在 {5} 下约需发射 {4} 秒（文本状态：约 {6} 秒）。",
+  "Longer than the longest send ({1} s): the text status goes instead.": "超过最长发送时间（{1} 秒）：改为发送文本状态。",
+  "Could not make the beacon picture: {1}": "无法生成信标图片：{1}",
+  "Could not use that picture: {1}": "无法使用该图片：{1}",
+  ", picture beacon every {1} min": "，每 {1} 分钟发送图片信标",
+  "The last beacon was the text status: no pictures chosen for it.": "上次信标为文本状态：未为其选择图片。",
+  "The last beacon was the text status: its picture would take {1} s, over the {2} s limit.": "上次信标为文本状态：其图片需要 {1} 秒，超过 {2} 秒的上限。",
+  "The last beacon was the text status: the picture could not be made ({1}).": "上次信标为文本状态：无法生成图片（{1}）。",
+  "A picture beacon is a small JPEG 2000 picture sent instead of the text status, as EasyPal repeaters could send pictures. Any HamDRM station shows it in its gallery": "图片信标是一张小型 JPEG 2000 图片，代替文本状态发送，就像 EasyPal 中继台可以发送图片一样。任何 HamDRM 电台都会在图库中显示它",
+  "Beacon sends": "信标发送",
+  "its status as text": "文本状态",
+  "a picture: a card with its callsign": "图片：带呼号的卡片",
+  "a picture: my pictures, in turn": "图片：我的图片，轮流发送",
+  "The beacon picture's size: a bigger picture looks better but takes longer on air": "信标图片的大小：图片越大越清晰，但发射时间越长",
+  "Picture up to": "图片最大",
+  "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "用于信标的图片，逐张发送（最多 4 张；缩放到 320 像素）",
+  "Add pictures…": "添加图片…"
  }
 }

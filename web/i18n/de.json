@@ -1354,6 +1354,27 @@
   "not uploaded:": "nicht hochgeladen:",
   "Uploading {1} as TX1.jpg…": "{1} wird als TX1.jpg hochgeladen…",
   "Uploaded {1} as TX1.jpg to {2}.": "{1} als TX1.jpg auf {2} hochgeladen.",
-  "TX1.jpg not uploaded: {1}": "TX1.jpg nicht hochgeladen: {1}"
+  "TX1.jpg not uploaded: {1}": "TX1.jpg nicht hochgeladen: {1}",
+  "Remove {1}": "{1} entfernen",
+  "{1}: a picture beacon (in the gallery)": "{1}: eine Bildbake (in der Galerie)",
+  "No pictures chosen yet: the beacon sends its status as text.": "Noch keine Bilder gewählt: die Bake sendet ihren Status als Text.",
+  "The text status takes about {1} s on air in {2}.": "Der Textstatus dauert etwa {1} s auf Sendung in {2}.",
+  "The beacon picture: {1}×{2}, {3} KB, about {4} s on air in {5} (the text status: about {6} s).": "Das Bakenbild: {1}×{2}, {3} KB, etwa {4} s auf Sendung in {5} (der Textstatus: etwa {6} s).",
+  "Longer than the longest send ({1} s): the text status goes instead.": "Länger als die längste Sendung ({1} s): stattdessen geht der Textstatus.",
+  "Could not make the beacon picture: {1}": "Das Bakenbild konnte nicht erstellt werden: {1}",
+  "Could not use that picture: {1}": "Dieses Bild kann nicht verwendet werden: {1}",
+  ", picture beacon every {1} min": ", Bildbake alle {1} min",
+  "The last beacon was the text status: no pictures chosen for it.": "Die letzte Bake war der Textstatus: keine Bilder dafür gewählt.",
+  "The last beacon was the text status: its picture would take {1} s, over the {2} s limit.": "Die letzte Bake war der Textstatus: ihr Bild hätte {1} s gedauert, über der Grenze von {2} s.",
+  "The last beacon was the text status: the picture could not be made ({1}).": "Die letzte Bake war der Textstatus: das Bild konnte nicht erstellt werden ({1}).",
+  "A picture beacon is a small JPEG 2000 picture sent instead of the text status, as EasyPal repeaters could send pictures. Any HamDRM station shows it in its gallery": "Eine Bildbake ist ein kleines JPEG-2000-Bild, das statt des Textstatus gesendet wird, so wie EasyPal-Relais Bilder senden konnten. Jede HamDRM-Station zeigt es in ihrer Galerie",
+  "Beacon sends": "Die Bake sendet",
+  "its status as text": "ihren Status als Text",
+  "a picture: a card with its callsign": "ein Bild: eine Karte mit ihrem Rufzeichen",
+  "a picture: my pictures, in turn": "ein Bild: meine Bilder, der Reihe nach",
+  "The beacon picture's size: a bigger picture looks better but takes longer on air": "Die Größe des Bakenbilds: ein größeres Bild sieht besser aus, braucht aber länger auf Sendung",
+  "Picture up to": "Bild bis zu",
+  "Pictures for the beacon, sent one after another (at most 4; scaled to 320 pixels)": "Bilder für die Bake, eins nach dem anderen gesendet (höchstens 4; auf 320 Pixel verkleinert)",
+  "Add pictures…": "Bilder hinzufügen…"
  }
 }

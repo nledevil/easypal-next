@@ -4,7 +4,9 @@
 //
 // It answers requests heard over the air (interrogate, directory, get a file, remote control) one at
 // a time, after a short random pause so two repeaters hearing the same request don't start
-// together, and sends a beacon (its status) every 10-60 minutes when the channel is clear. It does
+// together, and sends a beacon every 10-60 minutes when the channel is clear: its status as text, or
+// (rptrBeaconPic) a small picture instead, a card drawn with its callsign or one the user chose (the
+// text status if the picture can't be made or would take longer than the airtime limit). It does
 // nothing while settings.rptrOn is off.
 import {
   COMMANDS, CONTROLS, encodeStatus, encodeDirectory, offeredFiles, refusal, addressedTo, callListed, parseCallList,
@@ -23,12 +25,15 @@ export class RepeaterCore {
   //   send(item)   async -> true if it went out in full (sendAudio, with its wait for a clear channel)
   //   transmitting()  -> true while sending;  busy() -> true while the channel is in use or we send
   //   modeName()   the TX mode, for the status;  save(changes);  log(entry)
+//   beaconPicture({ kind, call, date, files, state })  optional: async -> { name, bytes } (a .jp2), or
+//                null; kind 'card' or 'pictures' (rptrBeaconPic)
   constructor(deps) {
     this.d = deps;
     this.queue = [];
     this.running = null;         // the queue being sent
     this.paused = false;          // stopped by remote control: answers only a control station
     this.lastBeacon = deps.now();
+    this.beaconNote = null;       // why the last beacon was text when a picture was wanted: { why, … }
   }
 
   get on() { return !!this.d.settings.rptrOn; }
@@ -115,6 +120,11 @@ export class RepeaterCore {
       from: me, to, state: this.paused ? 'paused' : 'on', files: files.length, beaconMin: s.rptrBeacon ? beaconMinutes(s.rptrBeaconMin) : 0,
       mode: this.d.modeName(), snr: job.snr ?? null, info, date: new Date(this.d.now()),
     }), job.cmd === 'beacon' ? 'rptrbeacon' : 'rptrstatus', to, true);
+    if (job.cmd === 'beacon') this.beaconNote = null;
+    if (job.cmd === 'beacon' && s.rptrBeaconPic && s.rptrBeaconPic !== 'text') {
+      const pic = await this.pictureBeacon(files);
+      if (pic) return pic;
+    }
     if (job.cmd === 'dir') return this.item(encodeDirectory({ from: me, to, files, date: new Date(this.d.now()) }), 'rptrdir', to, true);
     if (job.cmd !== 'get') return status();
     const want = job.file.trim();
@@ -125,6 +135,32 @@ export class RepeaterCore {
     const limit = Number(s.rptrMaxSeconds) || 600;
     if (item.seconds > limit) return status(`${rec.name} would take ${Math.round(item.seconds)} s, over this repeater's ${limit} s limit`);
     return item;
+  }
+
+  // The beacon as a picture, sent like the text status (no Reed-Solomon, so it stays short), or null
+  // (and beaconNote says why: { why: 'failed', error } | { why: 'none' } | { why: 'long', seconds, limit })
+  // to send the text status instead.
+  async pictureBeacon(files) {
+    const s = this.d.settings, limit = Number(s.rptrMaxSeconds) || 600;
+    let pic = null;
+    try {
+      pic = this.d.beaconPicture && await this.d.beaconPicture({
+        kind: s.rptrBeaconPic, call: s.callsign, date: new Date(this.d.now()), files: files.length, state: this.paused ? 'paused' : 'on',
+      });
+    } catch (err) {
+      this.beaconNote = { why: 'failed', error: err.message };
+      return null;
+    }
+    if (!pic) {
+      this.beaconNote = { why: 'none' };
+      return null;
+    }
+    const item = await this.item(pic, 'rptrbeacon', '*', true);
+    if (item.seconds > limit) {
+      this.beaconNote = { why: 'long', seconds: Math.round(item.seconds), limit };
+      return null;
+    }
+    return { ...item, name: 'repeater picture beacon', logName: 'picture beacon' };
   }
 
   async item({ name, bytes }, kind, to, text) {
