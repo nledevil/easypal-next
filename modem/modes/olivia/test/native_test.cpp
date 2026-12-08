@@ -24,7 +24,22 @@ int main(int argc, char **argv)
 	core.configure(c);
 	const std::string msg = "CQ CQ DE N0XYZ N0XYZ K\n";
 	double txHz = getenv("TXHZ") ? atof(getenv("TXHZ")) : 1500;
-	std::vector<float> pcm = core.encode(msg, txHz);
+	std::vector<float> pcm;
+	if (getenv("STREAM")) {   // streamed: the text in pieces, idle between, then the end
+		core.txStart(txHz);
+		std::vector<long> st;
+		for (const std::string &piece : {std::string("CQ CQ "), std::string(""), std::string("DE N0XYZ N0XYZ K\n")}) {
+			std::vector<float> p = core.txAdd(piece, piece.empty() ? 48000 : 0, false, &st);
+			pcm.insert(pcm.end(), p.begin(), p.end());
+		}
+		std::vector<float> p = core.txAdd("", 0, true, &st);
+		pcm.insert(pcm.end(), p.begin(), p.end());
+		float peak = 0;
+		for (float v : pcm) peak = std::max(peak, std::fabs(v));
+		printf("streamed, peak %.3f\n", peak);
+	} else {
+		pcm = core.encode(msg, txHz);
+	}
 	// power of the signal, then noise for the S/N in 2500 Hz (white at 48 kHz: 24 kHz wide)
 	double p = 0;
 	for (float v : pcm) p += (double)v * v;

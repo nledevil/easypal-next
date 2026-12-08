@@ -19,6 +19,9 @@ std::deque<int> txQueue;
 std::vector<double> txOut;
 std::vector<Echo> txEcho;
 double txFrequency = 1500;
+bool txIdle = false;
+long txCall = 0;
+std::deque<long> txTaken;
 }
 
 int IMAGE_WIDTH = 4000;
@@ -44,9 +47,10 @@ void set_scope_mode(Digiscope::scope_mode) {}
 
 int get_tx_char()
 {
-	if (shim::txQueue.empty()) return GET_TX_CHAR_ETX;
+	if (shim::txQueue.empty()) return shim::txIdle ? GET_TX_CHAR_NODATA : GET_TX_CHAR_ETX;
 	int c = shim::txQueue.front();
 	shim::txQueue.pop_front();
+	shim::txTaken.push_back(shim::txCall);
 	return c;
 }
 

@@ -140,10 +140,50 @@ export class OliviaModem {
     return { pcm, echo: out, text: s.text.replace(/\r/g, '\n'), dropped: s.dropped };
   }
 
+  // A transmission sent a piece at a time, so what is typed during an over goes in the same over
+  // (the keyboard panel's TxFeeder). txStart(hz): a new one, with the mode, tones, bandwidth and
+  // reverse configured now; fldigi's start tones go out with the first piece. txAdd(text,
+  // { minSamples, finish }): the text (as prepare() gives it), then fldigi's idle (null
+  // characters, which print nothing) up to minSamples at 48 kHz if the text came to less; with
+  // finish, the rest, the stop tones and the end. Returns { pcm: Int16Array, starts }: for each
+  // character of text, the sample (counted from this piece, maybe past its end) where the block
+  // carrying it starts going out. A character is taken in, and its block starts, up to a block
+  // after it is typed: Olivia sends a few characters at a time.
+  txStart(hz) { this.r.txStart(hz); }
+  txAdd(text, { minSamples = 0, finish = false } = {}) {
+    const enc = new TextEncoder();
+    const bytes = [];
+    const first = [];
+    for (let i = 0; i < text.length; i++) {
+      const code = text.codePointAt(i);
+      const ch = String.fromCodePoint(code);
+      first.push(bytes.length);
+      if (ch.length === 2) { first.push(-1); i++; }
+      if (this.cfg.mode === 'contestia' && ch === '\n') bytes.push(13);   // Contestia's new line
+      else bytes.push(...enc.encode(ch));
+    }
+    const { pcm: f, starts } = this.r.txAdd(Uint8Array.from(bytes), minSamples, finish);
+    const pcm = new Int16Array(f.length);
+    for (let i = 0; i < f.length; i++) pcm[i] = Math.round(Math.max(-1, Math.min(1, f[i])) * PCM_SCALE);
+    return { pcm, starts: first.map((b) => (b < 0 ? -1 : starts[b])) };
+  }
+  txEnd() { this.r.txEnd(); }
+
   delete() { this.r.delete(); }
 }
 
-// ---------------------------------------------------------------- the log
+// The text as it will go out, as the TX box's echo shows it: Contestia's capitals (a new line
+// stays a new line here: txAdd() sends it as CR).
+export const prepare = (text, mode = 'olivia') => sendable(text, mode).text.replace(/\r/g, '\n');
+
+// ---------------------------------------------------------------- the macros and the log
+// A new line before and after, as on RTTY, so the text starts on a clean line.
+export function cqText(me) {
+  const m = me || 'MYCALL';
+  return `\nCQ CQ CQ de ${m} ${m} ${m}\nCQ CQ CQ de ${m} ${m} ${m} pse k\n`;
+}
+export const callDeText = (call, me) => `${call || 'CALL'} de ${me || 'MYCALL'} `;
+
 // ADIF 3.1 has OLIVIA as a mode with the submodes OLIVIA 4/125, 4/250, 8/250, 8/500, 16/500,
 // 16/1000 and 32/1000, and CONTESTI as a mode of its own.
 const ADIF_OLIVIA = ['4/125', '4/250', '8/250', '8/500', '16/500', '16/1000', '32/1000'];
@@ -151,4 +191,28 @@ export function adifMode({ mode = 'olivia', tones = 8, bandwidth = 250 } = {}) {
   if (mode === 'contestia') return { mode: 'CONTESTI', submode: '' };
   const sub = `${tones}/${bandwidth}`;
   return { mode: 'OLIVIA', submode: ADIF_OLIVIA.includes(sub) ? `OLIVIA ${sub}` : '' };
+}
+
+// A QSO's station-log entry (../../log.js): ADIF MODE OLIVIA with its SUBMODE (OLIVIA 8/250), or
+// CONTESTI; the setting also in the entry's mode text. freqHz: the dial plus the audio frequency
+// (USB), as fldigi logs it, or null when the dial isn't known.
+export function qsoEntry({ call, rstSent = '599', rstRcvd = '599', timeOn, now = Date.now(), dialHz = 0, audioHz = 0, cfg = {}, opName = '' }) {
+  const callsign = String(call || '').trim().toUpperCase();
+  const a = adifMode(cfg);
+  return {
+    dir: 'qso', kind: 'olivia', adifMode: a.mode, ...(a.submode ? { adifSubmode: a.submode } : {}),
+    callsign, rstSent: String(rstSent).trim(), rstRcvd: String(rstRcvd).trim(),
+    time: now, timeOn: timeOn && timeOn <= now ? timeOn : now,
+    name: [opName, modeName(cfg), `sent ${rstSent}`, `received ${rstRcvd}`].filter(Boolean).join(', '),
+    ...(opName ? { opName } : {}),
+    mode: modeName(cfg),
+    freqHz: dialHz ? Math.round(dialHz + audioHz) : null,
+  };
+}
+
+// The drop-down's settings: 'olivia-8-250' and so on.
+export const submodeId = ({ mode, tones, bandwidth }) => `${mode}-${tones}-${bandwidth}`;
+export function parseSubmode(id) {
+  const m = /^(olivia|contestia)-(\d+)-(\d+)$/.exec(String(id));
+  return m ? { mode: m[1], tones: Number(m[2]), bandwidth: Number(m[3]) } : { mode: 'olivia', tones: 8, bandwidth: 250 };
 }

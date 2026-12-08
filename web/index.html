@@ -219,6 +219,19 @@
       </div>
     </section>
 
+    <!-- The Olivia mode's panel (Olivia and Contestia): its controls row here, the rest from the kbd-panel template (modes/keyboard/panel.js) -->
+    <section id="olivia-panel" class="panel wide kbd-panel" data-mode="olivia" hidden>
+      <div class="row kbd-controls olivia-controls">
+        <label class="inline" title="Tones and bandwidth, which both stations must share. Olivia 8/250 is the usual one; more tones and bandwidth (32/1000) for poor paths. Contestia sends twice as fast, capitals only, a few dB less sensitive.">Mode <select data-setting="oliviaSubmode"><optgroup label="Olivia"><option value="olivia-8-250">Olivia 8/250</option><option value="olivia-8-500">Olivia 8/500</option><option value="olivia-16-500">Olivia 16/500</option><option value="olivia-32-1000">Olivia 32/1000</option><option value="olivia-4-250">Olivia 4/250</option><option value="olivia-8-1000">Olivia 8/1000</option><option value="olivia-4-125">Olivia 4/125</option><option value="olivia-16-1000">Olivia 16/1000</option></optgroup><optgroup label="Contestia"><option value="contestia-4-250">Contestia 4/250</option><option value="contestia-8-250">Contestia 8/250</option><option value="contestia-4-500">Contestia 4/500</option><option value="contestia-8-500">Contestia 8/500</option><option value="contestia-16-500">Contestia 16/500</option><option value="contestia-8-1000">Contestia 8/1000</option><option value="contestia-16-1000">Contestia 16/1000</option><option value="contestia-32-1000">Contestia 32/1000</option></optgroup></select></label>
+        <label class="inline" title="The audio frequency you listen and transmit on, about the middle of the tones. Click a signal on the waterfall to set it; the receiver finds a signal within 4 tone spacings of it by itself.">Frequency <span class="inline-input"><input type="number" min="200" max="3000" step="1" data-setting="oliviaFreq" data-number class="small"> Hz</span></label>
+        <label class="inline" title="Tones descending instead of ascending: try it when a strong signal prints nothing (a station on LSB, or a radio in reverse)"><input type="checkbox" data-setting="oliviaReverse"> Reverse</label>
+        <label class="inline" title="Print only what the decoder is sure of, so noise doesn't print junk between overs. Turn it down (or off) for the weakest signals."><input type="checkbox" data-setting="oliviaSquelch"> Squelch <input type="range" min="0" max="50" step="1" data-setting="oliviaSquelchLevel" class="olivia-sql" title="Squelch level, 0 to 50 (fldigi's slider): the decoder prints when its S/N is over level / 5 + 3"></label>
+        <span class="meter" title="Signal metric: the decoder's S/N, 0 to 100. Noise alone reads 0 to 3.">Signal <meter id="olivia-level" class="olivia-level" min="0" max="100" low="10" high="40" optimum="100" value="0"></meter></span>
+        <span class="meter" title="Signal to noise, as fldigi's status bar shows it, updated as characters print">s/n <b id="olivia-snr">–</b> dB</span>
+        <span class="meter" title="How far the signal is from your frequency, as the receiver found it (fldigi's f/o)">Offset <b id="olivia-offset">–</b> Hz</span>
+      </div>
+    </section>
+
     <section id="wspr-panel" class="panel wide" data-mode="wspr" hidden>
       <div class="row">
         <h2>WSPR</h2>

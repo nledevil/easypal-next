@@ -82,6 +82,17 @@ static int log2i(int v)
 	return n;
 }
 
+// The transmitter's numbers at 8 kHz: symbols in a FEC block, samples a symbol (one tx_process()
+// call each), and fldigi's start tones (olivia.h's TONE_DURATION) ahead of the first symbol.
+struct OliviaTiming { long symbolsPerBlock; double symbolSamples; double toneSamples; };
+static OliviaTiming timingOf(const OliviaConfig &c)
+{
+	return { c.contestia ? 32 : 64, 8000.0 * c.tones / c.bandwidth, (double)TONE_DURATION };
+}
+
+// fldigi's transmitter scales each symbol to a peak of 1; the filter's ringing adds a little.
+static const double TX_SCALE = 1 / 1.02;
+
 static modem *newModem(bool isContestia)
 {
 	if (isContestia) return new contestia(MODE_CONTESTIA);
@@ -205,5 +216,99 @@ std::vector<float> OliviaCore::encode(const std::string &bytes, double hz, std::
 	}
 	shim::txOut.clear();
 	shim::txEcho.clear();
+	return pcm;
+}
+
+// ---------------------------------------------------------------- streaming transmitter
+// y[6j + p] = 6 * sum_i h[p + 6i] * x[j - i]: the interpolator above made causal (it lags by
+// NTAPS/2 samples at 48 kHz), so each piece needs nothing from the next. (As RTTY's.)
+std::vector<float> OliviaCore::upStream(const std::vector<double> &in)
+{
+	const std::vector<double> &h = FirResampler6::taps();
+	const int L = (int)upHist_.size();
+	std::vector<float> out;
+	out.reserve(in.size() * 6);
+	for (double x : in) {
+		upHist_.erase(upHist_.begin());
+		upHist_.push_back(x);
+		for (int p = 0; p < 6; p++) {
+			double acc = 0;
+			for (int i = 0; p + 6 * i < NTAPS && i < L; i++) acc += h[p + 6 * i] * upHist_[L - 1 - i];
+			out.push_back((float)(6 * acc * TX_SCALE));
+		}
+	}
+	return out;
+}
+
+void OliviaCore::txStart(double hz)
+{
+	txHz_ = hz;
+	shim::txFrequency = hz;
+	shim::txQueue.clear();
+	shim::txTaken.clear();
+	shim::txCall = 0;
+	shim::txOut.clear();
+	tx_.reset(newModem(cfg_.contestia));
+	tx_->set_reverse(cfg_.reverse);
+	tx_->restart();
+	tx_->tx_init();
+	shim::rxText.clear();
+	txSamples_ = 0;
+	upHist_.assign(NTAPS / 6 + 1, 0.0);
+}
+
+void OliviaCore::txEnd() { tx_.reset(); }
+
+std::vector<float> OliviaCore::txAdd(const std::string &bytes, size_t minSamples, bool finish, std::vector<long> *starts)
+{
+	if (starts) starts->assign(bytes.size(), -1);
+	if (!tx_) return {};
+	const OliviaTiming t = timingOf(cfg_);
+	shim::txOut.clear();
+	shim::txEcho.clear();
+	shim::txTaken.clear();
+	for (char c : bytes) shim::txQueue.push_back((unsigned char)c);
+	shim::txFrequency = txHz_;
+	shim::txIdle = true;
+	const size_t base = txSamples_;
+	auto step = [&]() {
+		int r = tx_->tx_process();
+		shim::txCall++;
+		return r;
+	};
+	// The bytes are taken one a call while the encoder holds fewer than a block's worth, so this
+	// runs over as many blocks as the text needs.
+	for (size_t guard = 0; !shim::txQueue.empty() && guard < bytes.size() * 200 + 1000; guard++) step();
+	while (shim::txOut.size() * 6 < minSamples) step();   // idle: a symbol a call
+	bool done = false;
+	if (finish) {
+		shim::txIdle = false;
+		for (int guard = 0; guard < 4000; guard++)
+			if (step() < 0) break;   // the last blocks, the stop tones, the end
+		done = true;
+	}
+	shim::txIdle = false;
+	txSamples_ += shim::txOut.size();
+	std::vector<float> pcm = upStream(shim::txOut);
+	if (starts) {
+		// A byte taken in call k goes out in the block starting at the first block boundary at or
+		// after k (the encoder takes at most a block's worth ahead). Call k's symbol starts at
+		// k symbols after fldigi's start tones.
+		size_t n = std::min(shim::txTaken.size(), bytes.size());
+		for (size_t i = 0; i < n; i++) {
+			long k = shim::txTaken[i];
+			long b = (k + t.symbolsPerBlock - 1) / t.symbolsPerBlock * t.symbolsPerBlock;
+			double at8k = t.toneSamples + b * t.symbolSamples;
+			(*starts)[i] = (long)((at8k - (double)base) * 6) + NTAPS / 2;
+		}
+	}
+	if (done) {
+		std::vector<float> tail = upStream(std::vector<double>(upHist_.size(), 0.0));
+		pcm.insert(pcm.end(), tail.begin(), tail.end());
+		tx_.reset();
+	}
+	shim::txOut.clear();
+	shim::txEcho.clear();
+	shim::txTaken.clear();
 	return pcm;
 }

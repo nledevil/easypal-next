@@ -11,6 +11,10 @@
 //   {type:'stop'}                            the receiver is off (another mode is active)
 //   {type:'ping', id}                        -> result: 'ready' (the modem has loaded)
 //   {type:'encode', id, text, hz}            -> result: {pcm: Int16Array 48 kHz, echo: [{t, ch}], text, dropped}
+//   {type:'txStart', id, hz}                 -> result: true; a streamed transmission starts
+//   {type:'txAdd', id, text, minSamples, finish}   -> result: {pcm, starts}, its next piece
+//   {type:'txEnd'}                           the streamed transmission is over (or was stopped)
+//   {type:'rx', samples}                     audio from a recording, decoded as live audio is
 //   {type:'push', id, samples}               -> result: {text, freq, metric, snr, offset} (audio not
 //                                               from the sound card: a test signal)
 // Messages out:
@@ -75,6 +79,21 @@ function handle(e) {
         postMessage({ type: 'result', id: m.id, result }, [result.pcm.buffer]);
         break;
       }
+      case 'txStart':
+        modem.txStart(m.hz);
+        postMessage({ type: 'result', id: m.id, result: true });
+        break;
+      case 'txAdd': {
+        const result = modem.txAdd(m.text, { minSamples: m.minSamples, finish: m.finish });
+        postMessage({ type: 'result', id: m.id, result }, [result.pcm.buffer]);
+        break;
+      }
+      case 'txEnd':
+        modem.txEnd();
+        break;
+      case 'rx':
+        heard(m.samples);
+        break;
       case 'push':
         postMessage({ type: 'result', id: m.id, result: heard(m.samples) });
         break;

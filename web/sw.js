@@ -26,8 +26,8 @@ const FILES = [
   'modes/cw/index.js', 'modes/cw/defaults.js', 'modes/cw/text.js', 'modes/cw/cw-engine.js', 'modes/cw/cw-worker.js', 'wasm/cw.mjs', 'wasm/cw.wasm',
   // the RTTY mode
   'modes/rtty/index.js', 'modes/rtty/defaults.js', 'modes/rtty/text.js', 'modes/rtty/receiver.js', 'modes/rtty/rtty-worker.js', 'wasm/rtty.mjs', 'wasm/rtty.wasm',
-  // the Olivia and Contestia mode (the modem; the page comes with the keyboard modes' shared panel)
-  'modes/olivia/olivia-core.js', 'modes/olivia/olivia-worker.js', 'wasm/olivia.mjs', 'wasm/olivia.wasm',
+  // the Olivia mode (Olivia and Contestia)
+  'modes/olivia/index.js', 'modes/olivia/defaults.js', 'modes/olivia/olivia-core.js', 'modes/olivia/olivia-worker.js', 'wasm/olivia.mjs', 'wasm/olivia.wasm',
   // the WSPR mode
   'modes/wspr/index.js', 'modes/wspr/defaults.js', 'modes/wspr/wspr.js', 'modes/wspr/signal.js', 'modes/wspr/wspr-worker.js', 'modes/wspr/wsprnet.js', 'modes/wspr/hopping.js', 'wasm/wspr.mjs', 'wasm/wspr.wasm',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',

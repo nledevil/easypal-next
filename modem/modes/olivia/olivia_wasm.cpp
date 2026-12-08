@@ -15,6 +15,11 @@
 //   const { pcm, echo } = r.encode(new TextEncoder().encode("CQ CQ DE N0XYZ\n"), 1500);
 //       pcm: Float32Array, 48 kHz, peak 1, with fldigi's start and stop tones; echo: [{ sample, ch }],
 //       each byte sent (a number) and how far into the audio it was taken in by the encoder
+//   r.txStart(1500);                 // a transmission sent a piece at a time (streaming)
+//   const { pcm, starts } = r.txAdd(bytes, minSamples, finish);
+//       pcm: Float32Array, 48 kHz, this piece; starts: Int32Array, for each byte the sample (from the
+//       start of this piece, maybe past its end) where the FEC block carrying it starts going out
+//   r.txEnd();                       // drop it (after Stop)
 //   r.delete();
 //
 // Bytes, not strings: Olivia carries 8 bits (fldigi sends UTF-8 that way), and a character can be
@@ -93,6 +98,24 @@ public:
 		return out;
 	}
 
+	void txStart(double hz) { core_.txStart(hz); }
+	void txEnd() { core_.txEnd(); }
+	val txAdd(val text, double minSamples, bool finish)
+	{
+		std::vector<uint8_t> in = emscripten::convertJSArrayToNumberVector<uint8_t>(text);
+		std::vector<long> starts;
+		std::vector<float> pcm = core_.txAdd(std::string(in.begin(), in.end()), (size_t)minSamples, finish, &starts);
+		val out = val::object();
+		val arr = val::global("Float32Array").new_(pcm.size());
+		arr.call<void>("set", val(emscripten::typed_memory_view(pcm.size(), pcm.data())));
+		out.set("pcm", arr);
+		std::vector<int32_t> st(starts.begin(), starts.end());
+		val sarr = val::global("Int32Array").new_(st.size());
+		sarr.call<void>("set", val(emscripten::typed_memory_view(st.size(), st.data())));
+		out.set("starts", sarr);
+		return out;
+	}
+
 private:
 	OliviaCore core_;
 };
@@ -112,6 +135,9 @@ EMSCRIPTEN_BINDINGS(olivia)
 		.function("reset", &Olivia::reset)
 		.function("push", &Olivia::push)
 		.function("flush", &Olivia::flush)
-		.function("encode", &Olivia::encode);
+		.function("encode", &Olivia::encode)
+		.function("txStart", &Olivia::txStart)
+		.function("txAdd", &Olivia::txAdd)
+		.function("txEnd", &Olivia::txEnd);
 	emscripten::constant("sampleRate", 48000);
 }

@@ -10,7 +10,8 @@
 import { existsSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { OliviaModem, COMMON, TONES, BANDWIDTHS, timing, airtime, sendable, RxText, adifMode, modeName } from '../modes/olivia/olivia-core.js';
+import { OliviaModem, COMMON, TONES, BANDWIDTHS, timing, airtime, sendable, prepare, RxText, adifMode, modeName, qsoEntry, submodeId, parseSubmode, cqText, callDeText } from '../modes/olivia/olivia-core.js';
+import { toAdif, loggable } from '../log-format.js';
 
 let failures = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };
@@ -50,6 +51,16 @@ console.log('Log');
 {
   check(adifMode({ tones: 8, bandwidth: 250 }).submode === 'OLIVIA 8/250' && adifMode({ tones: 8, bandwidth: 1000 }).submode === '', 'ADIF: OLIVIA with its submodes');
   check(adifMode({ mode: 'contestia', tones: 4, bandwidth: 250 }).mode === 'CONTESTI', 'ADIF: CONTESTI');
+  const t0 = Date.UTC(2026, 11, 7, 18, 0, 15), t1 = t0 + 300000;
+  const e = qsoEntry({ call: 'k1abc', rstSent: '599', rstRcvd: '579', timeOn: t0, now: t1, dialHz: 14072000, audioHz: 1500, cfg: { mode: 'olivia', tones: 8, bandwidth: 250 } });
+  check(loggable(e, 'N0XYZ'), 'a QSO is a log record');
+  const adif = toAdif([e], { myCall: 'N0XYZ', myGrid: 'FN42' });
+  for (const f of ['<CALL:5>K1ABC', '<MODE:6>OLIVIA', '<SUBMODE:12>OLIVIA 8/250', '<RST_RCVD:3>579', '<TIME_ON:6>180015', '<FREQ:9>14.073500']) check(adif.includes(f), `ADIF ${f}`);
+  const c = toAdif([qsoEntry({ call: 'K1ABC', now: t1, cfg: { mode: 'contestia', tones: 4, bandwidth: 250 } })], { myCall: 'N0XYZ' });
+  check(c.includes('<MODE:8>CONTESTI') && !c.includes('SUBMODE'), 'ADIF MODE CONTESTI');
+  check(parseSubmode(submodeId({ mode: 'contestia', tones: 16, bandwidth: 1000 })).tones === 16 && parseSubmode('junk').tones === 8, 'the drop-down\'s values');
+  check(prepare('cq\nde', 'contestia') === 'CQ\nDE' && prepare('cq\nde') === 'cq\nde', 'what the echo shows: Contestia in capitals, new lines as typed');
+  check(cqText('N0XYZ').includes('CQ CQ CQ de N0XYZ N0XYZ N0XYZ') && callDeText('K1ABC', 'N0XYZ') === 'K1ABC de N0XYZ ', 'macros');
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -151,6 +162,33 @@ if (!existsSync(modPath)) {
     const { pcm } = modem.encode(msg, 1500);
     modem.configure(base);
     check(!receive(pcm, { snr: 0 }).text.includes('N0XYZ'), 'reverse sent, normal received: no copy');
+  }
+
+  console.log('Streamed transmission');
+  for (const cfg of [base, { ...base, mode: 'contestia', tones: 8, bandwidth: 500 }, { ...base, tones: 32, bandwidth: 1000 }]) {
+    modem.configure(cfg);
+    modem.txStart(1520);
+    const pieces = ['CQ CQ ', '', '', '', '', 'DE N0XYZ ', '', 'K1ABC\n', 'K'];
+    const parts = [], starts = [];
+    let at = 0;
+    for (const p of pieces) {
+      const r = modem.txAdd(prepare(p, cfg.mode), { minSamples: p ? 0 : 12000 });
+      check(r.starts.length === p.length, `    ${JSON.stringify(p)}: a start for each character`);
+      r.starts.forEach((x) => starts.push(at + x));
+      parts.push(r.pcm);
+      at += r.pcm.length;
+    }
+    const end = modem.txAdd('', { finish: true });
+    parts.push(end.pcm);
+    modem.txEnd();
+    const pcm = new Int16Array(parts.reduce((n, p) => n + p.length, 0));
+    let k = 0;
+    for (const p of parts) { pcm.set(p, k); k += p.length; }
+    const sent = prepare(pieces.join(''), cfg.mode);
+    const got = receive(pcm, { snr: 0, rxHz: 1500 });
+    check(got.text.includes(sent), `${modeName(cfg)}: typed in ${pieces.length} pieces with idle between, decoded whole: ${JSON.stringify(got.text)}`);
+    check(starts.every((x, i) => i === 0 || x >= starts[i - 1]) && starts.at(-1) < pcm.length, '    each character\'s start in order, within the audio');
+    check(pcm.length / 48000 < airtime(sent, cfg) + 6, `    ${(pcm.length / 48000).toFixed(1)} s: the text's airtime and the idle`);
   }
 
   console.log('Squelch and flush');

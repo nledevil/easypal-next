@@ -20,5 +20,8 @@ extern std::vector<double> txOut;   // ModulateXmtr() appends here (8 kHz)
 struct Echo { size_t sample; char ch; };
 extern std::vector<Echo> txEcho;    // put_echo_char(): each character, with how much audio was out then
 extern double txFrequency;          // get_txfreq_woffset()
+extern bool txIdle;                 // with txQueue empty, get_tx_char() says no data (fldigi's idle), not the end
+extern long txCall;                 // the core counts the transmitter's tx_process() calls here
+extern std::deque<long> txTaken;    // the call in which each byte of txQueue was taken, in order
 
 }

@@ -58,9 +58,23 @@ public:
 	// The bytes as Olivia or Contestia at 48 kHz on hz (fldigi's frequency for the mode), with
 	// fldigi's start and stop tones. Peak about 1.
 	std::vector<float> encode(const std::string &bytes, double hz, std::vector<OliviaEcho> *echo = nullptr);
+	// A transmission sent a piece at a time, as the text is typed (one modem from start to end).
+	// txStart: a new one on hz, with the mode, tones, bandwidth and reverse configured now; its
+	// start tones go out with the first piece. txAdd: the bytes, then, if that came to fewer than
+	// minSamples (48 kHz), fldigi's idle (null characters) up to that; with finish, what is still
+	// in the encoder, the stop tones and the end. starts: for each byte, the sample (from the start
+	// of this piece, maybe past its end) where the FEC block carrying it starts.
+	void txStart(double hz);
+	std::vector<float> txAdd(const std::string &bytes, size_t minSamples, bool finish, std::vector<long> *starts);
+	void txEnd();
 private:
 	OliviaConfig cfg_;
 	std::unique_ptr<modem> rx_;
+	std::unique_ptr<modem> tx_;
+	double txHz_ = 1500;
+	size_t txSamples_ = 0;         // 8 kHz samples the stream has put out
+	std::vector<double> upHist_;   // the streaming interpolator's last inputs
+	std::vector<float> upStream(const std::vector<double> &in);
 	FirResampler6 dec_;
 	std::vector<double> buf8k_;
 	void applySettings();
