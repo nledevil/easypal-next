@@ -68,15 +68,62 @@ export function addressedTo(over, myCall) {
   }
 }
 
-// Which of fldigi's answers the page sends by itself, with "answer queries" on: '?' (our S/N
-// report of them) and '@' (our grid as the QTH), and the "ack" to a '#' message saved for us.
-// Never the others (fldigi would also answer & $ ^ * ! ~ ; and change speed for > <).
-export function autoReply({ trigger, reply, forUs, grid }) {
+// Which of fldigi's answers the page sends by itself: with "Answer ? @ #" on (answer), '?' (our
+// S/N report of them) and '@' (our grid as the QTH), and the "ack" to a '#' message saved for us;
+// with "$" on (heard), '$': fldigi's heard list ("k1abc Heard:" and a line a station, "call,
+// HH:MM, s/n", newest first, the asker among them). Never the others (fldigi would also answer
+// & ^ * ! ~ ; and change speed for > <).
+export function autoReply({ trigger, reply, forUs, grid, answer = true, heard = false }) {
   if (!reply) return null;
+  if (trigger === '$') return heard ? reply : null;
+  if (!answer) return null;
   if (trigger === '?') return reply;
   if (trigger === '@') return grid ? reply : null;
   if (trigger === '#') return forUs ? reply : null;
   return null;
+}
+// Whether the page could answer a trigger by itself (with its switch on).
+export const answerable = (trigger) => '?@#$'.includes(trigger);
+
+// fldigi's answer to '$' as fsq.cxx's parse_dollar makes it, from fldigi's heard list
+// (fl_digi.cxx's heard_list(): "call,HH:MM,s/n" entries, newest first, joined by new lines, a
+// space after each comma): the asker's call, " Heard:", a new line and the list.
+export function heardAnswer(asker, list) {
+  return `${asker} Heard:\n${list.join('\n').replace(/,/g, ', ')}`;
+}
+
+// ---------------------------------------------------------------- the sounder
+// fldigi's FSQ sounder (fsq.cxx's sounder(), run by SOUNDER_loop while FSQ is the mode): every so
+// often a short over with nothing in it but our header (fsq_xmt(" ")), so that others hear us. Its
+// choice: off (fldigi's default), 1, 10, 30 or 60 minutes. Started, the first is 5 s later; when
+// due, with the squelch open (an over being heard) it tries again 10 s later, while we transmit it
+// skips to the next, else it sounds; the next is a whole interval after. The page looks once a
+// second (fldigi every 10 ms) and only while FSQ is on (not IFKP); Stop turns it off.
+//   new Sounder({ now (seconds), busy, transmitting, send }); start(seconds), stop(), tick() -> what it did
+export const SOUNDER_CHOICES = [0, 60, 600, 1800, 3600];
+export class Sounder {
+  constructor({ now = () => Date.now() / 1000, busy = () => false, transmitting = () => false, send = () => {} } = {}) {
+    Object.assign(this, { now, busy, transmitting, send });
+    this.secs = 0;
+    this.next = 0;
+  }
+  get on() { return this.secs > 0; }
+  start(seconds) {
+    this.secs = SOUNDER_CHOICES.includes(Number(seconds)) ? Number(seconds) : 0;
+    this.next = this.secs ? this.now() + 5 : 0;
+  }
+  stop() { this.secs = 0; this.next = 0; }
+  // '' (off, or not yet), 'busy' (the squelch is open: again in 10 s), 'tx' (transmitting: the
+  // next in an interval) or 'sounded'.
+  tick() {
+    const t = this.now();
+    if (!this.secs || t < this.next) return '';
+    if (this.busy()) { this.next = t + 10; return 'busy'; }
+    if (this.transmitting()) { this.next = t + this.secs; return 'tx'; }
+    this.next = t + this.secs;
+    this.send();
+    return 'sounded';
+  }
 }
 
 // The parser's events from one block, as messages: a directed line with the answer fldigi made

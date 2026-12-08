@@ -4,8 +4,9 @@
 // queue box, the notifier, the status bar), the configuration and status globals (progdefaults,
 // progStatus), the waterfall's carrier, the transmit state, the GUI thread's request queue (REQ,
 // which here runs the request at once), FLTK's timers and awake calls, the sounder's thread, the
-// regular expression class and the logger. FSQ and IFKP pictures are left out: fldigi/fsq-pic.cxx,
-// fldigi/ifkp-pic.cxx and fldigi/bitmaps.cxx stand in for the files fsq.cxx and ifkp.cxx include.
+// regular expression class and the logger. FSQ's and IFKP's picture windows: fldigi/fsq-pic.cxx and
+// fldigi/ifkp-pic.cxx stand in for the files fsq.cxx and ifkp.cxx include, their windows picture
+// buffers the core reads (and fldigi/bitmaps.cxx for the S/N meter's bitmaps).
 //
 // Every header fsq.cxx, ifkp.cxx and their .h files include that is not vendored (config.h,
 // fl_digi.h, modem.h, re.h, trx.h, picture.h, FL/...) is a one-line file in fldigi/ that includes
@@ -24,6 +25,7 @@
 #include <functional>
 #include <string>
 #include <utility>
+#include <vector>
 #include <pthread.h>
 #include <regex.h>
 #include <sys/time.h>
@@ -118,15 +120,52 @@ struct ShimWidget {
 	void add(void *) {}
 };
 typedef ShimWidget Fl_Group;
-// fldigi's picture widget (the IFKP avatar)
-struct picture {
+// ---------------------------------------------------------------- picture.h
+// fldigi's picture widget, as a buffer: W x H pixels, three bytes each (RGB), set a byte at a time
+// by its position (pixel()), as THOR's shim has it. FSQ's and IFKP's receive windows
+// (fldigi/fsq-pic.cxx, fldigi/ifkp-pic.cxx) fill the one shimRxPicture() (one modem receives at a
+// time); the core reads it. IFKP's own avatar box is one too (made with a place, never drawn).
+class picture {
+public:
+	picture() {}
 	picture(int, int, int, int) {}
+	void size(int W, int H);           // a new picture: cleared, and active (being received)
+	void clear();
+	void pixel(unsigned char data, int pos);
+	void finish();                     // received to its end
+	int w() const { return width; }
+	int h() const { return height; }
 	void video(unsigned char *, int) {}
 	void noslant() {}
 	void callback(void (*)(Fl_Widget *, void *)) {}
 	void tooltip(const char *) {}
 	void show() {}
+	// The shim's own, for the core
+	int width = 0, height = 0;
+	std::vector<unsigned char> rgb;    // width * height * 3
+	int extent = 0;                    // bytes set: the highest position + 1
+	int serial = 0;                    // pictures started (size() calls)
+	bool active = false;               // being received
+	bool done = false;                 // received to its end
+	bool cut = false;                  // the receiver was reset before its end
+	bool color = true;                 // sent in colour (from its header)
+	bool avatar = false;               // IFKP's avatar ("pic%A"), not a picture
 };
+picture *shimRxPicture();
+
+// The picture stand-ins' own (fldigi/fsq-pic.cxx, fldigi/ifkp-pic.cxx), for the core:
+// the receiver whose pictures they are (its counters, to line a picture up), and the picture to
+// send (RGB, three bytes a pixel, w x h): it returns the header letter fldigi's size choice gives
+// for that size and colour, or 0 if fldigi doesn't offer it in that mode. With it, fsq's
+// fsq_send_image() and ifkp's ifkp_send_image() send it, as fldigi's Xmt buttons do.
+class modem;
+void fsqPicSetReceiver(modem *m);
+char fsqPicSetImage(const unsigned char *rgb, int w, int h, bool color);
+void ifkpPicSetReceiver(modem *m);
+char ifkpPicSetImage(const unsigned char *rgb, int w, int h, bool color);
+// Our avatar (59 x 74, RGB) to send, as fldigi's avatar box does (m_ifkp_send_avatar loads it from
+// a file: here the core gives it).
+void ifkpPicSetAvatar(const unsigned char *rgb);
 struct FSEL {
 	static const char *select(const char *, const char *, const char * = nullptr) { return nullptr; }
 };

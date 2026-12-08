@@ -20,6 +20,19 @@
 //   r.txStart(1500);                 // a transmission sent a piece at a time (streaming)
 //   const { pcm, starts } = r.txAdd(bytes, minSamples, finish);
 //   r.txEnd();
+//   r.picture();                     // the picture being (or last) received:
+//                                    // { serial, active, done, cut, color, avatar, w, h, rows }
+//   r.pictureRows(from);             // Uint8Array: RGB bytes of rows from..rows-1
+//   r.pictureStart(rgbUint8Array, w, h, color, 1500, 'k1abc');
+//                                    // a picture over as fldigi's Xmt button sends it (FSQ: to
+//                                    // that call, or 'allcall'); its length at 48 kHz, 0 if fldigi
+//                                    // has no such size and colour in the mode
+//   r.avatarStart(rgbUint8Array, 1500);   // IFKP: our avatar over (59x74 colour, "pic%A")
+//   r.picturePull(maxSamples);       // Float32Array: its next piece at 48 kHz; empty at the end
+//   r.pictureEnd();                  // drop it
+//   r.heard(ifkp);                   // fldigi's heard list: ["k1abc,12:34,-5 db", ...], newest first
+//   r.clearHeard();
+//   r.setClock(unixSeconds);         // 0: the real clock (else a fixed time, for tests)
 //   r.delete();
 //
 // Bytes in for sending: FSQ and IFKP send ISO 8859-1 (their alphabets have £ ° ± × ÷ above 127).
@@ -48,6 +61,13 @@ std::string strOr(const val &o, const char *k, const std::string &d)
 {
 	val v = o[k];
 	return v.isString() ? v.as<std::string>() : d;
+}
+
+val bytes(const std::string &s)
+{
+	val arr = val::global("Uint8Array").new_(s.size());
+	arr.call<void>("set", val(emscripten::typed_memory_view(s.size(), (const uint8_t *)s.data())));
+	return arr;
 }
 
 val floats(const std::vector<float> &pcm)
@@ -149,6 +169,46 @@ public:
 		return out;
 	}
 
+	val picture() const
+	{
+		FsqCore::Picture p = core_.picture();
+		val o = val::object();
+		o.set("serial", p.serial);
+		o.set("active", p.active);
+		o.set("done", p.done);
+		o.set("cut", p.cut);
+		o.set("color", p.color);
+		o.set("avatar", p.avatar);
+		o.set("w", p.w);
+		o.set("h", p.h);
+		o.set("rows", p.rows);
+		return o;
+	}
+	val pictureRows(int from) const { return bytes(core_.pictureRows(from)); }
+	double pictureStart(val rgb, int w, int h, bool color, double hz, std::string to)
+	{
+		std::vector<uint8_t> in = emscripten::convertJSArrayToNumberVector<uint8_t>(rgb);
+		if (w <= 0 || h <= 0 || in.size() < (size_t)w * h * 3) return 0;
+		return (double)core_.pictureStart(in.data(), w, h, color, hz, to);
+	}
+	double avatarStart(val rgb, double hz)
+	{
+		std::vector<uint8_t> in = emscripten::convertJSArrayToNumberVector<uint8_t>(rgb);
+		if (in.size() < (size_t)59 * 74 * 3) return 0;
+		return (double)core_.avatarStart(in.data(), hz);
+	}
+	val picturePull(double max) { return floats(core_.picturePull((size_t)max)); }
+	void pictureEnd() { core_.pictureEnd(); }
+
+	val heard(bool ifkp) const
+	{
+		val list = val::array();
+		for (const std::string &l : core_.heard(ifkp)) list.call<void>("push", l);
+		return list;
+	}
+	void clearHeard() { core_.clearHeard(); }
+	void setClock(double unixSeconds) { core_.setClock(unixSeconds); }
+
 private:
 	FsqCore core_;
 };
@@ -176,6 +236,15 @@ EMSCRIPTEN_BINDINGS(fsq)
 		.function("encode", &Fsq::encode)
 		.function("txStart", &Fsq::txStart)
 		.function("txAdd", &Fsq::txAdd)
-		.function("txEnd", &Fsq::txEnd);
+		.function("txEnd", &Fsq::txEnd)
+		.function("picture", &Fsq::picture)
+		.function("pictureRows", &Fsq::pictureRows)
+		.function("pictureStart", &Fsq::pictureStart)
+		.function("avatarStart", &Fsq::avatarStart)
+		.function("picturePull", &Fsq::picturePull)
+		.function("pictureEnd", &Fsq::pictureEnd)
+		.function("heard", &Fsq::heard)
+		.function("clearHeard", &Fsq::clearHeard)
+		.function("setClock", &Fsq::setClock);
 	emscripten::constant("sampleRate", 48000);
 }

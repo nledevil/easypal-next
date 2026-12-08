@@ -86,6 +86,14 @@ class FsqModem : public fsq {
 public:
 	FsqModem() : fsq(MODE_FSQ) {}
 	double snr() const { return s2n; }
+	// fsq.cxx sets the picture receiver's frequency (phidiff) only when the modem is made, so in
+	// fldigi a picture received after the frequency was moved comes out shifted in colour; here
+	// it follows the frequency.
+	void set_freq(double f) override
+	{
+		fsq::set_freq(f);
+		phidiff = 2.0 * M_PI * frequency / samplerate;
+	}
 };
 class IfkpModem : public ifkp {
 public:
@@ -137,6 +145,9 @@ FsqCore::FsqCore(const std::string &dir) : dir_(dir)
 FsqCore::~FsqCore()
 {
 	tx_.reset();
+	pictureEnd();
+	fsqPicSetReceiver(nullptr);
+	ifkpPicSetReceiver(nullptr);
 	active_modem = fsq_modem = ifkp_modem = nullptr;
 	rx_.reset();
 }
@@ -157,12 +168,22 @@ void FsqCore::applySettings()
 
 void FsqCore::makeReceiver(double hz)
 {
+	// A picture being received is cut short.
+	::picture *pic = shimRxPicture();
+	if (pic->active) {
+		pic->active = false;
+		pic->cut = true;
+	}
+	fsqPicSetReceiver(nullptr);
+	ifkpPicSetReceiver(nullptr);
 	active_modem = fsq_modem = ifkp_modem = nullptr;
 	rx_.reset();
 	trx_state = STATE_RX;
 	rx_.reset(newModem(cfg_, hz));
 	active_modem = rx_.get();
 	(isIfkp(cfg_) ? ifkp_modem : fsq_modem) = rx_.get();
+	fsqPicSetReceiver(rx_.get());
+	ifkpPicSetReceiver(rx_.get());
 	dec_.reset(new Resampler(48000, rx_->get_samplerate()));
 	buf_.clear();
 	shim::rxText.clear();
@@ -357,3 +378,110 @@ std::vector<float> FsqCore::txAdd(const std::string &bytes, size_t minSamples, b
 	if (finish) tx_.reset();
 	return pcm;
 }
+
+// ---------------------------------------------------------------- pictures
+FsqCore::Picture FsqCore::picture() const
+{
+	const ::picture *pic = shimRxPicture();
+	Picture p = { pic->serial, pic->active, pic->done, pic->cut, pic->color, pic->avatar, pic->width, pic->height, 0 };
+	const int rowBytes = 3 * p.w;
+	p.rows = rowBytes ? std::min(p.h, (pic->extent + rowBytes - 1) / rowBytes) : 0;
+	return p;
+}
+
+std::string FsqCore::pictureRows(int from) const
+{
+	const ::picture *pic = shimRxPicture();
+	Picture p = picture();
+	if (from < 0 || from >= p.rows) return std::string();
+	return std::string(pic->rgb.begin() + (size_t)from * 3 * p.w, pic->rgb.begin() + (size_t)p.rows * 3 * p.w);
+}
+
+size_t FsqCore::pictureStart(const uint8_t *rgb, int w, int h, bool color, double hz, const std::string &to)
+{
+	return imageOver(rgb, w, h, color, false, hz, to);
+}
+
+size_t FsqCore::avatarStart(const uint8_t *rgb, double hz)
+{
+	return imageOver(rgb, 59, 74, true, true, hz, "");
+}
+
+size_t FsqCore::imageOver(const uint8_t *rgb, int w, int h, bool color, bool avatar, double hz, const std::string &to)
+{
+	pictureEnd();
+	const bool ifkp_ = isIfkp(cfg_);
+	if (avatar && !ifkp_) return 0;
+	char letter = 0;
+	if (!avatar) {
+		letter = ifkp_ ? ifkpPicSetImage(rgb, w, h, color) : fsqPicSetImage(rgb, w, h, color);
+		if (!letter) return 0;
+	}
+	picTx_ = startTx(cfg_, hz);
+	shim::txOut.clear();
+	shim::txTaken.clear();
+	shim::txQueue.clear();
+	shim::txBase = 0;
+	shim::txIdle = false;
+	if (ifkp_) {
+		ifkp *m = static_cast<ifkp *>(picTx_->m.get());
+		if (avatar) {
+			// as fldigi's m_ifkp_send_avatar() once it has the avatar
+			ifkpPicSetAvatar(rgb);
+			m->ifkp_send_avatar();
+		} else {
+			// as fldigi's Xmt button (cb_ifkppicTransmit)
+			m->ifkp_send_image(std::string(" pic%") + letter, !color);
+		}
+	} else {
+		// as fldigi's Xmt button (cb_fsqpicTransmit): the call it is for (fldigi's selected one
+		// in its heard list), '%', a space and the letter, as the over's text
+		std::string text = (to.empty() ? std::string("allcall") : to) + "% " + letter;
+		static_cast<fsq *>(picTx_->m.get())->fsq_send_image(text);
+		for (char c : text) shim::txQueue.push_back((unsigned char)c);
+	}
+	for (int guard = 0; guard < 1000; guard++)
+		if (picTx_->m->tx_process() < 0) break;   // the start, the header, the picture, the end
+	shim::txQueue.clear();
+	picOut_.assign(shim::txOut.begin(), shim::txOut.end());
+	shim::txOut.clear();
+	shim::txOut.shrink_to_fit();
+	shim::txTaken.clear();
+	return (size_t)ceil((double)picOut_.size() * 48000 / picTx_->m->get_samplerate());
+}
+
+std::vector<float> FsqCore::picturePull(size_t max)
+{
+	if (!picTx_ || picTail_) return {};
+	const int sr = picTx_->m->get_samplerate();
+	std::vector<double> y;
+	size_t take = std::min(picOut_.size() - picPos_, (size_t)((double)max * sr / 48000));
+	if (take) {
+		std::vector<double> x(picOut_.begin() + picPos_, picOut_.begin() + picPos_ + take);
+		picTx_->up->process(x.data(), x.size(), y);
+		picPos_ += take;
+	}
+	if (picPos_ >= picOut_.size()) {
+		picTx_->up->flush(y);
+		picTail_ = true;
+	}
+	std::vector<float> pcm(y.size());
+	for (size_t i = 0; i < y.size(); i++) pcm[i] = (float)(y[i] * TX_SCALE);
+	return pcm;
+}
+
+void FsqCore::pictureEnd()
+{
+	picTx_.reset();
+	picOut_.clear();
+	picOut_.shrink_to_fit();
+	picPos_ = 0;
+	picTail_ = false;
+	fsqPicSetImage(nullptr, 0, 0, true);    // the transmit windows closed
+	ifkpPicSetImage(nullptr, 0, 0, true);
+}
+
+// ---------------------------------------------------------------- the heard lists
+std::vector<std::string> FsqCore::heard(bool ifkp_) const { return ifkp_ ? shim::ifkpHeard : shim::fsqHeard; }
+void FsqCore::clearHeard() { shim::fsqHeard.clear(); shim::ifkpHeard.clear(); }
+void FsqCore::setClock(double unixSeconds) { shim::fakeClock = unixSeconds; }

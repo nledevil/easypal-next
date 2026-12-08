@@ -56,6 +56,51 @@ export function airtime(text, { submode = DEFAULT_SUBMODE, myCall = 'n0xyz' } = 
   return { seconds: samples / s.sr, samples48k: Math.round(samples * 48000 / s.sr) };
 }
 
+// ---------------------------------------------------------------- pictures
+// fldigi's picture sizes in each mode, as its picture windows offer them, with the header letter
+// for colour and for grey ('' where it has none). FSQ (fsq-pic.cxx): 160x120 and 320x240 in
+// colour only, 640x480, 240x300 and 120x150 either way, no 59x74. IFKP (ifkp-pic.cxx): THOR's six,
+// either way (640x480 grey is F, fldigi's "fax").
+const FSQ_PICTURES = [[160, 120, 'S', ''], [320, 240, 'L', ''], [640, 480, 'V', 'F'], [240, 300, 'P', 'p'], [120, 150, 'M', 'm']];
+const IFKP_PICTURES = [[59, 74, 'T', 't'], [120, 150, 'M', 'm'], [240, 300, 'P', 'p'], [160, 120, 'S', 's'], [320, 240, 'L', 'l'], [640, 480, 'V', 'F']];
+const pictureTable = (id) => (isIfkp(id) ? IFKP_PICTURES : FSQ_PICTURES);
+// [{ w, h, colour, grey }]: the sizes, and whether each is sent in colour and in grey.
+export const pictureSizes = (id) => pictureTable(id).map(([w, h, c, g]) => ({ w, h, colour: !!c, grey: !!g }));
+// The header letter for a size and colour, or '' if fldigi doesn't send it in the mode.
+export function pictureLetter({ w, h, color }, id) {
+  const e = pictureTable(id).find(([pw, ph]) => pw === w && ph === h);
+  return e ? e[color ? 2 : 3] : '';
+}
+// IFKP's avatars: the other station's picture of itself, 59 x 74 in colour after "pic%A" (FSQ has none).
+export const AVATAR = { w: 59, h: 74, color: true, avatar: true };
+export const AVATAR_HEADER = '\npic%A';
+// The text before a picture, as fldigi's Xmt buttons send it: FSQ, the over's text "to% L" (to:
+// the call it is for, or allcall), which fldigi's parser answers with its picture window; IFKP,
+// " pic%L" in the text.
+export function pictureHeader(c, id, to = 'allcall') {
+  if (c.avatar) return AVATAR_HEADER;
+  const letter = pictureLetter(c, id);
+  if (!letter) return '';
+  return isIfkp(id) ? ` pic%${letter}` : `${to || 'allcall'}% ${letter}`;
+}
+
+// Seconds on the air for a picture over, exact to fldigi's transmitter. FSQ: the over with the
+// header as its text, all at 3 baud whatever the speed (fsq.cxx sends pictures at 3), a byte of
+// the lowest tone, the picture at 10 samples a byte (12000 Hz) and the flush. IFKP: two nulls, the
+// header, a null, the sync tone (7 half symbols of 4096 samples), the picture at 8 samples a byte
+// (16000 Hz), and two nulls; an avatar: no null after the header, and a sync of 3 half symbols.
+export function pictureAirtime(c, id, { myCall = 'n0xyz', to = 'allcall' } = {}) {
+  const s = modeOf(id);
+  const bytes = c.w * c.h * (c.color || c.avatar ? 3 : 1);
+  const header = pictureHeader(c, id, to);
+  if (s.family === 'fsq') {
+    const n = symbols(FSQ_SYMBOLS, ` \n${myCall}:${crc8(myCall)}${header}  \b  `) + 1;
+    return (n * 4096 + 10 + bytes * 10 + 64) / s.sr;
+  }
+  const n = symbols(IFKP_SYMBOLS, header) + (c.avatar ? 4 : 5);
+  return (n * s.symlen + (c.avatar ? 3 : 7) * 2048 + bytes * 8) / s.sr;
+}
+
 // ---------------------------------------------------------------- the macros and the log
 // FSQ is lower case by custom (lower case letters take one symbol, capitals two).
 export function cqText(me) {

@@ -2,6 +2,7 @@
 // reads and fills these around each call into fsq.cxx or ifkp.cxx.
 #pragma once
 
+#include <ctime>
 #include <deque>
 #include <string>
 #include <vector>
@@ -27,6 +28,14 @@ extern bool txIdle;                 // with txQueue empty, get_tx_char() gives t
 extern std::vector<double> txOut;   // ModulateXmtr() appends here (at the modem's sample rate)
 extern size_t txBase;               // samples the transmission had put out before txOut
 extern std::vector<size_t> txTaken; // for each byte get_tx_char() took, txBase + txOut.size() then
+
+// The clock (secs(), zdate(), ztime(), the heard lists' times): the real one, or fakeClock (seconds
+// since 1970) if fakeClock is set, for tests. utcTime(): now in UTC, strftime's format.
+extern double fakeClock;
+time_t now();
+std::string utcTime(const char *fmt);
+// fldigi's heard lists, FSQ's and IFKP's (fldigi_shim.cpp's add_to_heard_list)
+extern std::vector<std::string> fsqHeard, ifkpHeard;
 
 // The text of an ISO 8859-1 byte as UTF-8 ("" for a control character other than LF)
 std::string latin1(int ch);
