@@ -209,6 +209,7 @@ Prior art to learn from: OK1CDJ's FT8web (GPL-3, browser FT8/FT4 with a waterfal
   - **Connections the page can't make itself.** Telnet to the CMS and a TCP link to a local modem program are not possible from a web page, so this needs either the desktop wrapper (milestone 7) or the relay the user already runs on their own computer, never a server on easypal.org.
   - **Sign-in.** Winlink accounts have a password, which the page must keep and use safely (only the user enters it; it is never sent anywhere but to Winlink itself).
   - **Message format and rules.** Winlink's B2F message format and compression, its forms, and the rules for gateways (third-party traffic, no business use) as the system sets them.
+  - **Required: Pat's experimental gzip compression** (decided 2026-12-08). Besides B2F's standard LZHUF compression, which every Winlink station must handle, support the gzip message compression Pat offers as an experiment: offer and accept it in the B2F proposals exactly as Pat does, so a message to or from a Pat station can use it, and fall back to LZHUF with any station that doesn't offer it. Take the details (how it is proposed and switched on, and how it is framed on the link) from Pat's own source at a pinned commit, test against messages Pat compresses, and keep it from ever breaking an exchange with a station that only knows LZHUF.
   - **Prior art to learn from:** Pat (an open-source Winlink client) and ardopcf (an open-source ARDOP modem); check their licences before borrowing code.
 
 ## Reference material in this repo
