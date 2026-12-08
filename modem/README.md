@@ -89,7 +89,7 @@ These are EasyPal's ways to get a whole file through a fading path. QSSTV made t
 
 ## The other modes' modems
 
-Each mode that needs a native modem (fldigi's PSK, RTTY, CW, MFSK, Olivia and Contestia; WSJT-X's WSPR) has its own folder, `modes/<id>/`, with a small C/C++ shim over the vendored code (`../third_party/fldigi`, `../third_party/wsjtx`) and a `build.sh` that builds `<id>.mjs` and `<id>.wasm` with plain `emcc` (no Qt) into `$OUT`:
+Each mode that needs a native modem (fldigi's PSK, RTTY, CW, MFSK, Olivia and Contestia, THOR and DominoEX, MT63; WSJT-X's WSPR) has its own folder, `modes/<id>/`, with a small C/C++ shim over the vendored code (`../third_party/fldigi`, `../third_party/wsjtx`) and a `build.sh` that builds `<id>.mjs` and `<id>.wasm` with plain `emcc` (no Qt) into `$OUT`:
 
 ```bash
 source ~/emsdk/emsdk_env.sh
@@ -138,6 +138,16 @@ fldigi 4.2.13's Olivia and Contestia modems (`src/olivia/olivia.cxx`, `src/conte
 - **The delay:** the receiver prints a block about four blocks after hearing it (its synchronizer integrates over them), so the end of a transmission appears some seconds after the signal stops (8 s at 8/250), or at once on `flush()`, which fldigi does when it starts to transmit.
 - **Frequency:** `setFrequency()` takes fldigi's frequency for the mode, about the middle of the tones; the receiver finds the signal within 4 tone spacings either way by itself (125 Hz at 8/250 and 32/1000) and reports the offset.
 - `test/native_test.cpp`: the round trip natively: `CXX=c++ OUT=/tmp/olivia bash modes/olivia/build.sh && /tmp/olivia/olivia-native-test [olivia|contestia] [tones] [bandwidth] [snr dB] [offset Hz]`. The wasm round trip is `node ../web/test/olivia.test.mjs`: every common setting of both modes at -3 dB S/N and 60% of the tuning margin off frequency, then how far below the noise 8/250 and 32/1000 copy. With white noise, the S/N in 2500 Hz, squelch on at fldigi's level 5 and the signal 75 Hz off, a whole line came through in at least five runs out of six down to -16 dB at 8/250 and -17 dB at 32/1000 (one dB lower with the squelch off); Contestia 8/250 to about -12 dB, 4/250 to about -5 dB (-8 dB with the squelch off: Contestia's squelch never goes below an S/N of 3). The page's side is `web/modes/olivia/` (the Olivia mode, on the keyboard modes' shared panel).
+
+### THOR and DominoEX (`modes/thor/`)
+
+fldigi 4.2.13's THOR and DominoEX modems (`src/thor/thor.cxx`, `thorvaricode.cxx`, `src/dominoex/dominoex.cxx`, `dominovar.cxx`, and the `mfskvaricode`, `interleave`, `viterbi`, `filters` and `fftfilt` they use), vendored unchanged, built into one module, `thor.mjs` + `thor.wasm` (about 155 KB). Both send IFK+ (incremental frequency keying) on 18 tones with fldigi's varicodes; THOR adds a convolutional code (K=7, K=15 for 25x4, 50x1, 50x2 and 100), an interleaver and soft decoding, and both send secondary (idle) text while the typist is behind. The settings run at 8000, 11025 or 16000 Hz (THOR 56).
+
+- **Shim** (as Olivia's; `build.sh` stages the vendored files the same way): `fldigi/*.h` stand-ins, `fldigi/modem.h` cut down to what the two modems use, and `fldigi_shim.h`/`.cpp`: `progdefaults` with fldigi's THOR and DominoEX defaults (soft decoding, preamble, filter on, FEC off), `progStatus` (the squelch), the GUI calls (`put_rx_char`, `put_sec_char` and `put_echo_char` collect the text, the status bar's s/n and the FEC error rate are read back), `get_tx_char` from a queue that records the sample where each byte starts, and `ModulateXmtr` with fldigi's 100 ms soft start and stop. THOR pictures (`thor-pic.cxx`) are left out: `fldigi/thor-pic.cxx` stubs what `thor.cxx` calls (no picture window, no avatar).
+- `thor_core.cpp`: the receiver and transmitter at 48 kHz, through a rational polyphase windowed-sinc resampler (Blackman, cut-off 0.45 of the modem's rate up to 3.8 kHz, ±3 ms, flushed with silence at the end) both ways, so all three rates work. Each transmission is a modem object of its own: `encode()` for a whole text, or `txStart()`/`txAdd()`/`txEnd()` for streamed overs, fldigi's idle while the queue is empty and the start sample of each byte for the echo. `thor_wasm.cpp` binds it (`createThor()`, config keys `mode`, `reverse`, `squelch`, `squelchLevel`, `fec`, `secText`).
+- **Frequency:** `setFrequency()` takes fldigi's frequency, the middle of the 18 tones; the waterfall mark spans the 18 tone spacings.
+- **Acquisition:** DominoEX's receiver garbles the first character or two of an over while it finds the symbol timing; a native harness at the modem's own rate, without the resampler, does the same, so it is fldigi's behaviour.
+- `test/native_test.cpp`: the round trip natively: `CXX=c++ OUT=/tmp/thor bash modes/thor/build.sh && /tmp/thor/thor-native-test [submode] [snr dB] [offset Hz]` (environment: `FEC`, `STREAM`, `SQL`, `NOISE` for the metric on noise). The wasm round trip is `node ../web/test/thor.test.mjs`. The page's side is `web/modes/thor/`.
 
 ### MT63 (`modes/mt63/`)
 

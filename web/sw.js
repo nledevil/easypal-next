@@ -30,6 +30,8 @@ const FILES = [
   'modes/mfsk/index.js', 'modes/mfsk/defaults.js', 'modes/mfsk/mfsk-core.js', 'modes/mfsk/mfsk-worker.js', 'wasm/mfsk.mjs', 'wasm/mfsk.wasm',
   // the Olivia mode (Olivia and Contestia)
   'modes/olivia/index.js', 'modes/olivia/defaults.js', 'modes/olivia/olivia-core.js', 'modes/olivia/olivia-worker.js', 'wasm/olivia.mjs', 'wasm/olivia.wasm',
+  // the THOR mode (THOR and DominoEX)
+  'modes/thor/index.js', 'modes/thor/defaults.js', 'modes/thor/thor-core.js', 'modes/thor/thor-worker.js', 'wasm/thor.mjs', 'wasm/thor.wasm',
   // the MT63 mode
   'modes/mt63/index.js', 'modes/mt63/defaults.js', 'modes/mt63/mt63-core.js', 'modes/mt63/mt63-worker.js', 'wasm/mt63.mjs', 'wasm/mt63.wasm',
   // the WSPR mode

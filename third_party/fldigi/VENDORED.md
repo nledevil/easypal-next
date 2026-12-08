@@ -84,3 +84,22 @@ Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/mfsk/` 
 modem base class and one-line stand-ins for the other headers, FLTK's among them; `fldigi_shim.h`,
 `fldigi_shim.cpp`). `src/mfsk/mfsk-pic.cxx` (MFSK pictures), which mfsk.cxx includes, is left out:
 `modem/modes/mfsk/fldigi/mfsk-pic.cxx` stands in for it with the few names mfsk.cxx uses, inert.
+
+## THOR (`modem/modes/thor/`)
+
+- `src/thor/thor.cxx`, `src/include/thor.h`: the THOR modem (IFK+ on 18 tones, the K=7 or K=15 convolutional code and interleaver, soft decoding, the preamble detector, the secondary text)
+- `src/thor/thorvaricode.cxx`, `src/include/thorvaricode.h`: THOR's varicode (MFSK's, plus 12-bit codes for the secondary characters)
+- `src/mfsk/mfskvaricode.cxx`, `src/include/mfskvaricode.h`, `src/mfsk/interleave.cxx`, `src/include/interleave.h`, `src/filters/viterbi.cxx`, `src/include/viterbi.h`: the MFSK varicode, interleaver and Viterbi encoder and decoder it uses
+- `src/filters/filters.cxx`, `src/include/filters.h` (Hilbert filter, sliding FFT, moving averages), `src/filters/fftfilt.cxx`, `src/include/fftfilt.h`, `src/include/gfft.h`, `src/include/mbuffer.h`, `src/include/complex.h`, `src/misc/misc.cxx`, `src/include/misc.h`, `src/include/globals.h` (the mode numbers)
+- `COPYING`
+
+Not vendored: `src/thor/thor-pic.cxx`, THOR's picture and avatar windows, which `thor.cxx` includes into itself; `modem/modes/thor/fldigi/thor-pic.cxx` stands in for it (THOR pictures are left out).
+
+## DominoEX (`modem/modes/thor/`, with THOR)
+
+- `src/dominoex/dominoex.cxx`, `src/include/dominoex.h`: the DominoEX modem (IFK+ on 18 tones, the secondary text, and MultiPSK's FEC as an option)
+- `src/dominoex/dominovar.cxx`, `src/include/dominovar.h`: DominoEX's varicode
+- and from THOR's list: the MFSK varicode, interleaver and Viterbi code (the FEC), the filters, `misc`, `complex.h`, `globals.h`
+- `COPYING`
+
+Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/thor/` (`fldigi/`: the modem base class, one-line stand-ins for the other headers, FLTK's image header and the `thor-pic.cxx` stand-in; `fldigi_shim.h`, `fldigi_shim.cpp`).
