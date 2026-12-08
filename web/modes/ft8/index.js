@@ -21,6 +21,7 @@ import { addWorked, workedStatus, workedTitle } from './worked.js';
 import { emptyConversation, addDecode, addSent, followQso } from './conversation.js';
 import { draftFromQso } from './logentry.js';
 import { confirmLog, logDraft } from './log-dialog.js';
+import { checkFreeText, freeTextWarning, freeTextCount, customTx5, FREE_TEXT_HELP } from './freetext.js';
 
 const MAX_ROWS = 400;
 const REPEAT_LIMIT = 10;   // the same message this many times with no answer: stop (FT8 5 minutes, FT4 2.5)
@@ -184,7 +185,7 @@ function setQso(q) {
 }
 
 function currentMessages() {
-  return messages({ me: myCall() || 'MYCALL', myGrid: settings.grid, dx: qso?.dx, rptSent: qso?.rptSent ?? -10 });
+  return messages({ me: myCall() || 'MYCALL', myGrid: settings.grid, dx: qso?.dx, rptSent: qso?.rptSent ?? -10, tx5: qso?.tx5 });
 }
 
 function showQso() {
@@ -192,7 +193,10 @@ function showQso() {
   $('ft8-dx-grid').value = qso?.dxGrid || '';
   $('ft8-rpt').value = qso?.rptSent != null ? fmtReport(qso.rptSent) : '';
   const box = $('ft8-msgs');
+  const typing = document.activeElement === tx5Input && [tx5Input.selectionStart, tx5Input.selectionEnd];
+  rebuilding = true;   // taking the Tx5 field out blurs it: not the end of typing (onchange)
   box.textContent = '';
+  rebuilding = false;
   const msgs = currentMessages(), next = qso?.next ?? 6;
   for (let n = 1; n <= 6; n++) {
     const label = document.createElement('label');
@@ -205,11 +209,63 @@ function showQso() {
     const text = document.createElement('span');
     text.textContent = `Tx${n}  ${msgs[n]}`;
     label.append(radio, text);
-    box.append(label);
+    box.append(n === 5 ? tx5Row(label, text, msgs[5], typing) : label);
   }
+  if (typing) { tx5Input.focus(); tx5Input.setSelectionRange(...typing); }   // a decode came in while typing Tx5
   showTxState();
   showMarks();
 }
+
+// Tx5 can be edited, as in WSJT-X: free text ("TNX 73 GL") instead of "DX ME 73", for this QSO
+// (a new one starts with the standard 73). Free text is 13 characters at most (freetext.js): a
+// count and a warning show as it is typed. Emptied or reset, it is the standard 73 again.
+const tx5Input = Object.assign(document.createElement('input'), {
+  id: 'ft8-tx5', spellcheck: false, autocomplete: 'off', maxLength: 40,
+  title: 'Tx5: type free text to send instead of the standard 73, like "TNX 73 GL". FT8/FT4 free text is at most 13 characters of A–Z, 0–9, space and + - . / ?. Empty it, or press ↺, for the standard 73. A new QSO starts with the standard one.',
+});
+tx5Input.setAttribute('autocapitalize', 'characters');
+tx5Input.setAttribute('aria-label', 'Tx5 message');
+const tx5Count = Object.assign(document.createElement('span'), { className: 'ft8-tx5-count' });
+const tx5Reset = Object.assign(document.createElement('button'), {
+  type: 'button', className: 'secondary ft8-tx5-reset', textContent: '↺', title: 'Back to the standard 73 message',
+});
+const tx5Warn = Object.assign(document.createElement('p'), { className: 'hint bad ft8-tx5-warn', title: FREE_TEXT_HELP });
+const standardTx5 = () => messages({ me: myCall() || 'MYCALL', dx: qso?.dx })[5];
+
+function tx5Row(label, text, msg, typing) {
+  const row = document.createElement('div');
+  row.className = 'ft8-tx5';
+  text.textContent = 'Tx5';
+  label.title = 'Send Tx5 next';
+  if (!typing) tx5Input.value = msg;
+  row.append(label, tx5Input, tx5Count, tx5Reset, tx5Warn);
+  showTx5Check();
+  return row;
+}
+function showTx5Check() {
+  const custom = qso?.tx5 || '';
+  const warn = custom ? freeTextWarning(custom, proto.name) : '';
+  tx5Count.textContent = custom ? freeTextCount(custom) || 'standard' : '';
+  tx5Count.title = !custom ? '' : checkFreeText(custom).free ? `Free text: ${proto.name} carries ${checkFreeText(custom).max} characters` : 'A standard message: no 13-character limit';
+  tx5Count.classList.toggle('bad', !!warn);
+  tx5Input.classList.toggle('bad', !!warn);
+  tx5Reset.hidden = !custom;
+  tx5Warn.textContent = warn;
+  tx5Warn.hidden = !warn;
+}
+tx5Input.oninput = () => {
+  const pos = [tx5Input.selectionStart, tx5Input.selectionEnd];
+  tx5Input.value = tx5Input.value.toUpperCase();   // as WSJT-X: messages are upper case
+  tx5Input.setSelectionRange(...pos);
+  qso = { ...(qso || newQso()), tx5: customTx5(tx5Input.value, standardTx5()) };
+  showTx5Check();
+  showTxState();
+};
+// Left: the text as it goes out, or the standard 73 again if emptied. (Not a rebuild of the box: a
+// click on a Tx radio is what often ends the typing, and must land.)
+let rebuilding = false;
+tx5Input.onchange = () => { if (!rebuilding) tx5Input.value = qso?.tx5 || standardTx5(); };
+tx5Reset.onclick = () => { qso = { ...(qso || newQso()), tx5: '' }; showQso(); };
 
 // ---------------------------------------------------------------- the waterfall
 // Our TX frequency in red and the station we're working in green, each as wide as the signal;
@@ -282,7 +338,7 @@ $('ft8-tx-first').onchange = () => { txEven = $('ft8-tx-first').checked; showTxS
 $('ft8-dx').oninput = () => {
   const v = $('ft8-dx').value.toUpperCase().replace(/[^A-Z0-9/]/g, '');
   $('ft8-dx').value = v;
-  qso = { ...(qso || newQso({ next: 1 })), dx: v };
+  qso = { ...(qso || newQso({ next: 1 })), dx: v, ...(v !== qso?.dx ? { tx5: '' } : {}) };   // another station: standard Tx5
   if (qso.next === 6 && v) qso.next = 1;
   showQso();
   $('ft8-dx').focus();
@@ -367,6 +423,8 @@ async function transmitIn(slot) {
     repeats = repeats.text === text ? { n: repeats.n + 1, text } : { n: 1, text };
     addRow({ slot, d: { msg: text, freq: settings.ft8TxHz }, mine: true });
     convSent(slot, text);
+    const cut = onAirWarning(text);   // shown in the QSO box already; said again as it goes out
+    if (cut) setStatus('ft8-status', `Sent anyway: ${cut}`, 'bad');
     const ok = await sendAudio({ pcm, seconds: pcm.length / SAMPLE_RATE, name: `${proto.name} "${text}"`, kind: proto.id, noWait: true, noId: true, noLog: true });
     if (!ok) return;
     if (qso) {

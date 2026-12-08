@@ -313,4 +313,12 @@ table.ft8-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, t
 .ft8-msgs label { display: flex; flex-direction: row; justify-content: flex-start; gap: 6px; align-items: center; margin: 0; font: 13px ui-monospace, Menlo, Consolas, monospace; cursor: pointer; }
 .ft8-msgs label.next { font-weight: 700; }
 .ft8-msgs input[type=radio] { width: auto; margin: 0; flex-shrink: 0; }
+.ft8-tx5 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.ft8-tx5 > label { flex-shrink: 0; }
+.ft8-tx5 input#ft8-tx5 { flex: 1 1 8em; min-width: 0; padding: 1px 6px; font: 13px ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; }
+.ft8-tx5 input#ft8-tx5.bad { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--bg)); }
+.ft8-tx5-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ft8-tx5-count.bad { color: var(--bad); font-weight: 600; }
+.ft8-tx5-reset { padding: 0 6px; font-size: 13px; line-height: 1.4; }
+.ft8-tx5-warn { flex-basis: 100%; color: var(--bad); }
 .inline-input { display: inline-flex; align-items: center; gap: 4px; }
