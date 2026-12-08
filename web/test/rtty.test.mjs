@@ -8,7 +8,9 @@
 import { existsSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { sendableText, airtime, looksLikeCall, splitWords, callIn, cleanRx, cqText, callDeText, trimText, qsoEntry, qsoProblem } from '../modes/rtty/text.js';
+import { sendableText, airtime, cleanRx, cqText, callDeText, trimText, qsoEntry, qsoProblem } from '../modes/rtty/text.js';
+import { isCallsign as looksLikeCall, splitCalls, callIn } from '../modes/keyboard/text.js';
+import { TxFeeder } from '../modes/keyboard/stream.js';
 import { toAdif, loggable } from '../log-format.js';
 import { RttyModem, SHIFTS, BAUDS } from '../modes/rtty/receiver.js';
 
@@ -22,9 +24,9 @@ console.log('Text');
   check(s.dropped.join('') === '%@', 'says what Baudot cannot carry');
   for (const c of ['K1ABC', 'N0XYZ', 'W1AW', 'VK4AES', '9A1AA', 'DL1SMF/P', 'EA8/G4ABC', '2E0ABC', 'K1ABC/MM']) check(looksLikeCall(c), `${c} is a callsign`);
   for (const w of ['599', '5NN', 'RST', 'TU', '73', 'QTH', 'CQ', 'DE', 'K', 'AB1', '1ABC']) check(!looksLikeCall(w), `${w} is not`);
-  const words = splitWords('CQ DE K1ABC K1ABC,\nN0XYZ 599');
+  const words = splitCalls('CQ DE K1ABC K1ABC,\nN0XYZ 599');
   check(words.map((w) => w.text).join('') === 'CQ DE K1ABC K1ABC,\nN0XYZ 599', 'words join back into the text');
-  check(words.filter((w) => w.call).map((w) => w.text).join(' ') === 'K1ABC K1ABC, N0XYZ', 'callsigns marked, punctuation and all');
+  check(words.filter((w) => w.call).map((w) => w.text).join(' ') === 'K1ABC K1ABC N0XYZ', 'callsigns marked, without the punctuation after them');
   check(callIn('K1ABC,') === 'K1ABC' && callIn('(W1AW)') === 'W1AW' && callIn('599') === '', 'the callsign in a word clicked');
   check(cleanRx('A\r\nB\x07C') === 'A\nBC', 'CR and the bell dropped from received text');
   check(cqText('N0XYZ').includes('CQ CQ CQ DE N0XYZ N0XYZ N0XYZ K') && callDeText('K1ABC', 'N0XYZ') === 'K1ABC DE N0XYZ ', 'macros');
@@ -140,6 +142,34 @@ if (!existsSync(modPath)) {
     modem.configure({ ...base, squelch: false });
     const r2 = receive(new Int16Array(48000 * 10), { from: 48000 * 3 });
     check(r2.text.replace(/\s/g, '').length > 5, `squelch off: noise prints (${r2.text.replace(/\s/g, '').length} characters)`);
+  }
+  {
+    // Streaming TX (the panel's TxFeeder, as it runs during a transmission): text typed in
+    // pieces, with the typist behind in between (the box empty: fldigi's LTRS idle fills the
+    // gap), letters and figures across the joins, then the box empty for good: CR LF and the end.
+    console.log('Streaming TX');
+    for (const cfg of [base, { ...base, baud: 50, shift: 425 }]) {
+      modem.configure(cfg);
+      const typed = ['K1ABC ', '', '', 'DE ', 'N0X', 'YZ ', '', 'RST ', '5', '99 ', '', '', '73 ', 'TU\n'];
+      let t = 0;
+      modem.txStart(1500);
+      const feeder = new TxFeeder({
+        take: () => typed.shift() ?? '',
+        encode: async (text, { finish }) => modem.txAdd(text, { minSamples: text ? 0 : 0.25 * 48000, finish }),
+        idleHoldMs: 1000, now: () => t,
+      });
+      const pieces = [await feeder.first()];
+      for (let next; (next = await feeder.more()) !== null; t += 100) pieces.push(next);
+      const pcm = new Int16Array(pieces.reduce((n, p) => n + p.length, 0));
+      pieces.reduce((o, p) => { pcm.set(p, o); return o + p.length; }, 0);
+      const want = 'K1ABC DE N0XYZ RST 599 73 TU\n';
+      const got = receive(pcm, { sigma: 0.1 });
+      check(got.text.includes(want), `${cfg.baud} Bd, ${cfg.shift} Hz: ${pieces.length} pieces with idle gaps (${(pcm.length / 48000).toFixed(1)} s) decode as one transmission: ${JSON.stringify(got.text.trim())}`);
+      const ats = feeder.pending.map((p) => p.at);
+      check(ats.length === want.length && ats.every((a, i) => i === 0 || a > ats[i - 1]) && ats.at(-1) < pcm.length, 'each character\'s start is in order, within the audio');
+      check(feeder.due(ats[6]) === 'K1ABC D' && feeder.unsent() === want.slice(7), 'the echo shows what has started; the rest is unsent');
+    }
+    modem.configure(base);
   }
   modem.delete();
 }

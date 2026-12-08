@@ -35,5 +35,18 @@ export class RttyModem {
     return { pcm, echo: echo.map((e) => ({ t: e.sample / 48000, ch: e.ch })) };
   }
 
+  // A transmission sent a piece at a time, as the text is typed (the panel's streaming TX): one
+  // transmitter from the first LTRS to the closing CR LF, so the pieces join with the bit timing
+  // unbroken. txStart(hz), then txAdd(text, { minSamples, finish }): the text, then fldigi's idle
+  // (LTRS) up to minSamples at 48 kHz if the text came to less, then with finish CR LF and the
+  // end. Returns { pcm: Int16Array, starts: each character's first sample in this piece }.
+  txStart(hz) { this.r.txStart(hz); }
+  txAdd(text, { minSamples = 0, finish = false } = {}) {
+    const { pcm: f, starts } = this.r.txAdd(text, minSamples, finish);
+    const pcm = new Int16Array(f.length);
+    for (let i = 0; i < f.length; i++) pcm[i] = Math.max(-1, Math.min(1, f[i])) * PCM_SCALE;
+    return { pcm, starts };
+  }
+
   delete() { this.r.delete(); }
 }

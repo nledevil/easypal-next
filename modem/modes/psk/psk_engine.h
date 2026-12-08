@@ -14,6 +14,7 @@ struct PskIo {
 	// transmit
 	std::string tx_text;            // what get_tx_char hands out, one character a call
 	size_t tx_pos = 0;
+	bool tx_idle = false;           // when tx_text runs out: fldigi's idle (true) or the end (false)
 	std::vector<double> tx_audio;   // ModulateXmtr's samples, 8 kHz
 	std::vector<int> char_starts;   // tx_audio's length when each character was taken
 };
@@ -27,8 +28,13 @@ public:
 	void reset();
 	std::vector<double> down(const float *in, int n);        // 48 kHz in, 8 kHz out
 	std::vector<float> up(const std::vector<double> &in);    // 8 kHz in, 48 kHz out
+	// 8 kHz in, 48 kHz out, a piece at a time: the pieces join seamlessly. Causal, so the output
+	// lags by UP_DELAY samples; upFlush() lets the last of it out.
+	std::vector<float> upStream(const std::vector<double> &in);
+	std::vector<float> upFlush();
+	static const int UP_DELAY = 120;
 private:
-	std::vector<double> taps, hist;
+	std::vector<double> taps, hist, uphist;
 	int phase = 0;
 };
 
@@ -68,3 +74,23 @@ struct PskTx {
 };
 // The text sent as fldigi sends it: preamble (phase reversals), varicode, postamble (carrier).
 PskTx psk_encode(const std::string &text, int submode, double hz);
+
+// A transmission sent a piece at a time, as the text is typed: one modem from the preamble to
+// the postamble, so its phase and symbol timing run on unbroken from piece to piece.
+class PskTxStream {
+public:
+	PskTxStream(int submode, double hz);
+	~PskTxStream();
+	// The text (preamble first, the first time); then, if that came to fewer than min_samples
+	// (48 kHz), fldigi's idle (phase reversals, a symbol at a time) up to at least that many;
+	// finish: then the postamble. char_starts: where each byte of the text starts in this piece.
+	PskTx add(const std::string &text, int min_samples, bool finish);
+	bool finished() const { return done; }
+private:
+	int sub;
+	double hz;
+	psk *m;
+	PskIo io;
+	Resampler rs;
+	bool done = false;
+};

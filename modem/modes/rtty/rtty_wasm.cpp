@@ -11,6 +11,11 @@
 //   const { pcm, echo } = r.encode("CQ CQ DE N0XYZ\n", 1500);
 //       pcm: Float32Array, 48 kHz, peak 1; echo: [{ sample, ch }], each character sent and the
 //       sample where its audio ends, for showing the text as it goes out
+//   r.txStart(1500);                 // a transmission sent a piece at a time (streaming)
+//   const { pcm, starts } = r.txAdd("CQ CQ ", minSamples, finish);
+//       the text (after 2 LTRS, the first time), then fldigi's idle (LTRS) up to minSamples at
+//       48 kHz if the text came to less, then with finish CR LF and the end. The pieces follow
+//       each other seamlessly; starts: each character's first sample within this piece.
 //   r.delete();
 //
 // Run it in a Web Worker: push() does the DSP synchronously.
@@ -79,6 +84,19 @@ public:
 		return out;
 	}
 
+	void txStart(double hz) { core_.txStart(hz); }
+	val txAdd(std::string text, double minSamples, bool finish)
+	{
+		std::vector<int> starts;
+		std::vector<float> pcm = core_.txAdd(text, (size_t)minSamples, finish, &starts);
+		val out = val::object();
+		val arr = val::global("Float32Array").new_(pcm.size());
+		arr.call<void>("set", val(emscripten::typed_memory_view(pcm.size(), pcm.data())));
+		out.set("pcm", arr);
+		out.set("starts", val::global("Int32Array").new_(emscripten::typed_memory_view(starts.size(), starts.data())).call<val>("slice"));
+		return out;
+	}
+
 private:
 	RttyCore core_;
 };
@@ -96,6 +114,8 @@ EMSCRIPTEN_BINDINGS(rtty)
 		.function("snr", &Rtty::snr)
 		.function("reset", &Rtty::reset)
 		.function("push", &Rtty::push)
-		.function("encode", &Rtty::encode);
+		.function("encode", &Rtty::encode)
+		.function("txStart", &Rtty::txStart)
+		.function("txAdd", &Rtty::txAdd);
 	emscripten::constant("sampleRate", 48000);
 }

@@ -15,6 +15,10 @@ extern double snrDb;                // from Metric()'s status-bar text "s/n NN d
 
 // Transmit
 extern std::deque<int> txQueue;     // get_tx_char() takes from here, then says end of text
+extern std::deque<int> txIndex;     // beside txQueue (may be shorter): each character's place in the text, or -1
+extern bool txIdle;                 // with txQueue empty, get_tx_char() says no data (fldigi's idle), not the end
+struct Taken { int index; size_t sample; };
+extern std::vector<Taken> txTaken;  // the characters with a place, and the txOut length when each was taken
 extern std::vector<double> txOut;   // ModulateXmtr() appends here (8 kHz)
 struct Echo { size_t sample; char ch; };
 extern std::vector<Echo> txEcho;    // put_echo_char(): each character, with where its audio ends

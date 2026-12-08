@@ -9,6 +9,7 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="modes/keyboard/keyboard.css">
   <link rel="stylesheet" href="modes/psk/psk.css">
 </head>
 <body>
@@ -127,13 +128,49 @@
       </div>
     </section>
 
-    <section id="psk-panel" class="panel wide" data-mode="psk" hidden>
+    <!-- The keyboard modes' panel (PSK, RTTY, CW): modes/keyboard/panel.js puts a copy in each
+         mode's section around its controls row; each data-part="x" gets the id "<mode>-x". -->
+    <template id="kbd-panel">
       <div class="row">
-        <h2 id="psk-title">PSK31</h2>
-        <span id="psk-idle" class="psk-idle" hidden>Not listening: start listening to decode. <button title="Open the sound card input and decode the signal at the RX frequency" id="psk-listen" class="secondary">Start listening</button></span>
-        <span id="psk-status" class="status grow"></span>
+        <h2 data-part="title"></h2>
+        <span data-part="idle" class="kbd-idle" hidden>Not listening: start listening to decode. <button type="button" data-part="listen" class="secondary" title="Open the sound card input and decode at the frequency set">Start listening</button></span>
+        <span data-part="status" class="status grow"></span>
       </div>
-      <div class="row psk-controls">
+      <div class="kbd-controls-slot"></div>
+      <div class="kbd-cols">
+        <div class="kbd-main">
+          <div class="row"><h3>Received</h3><span class="hint grow">Your own text shows in red as it goes out. Click a callsign to put it in the Call box.</span>
+            <button type="button" data-part="rx-clear" class="secondary" title="Empty the received text">Clear</button></div>
+          <div data-part="rx" class="kbd-rx" role="log" aria-live="polite" aria-label="Received text" tabindex="0" title="The text decoded at the receive frequency, and what you send, in red. Click a callsign to put it in the Call box."></div>
+          <textarea data-part="tx" class="kbd-tx" rows="3" spellcheck="false" autocomplete="off" autocapitalize="characters" aria-label="Text to send" placeholder="Type here, then Send (Ctrl+Enter). Keep typing while it sends." title="Type ahead what you want to send, then Send. While it goes out, what you type goes out in the same over; each word leaves this box as it goes to the transmitter. It ends a few seconds after the box runs empty, or press End."></textarea>
+          <div class="row">
+            <button type="button" data-part="send">Send</button>
+            <button type="button" data-part="stop" class="secondary" disabled title="Stop transmitting now (Esc in the TX box), as fldigi's Abort: what had not gone out goes back into the box">Stop</button>
+            <button type="button" data-part="tx-clear" class="secondary" title="Empty the TX box">Clear</button>
+            <span data-part="tx-note" class="hint grow"></span>
+            <button type="button" data-part="cq" class="secondary" title="Put a CQ call with your callsign in the TX box">CQ</button>
+            <button type="button" data-part="callde" class="secondary kbd-callde">Call de me</button>
+            <button type="button" data-part="tune" class="secondary needs-tx" title="A steady 1500 Hz tone, to set the TX level">Tune</button>
+          </div>
+          <p data-part="tx-status" class="status"></p>
+        </div>
+        <div class="kbd-qso">
+          <h3>QSO</h3>
+          <div class="grid">
+            <label title="The station you are working. Click a callsign in the received text to put it here, or type it.">Call <input data-part="call" maxlength="13" autocapitalize="characters" spellcheck="false" autocomplete="off"></label>
+            <label title="Their name, if they gave it (ADIF NAME)">Name <input data-part="name" maxlength="40" autocomplete="off"></label>
+            <label title="The report you sent them (RST: readability, strength, tone; like 599)">RST sent <input data-part="rst-sent" maxlength="3" class="small" value="599" spellcheck="false" autocomplete="off"></label>
+            <label title="The report they sent you (RST, like 599)">RST received <input data-part="rst-rcvd" maxlength="3" class="small" value="599" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <div class="row"><button type="button" data-part="log" title="Put this QSO in the station log: call, name, reports, mode and frequency (the dial plus the audio frequency, when the dial is known)">Log QSO</button></div>
+          <p data-part="file-row" class="hint">Decode a recording: <input data-part="file" type="file" accept="audio/*,.wav" aria-label="Decode a recording" title="Decode a recording (WAV or other audio) at the receive frequency"></p>
+        </div>
+      </div>
+    </template>
+
+    <!-- The PSK mode's panel: its controls row here, the rest from the kbd-panel template (modes/keyboard/panel.js) -->
+    <section id="psk-panel" class="panel wide kbd-panel" data-mode="psk" hidden>
+      <div class="row kbd-controls psk-controls">
         <label class="inline" title="PSK31 (31.25 baud, the usual one), PSK63 (twice as fast) or PSK125 (four times). Both stations must use the same.">Mode <select id="psk-submode" data-setting="pskSubmode" class="needs-tx"><option value="psk31">PSK31</option><option value="psk63">PSK63</option><option value="psk125">PSK125</option></select></label>
         <label class="inline" title="The audio frequency the receiver is on. Click a signal on the waterfall to tune to it; AFC then follows it.">RX <span class="inline-input"><input id="psk-rx-hz" type="number" min="200" max="2900" step="1" class="small"> Hz</span></label>
         <label class="inline" title="The audio frequency you transmit on. Without Split it is the RX frequency, so you answer a station where you hear it.">TX <span class="inline-input"><input id="psk-tx-hz" type="number" min="200" max="2900" step="1" class="small" disabled> Hz</span></label>
@@ -147,47 +184,11 @@
         <span id="psk-dcd" class="lamp" data-state="idle" title="DCD: lit while the squelch is open and text is printing">DCD</span>
         <span id="psk-readings" class="meter" title="The signal received, as fldigi measures it: signal to noise, then in PSK31 the intermodulation distortion (IMD below -25 dB is a clean signal; -20 dB or worse means the other station is overdriving), in PSK63 and PSK125 how clean its phase is (100% is perfect). Grey when no signal is being decoded.">S/N <b id="psk-snr">–</b> dB · <b id="psk-q">IMD – dB</b></span>
       </div>
-      <div class="psk-cols">
-        <div class="psk-main">
-          <div class="row"><h3>Received</h3><span class="hint grow">Your own text shows in red as it goes out. Click a callsign to put it in the Call box.</span>
-            <button title="Empty the received text" id="psk-rx-clear" class="secondary">Clear</button></div>
-          <div id="psk-rx" class="psk-rx" role="log" aria-live="polite" aria-label="Received text"></div>
-          <h3>Transmit</h3>
-          <textarea id="psk-tx" class="psk-tx" rows="3" spellcheck="false" autocomplete="off" placeholder="Type here, then Send (Ctrl+Enter)" aria-label="Text to send" title="Type ahead what you want to send, then Send. What has gone out leaves this box; what you type while transmitting goes with the next Send."></textarea>
-          <div class="row">
-            <button id="psk-send" class="needs-tx" title="Send the TX box's text (Ctrl+Enter)">Send</button>
-            <button id="psk-stop" class="secondary" disabled title="Stop transmitting now (Esc in the TX box), as fldigi's Abort">Stop</button>
-            <button id="psk-tx-clear" class="secondary" title="Empty the TX box">Clear</button>
-            <span class="grow"></span>
-            <button id="psk-cq" class="secondary needs-tx" title="Call CQ: puts &quot;CQ CQ CQ de (your call)&quot; twice, then &quot;pse k&quot;, in the TX box and sends it">CQ</button>
-            <button id="psk-macro-call" class="secondary" type="button">CALL de MYCALL</button>
-            <button id="psk-tune" class="secondary needs-tx" title="A steady 1500 Hz tone, to set the TX level">Tune</button>
-          </div>
-          <p id="psk-tx-status" class="status"></p>
-        </div>
-        <div class="psk-qso">
-          <h3>QSO</h3>
-          <div class="grid">
-            <label title="The station you are working. Click a callsign in the received text to put it here.">Call <input id="psk-call" maxlength="13" autocapitalize="characters" spellcheck="false" autocomplete="off"></label>
-            <label title="Their name, if they gave it (ADIF NAME)">Name <input id="psk-name" maxlength="40" autocomplete="off"></label>
-            <label title="The report you sent them (RST, like 599)">RST sent <input id="psk-rst-sent" maxlength="3" class="small" value="599" spellcheck="false" autocomplete="off"></label>
-            <label title="The report they sent you (RST, like 599)">RST received <input id="psk-rst-rcvd" maxlength="3" class="small" value="599" spellcheck="false" autocomplete="off"></label>
-          </div>
-          <div class="row"><button id="psk-log" title="Put this QSO in the station log: call, reports, mode (ADIF MODE PSK with SUBMODE PSK31 or PSK63) and frequency (the dial plus the RX audio frequency, when the dial is known)">Log QSO</button></div>
-          <p class="hint">Decode a recording: <input id="psk-file" type="file" accept="audio/*,.wav" aria-label="Decode a recording" title="Decode a recording (WAV or other audio) at the RX frequency"></p>
-        </div>
-      </div>
     </section>
 
-    <section id="cw-panel" class="panel wide" data-mode="cw" hidden>
-      <div class="row">
-        <h2>CW</h2>
-        <span id="cw-idle" class="cw-idle" hidden>Not listening. <button title="Open the sound card input and decode the CW at the receive frequency" id="cw-listen" class="secondary">Start listening</button></span>
-        <span id="cw-status" class="status grow"></span>
-        <button id="cw-rx-clear" class="secondary" title="Empty the receive text">Clear</button>
-      </div>
-      <div id="cw-rx" class="cw-rx" role="log" aria-live="polite" tabindex="0" title="What the decoder reads at the receive frequency (fldigi's CW decoder). What you send is shown too, in grey. Click a callsign to copy it into the Call field."></div>
-      <div class="row cw-controls">
+    <!-- The CW mode's panel: its controls row here, the rest from the kbd-panel template (modes/keyboard/panel.js) -->
+    <section id="cw-panel" class="panel wide kbd-panel" data-mode="cw" hidden>
+      <div class="row kbd-controls cw-controls">
         <label class="inline" title="Your sending speed, words per minute (PARIS timing). The decoder also starts from this speed when it changes, as fldigi does.">WPM sent <input type="number" min="5" max="60" step="1" data-setting="cwTxWpm" data-number class="small"></label>
         <label class="inline" title="Farnsworth spacing: characters at the speed above, spaced out as if sent at this slower speed. 0 or blank: off.">Farnsworth <input type="number" min="0" max="60" step="1" data-setting="cwFarnsworth" data-number class="small"></label>
         <span class="meter" title="The speed the decoder hears and follows (fldigi's speed tracking)">WPM heard <b id="cw-wpm-heard">–</b></span>
@@ -197,35 +198,11 @@
         <label class="inline cw-sql" title="Squelch: when ticked, nothing is printed unless the signal's quality (the level bar) is above the slider. Stops the decoder printing noise between signals."><input type="checkbox" data-setting="cwSquelchOn"> Squelch <input type="range" min="0" max="100" step="1" data-setting="cwSquelch"></label>
         <span class="meter cw-level" title="Signal quality at the frequency (fldigi's metric, 0 to 100, from the signal over the noise). The mark is the squelch level.">Signal <span class="cw-bar"><span id="cw-level"></span><span id="cw-sql-mark"></span></span></span>
       </div>
-      <textarea id="cw-tx" class="cw-tx" rows="3" spellcheck="false" autocapitalize="characters" placeholder="Type here, then Send. Keep typing while it sends: it goes on as you type. Prosigns: <AR> <SK> <BT> <KN>" title="Text to send. While sending, what you type goes out after what is already queued; sent text moves to the receive pane in grey. Ctrl+Enter sends."></textarea>
-      <div class="row">
-        <button id="cw-send" class="needs-tx" title="Send the text above in CW at the WPM set (Ctrl+Enter)">Send</button>
-        <button id="cw-stop" class="secondary" title="Stop sending now; what wasn't sent stays in the box">Stop</button>
-        <button id="cw-tx-clear" class="secondary" title="Empty the text to send">Clear</button>
-        <button id="cw-cq" class="secondary" title="Put a CQ in the box: CQ CQ CQ DE your call (3 times) K">CQ</button>
-        <button id="cw-de" class="secondary" title="Put &quot;their call DE your call&quot; in the box">Call DE me</button>
-        <button id="cw-tune" class="secondary needs-tx" title="A steady 1500 Hz tone, to set the TX level">Tune</button>
-        <span id="cw-tx-note" class="hint grow"></span>
-      </div>
-      <div class="row cw-log">
-        <label class="inline" title="The station you are working. Click a callsign in the receive text to fill it in.">Call <input id="cw-call" maxlength="13" autocapitalize="characters" spellcheck="false" autocomplete="off"></label>
-        <label class="inline" title="The report you sent (RST: readability, strength, tone)">RST sent <input id="cw-rst-sent" maxlength="3" class="small" value="599" spellcheck="false" autocomplete="off"></label>
-        <label class="inline" title="The report they sent you">RST rcvd <input id="cw-rst-rcvd" maxlength="3" class="small" value="599" spellcheck="false" autocomplete="off"></label>
-        <button id="cw-log" class="secondary" title="Log this QSO: the call, both reports, the frequency (the dial plus the audio frequency) and mode CW">Log QSO</button>
-      </div>
-      <p id="cw-tx-status" class="status"></p>
     </section>
 
-    <section id="rtty-panel" class="panel wide rtty-panel" data-mode="rtty" hidden>
-      <div class="row">
-        <h2>RTTY</h2>
-        <span class="meter" title="Signal metric (fldigi's): how strongly an RTTY signal stands out at the receiver's frequency, 0 to 100">Signal <meter id="rtty-level" class="rtty-level" min="0" max="100" low="10" high="40" optimum="100" value="0"></meter></span>
-        <span class="meter" title="Signal to noise at the receiver's frequency, as fldigi's status bar shows it">s/n <b id="rtty-snr">–</b> dB</span>
-        <span id="rtty-afc-hz" class="meter" title="Where the AFC has moved the receiver to follow the signal"></span>
-        <span id="rtty-idle" class="rtty-idle" hidden>Not listening. <button title="Open the sound card input and decode RTTY" id="rtty-listen" class="secondary">Start listening</button></span>
-        <span id="rtty-status" class="status grow"></span>
-      </div>
-      <div class="row rtty-controls">
+    <!-- The RTTY mode's panel: its controls row here, the rest from the kbd-panel template (modes/keyboard/panel.js) -->
+    <section id="rtty-panel" class="panel wide kbd-panel" data-mode="rtty" hidden>
+      <div class="row kbd-controls rtty-controls">
         <label class="inline" title="Hz between the mark and space tones: 170 is the amateur standard; 85, 425 and 850 for others">Shift <select data-setting="rttyShift" data-number><option value="85">85 Hz</option><option value="170">170 Hz</option><option value="425">425 Hz</option><option value="850">850 Hz</option></select></label>
         <label class="inline" title="Speed: 45.45 baud (60 WPM) is the amateur standard; 50 baud for some others">Baud <select data-setting="rttyBaud" data-number><option value="45.45">45.45</option><option value="50">50</option></select></label>
         <label class="inline" title="Mark below space instead of above: try it when a strong signal prints nonsense (a station on LSB, or a radio in reverse)"><input type="checkbox" data-setting="rttyReverse"> Reverse</label>
@@ -233,33 +210,9 @@
         <label class="inline" title="Automatic frequency control: the receiver follows a signal that drifts or that you clicked a little off (within about 20 Hz). Transmitting stays at the centre set here."><input type="checkbox" data-setting="rttyAfc"> AFC</label>
         <label class="inline" title="Print nothing while the signal metric is under the level, so noise doesn't fill the screen with letters. Noise alone reads about 3; turn it down for weak signals."><input type="checkbox" data-setting="rttySquelch"> Squelch <input type="range" min="0" max="60" step="1" data-setting="rttySquelchLevel" class="rtty-sql" title="Squelch level: the signal metric below which nothing prints (0 to 60)"></label>
         <label class="inline" title="Unshift on space: after a space, read letters again even without a LTRS code, as most RTTY programs do. Turn it off if figures after a space come out as letters."><input type="checkbox" data-setting="rttyUsos"> USOS</label>
-      </div>
-      <div class="row"><h3>Received</h3><span class="hint grow">Click a callsign to put it in the Call box. What you send shows in <span class="rtty-tx">this colour</span>.</span>
-        <button id="rtty-rx-clear" class="secondary" title="Empty the received text">Clear</button></div>
-      <div id="rtty-rx" class="rtty-rx" aria-live="polite" title="Decoded text, newest at the bottom"></div>
-      <div class="rtty-cols">
-        <div class="rtty-txbox">
-          <textarea id="rtty-tx" class="rtty-tx-text" rows="3" aria-label="Text to transmit" spellcheck="false" autocapitalize="characters" placeholder="Type what to send, then Send (Ctrl+Enter). You can type the next over while this one goes out." title="Text to send: letters, figures and ' - ! : ( &quot; ) # ? &amp; . / ; $ , (Baudot has no lower case or other signs)"></textarea>
-          <div class="row">
-            <button id="rtty-send" title="Key the radio and send what is in the box (Ctrl+Enter), then CR LF; the box empties for the next over">Send</button>
-            <button id="rtty-stop" class="secondary" title="Stop transmitting now" disabled>Stop</button>
-            <button id="rtty-tx-clear" class="secondary" title="Empty the TX box">Clear</button>
-            <span id="rtty-tx-note" class="hint grow"></span>
-            <button id="rtty-cq" class="secondary" title="Put a CQ call with your callsign in the TX box">CQ</button>
-            <button id="rtty-callde" class="secondary" title="Put their callsign, DE and yours in the TX box">Call de me</button>
-            <button id="rtty-tune" class="secondary needs-tx" title="A steady 1500 Hz tone, to set the TX level">Tune</button>
-          </div>
-          <p id="rtty-tx-status" class="status"></p>
-        </div>
-        <div class="rtty-qso">
-          <h3>QSO</h3>
-          <div class="grid">
-            <label title="The station you are working: click their callsign in the received text, or type it">Call <input id="rtty-call" maxlength="13" autocapitalize="characters" spellcheck="false" autocomplete="off"></label>
-            <label title="The report you sent them (RST: readability, strength, tone)">RST sent <input id="rtty-rst-sent" value="599" maxlength="3" class="small" spellcheck="false" autocomplete="off" inputmode="numeric"></label>
-            <label title="The report they sent you">RST received <input id="rtty-rst-rcvd" value="599" maxlength="3" class="small" spellcheck="false" autocomplete="off" inputmode="numeric"></label>
-          </div>
-          <div class="row"><button id="rtty-log" class="secondary" title="Put this QSO in the station log: their call, both reports, the time, and the frequency (the dial plus the audio centre, when the radio's frequency is known), mode RTTY">Log QSO</button></div>
-        </div>
+        <span class="meter" title="Signal metric (fldigi's): how strongly an RTTY signal stands out at the receiver's frequency, 0 to 100">Signal <meter id="rtty-level" class="rtty-level" min="0" max="100" low="10" high="40" optimum="100" value="0"></meter></span>
+        <span class="meter" title="Signal to noise at the receiver's frequency, as fldigi's status bar shows it">s/n <b id="rtty-snr">–</b> dB</span>
+        <span id="rtty-afc-hz" class="meter" title="Where the AFC has moved the receiver to follow the signal"></span>
       </div>
     </section>
 

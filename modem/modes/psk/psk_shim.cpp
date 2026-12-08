@@ -25,7 +25,7 @@ void put_rx_char(unsigned int data, int) { if (psk_io) psk_io->rx_text.push_back
 void put_echo_char(unsigned int, int) {}
 int get_tx_char() {
 	if (!psk_io) return GET_TX_CHAR_ETX;
-	if (psk_io->tx_pos >= psk_io->tx_text.size()) return GET_TX_CHAR_ETX;
+	if (psk_io->tx_pos >= psk_io->tx_text.size()) return psk_io->tx_idle ? GET_TX_CHAR_NODATA : GET_TX_CHAR_ETX;
 	psk_io->char_starts.push_back((int)psk_io->tx_audio.size());
 	return (unsigned char)psk_io->tx_text[psk_io->tx_pos++];
 }

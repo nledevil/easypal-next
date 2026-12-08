@@ -163,6 +163,8 @@ std::vector<float> RttyCore::encode(const std::string &text, double hz, std::vec
 	shim::txOut.clear();
 	shim::txEcho.clear();
 	shim::txQueue.clear();
+	shim::txIndex.clear();
+	shim::txIdle = false;
 	for (char c : text) {
 		if (c == '\r') continue;
 		if (c == '\n') shim::txQueue.push_back('\r');   // a new line goes as CR LF
@@ -184,5 +186,77 @@ std::vector<float> RttyCore::encode(const std::string &text, double hz, std::vec
 	}
 	shim::txOut.clear();
 	shim::txEcho.clear();
+	return pcm;
+}
+
+// ---------------------------------------------------------------- streaming transmitter
+// y[6j + p] = 6 * sum_i h[p + 6i] * x[j - i]: the interpolator above made causal (it lags by
+// NTAPS/2 samples at 48 kHz), so each piece needs nothing from the next.
+std::vector<float> RttyCore::upStream(const std::vector<double> &in)
+{
+	const std::vector<double> &h = FirResampler6::taps();
+	const int L = (int)upHist_.size();
+	std::vector<float> out;
+	out.reserve(in.size() * 6);
+	for (double x : in) {
+		upHist_.erase(upHist_.begin());
+		upHist_.push_back(x);
+		for (int p = 0; p < 6; p++) {
+			double acc = 0;
+			for (int i = 0; p + 6 * i < NTAPS && i < L; i++) acc += h[p + 6 * i] * upHist_[L - 1 - i];
+			out.push_back((float)(6 * acc));
+		}
+	}
+	return out;
+}
+
+void RttyCore::txStart(double hz)
+{
+	txHz_ = hz;
+	tx_.reset(new rtty(MODE_RTTY));
+	tx_->set_reverse(cfg_.reverse);
+	tx_->tx_init();
+	upHist_.assign(NTAPS / 6 + 1, 0.0);
+}
+
+std::vector<float> RttyCore::txAdd(const std::string &text, size_t minSamples, bool finish, std::vector<int> *starts)
+{
+	if (starts) starts->assign(text.size(), -1);
+	if (!tx_) return {};
+	shim::txOut.clear();
+	shim::txEcho.clear();
+	shim::txQueue.clear();
+	shim::txIndex.clear();
+	shim::txTaken.clear();
+	for (size_t i = 0; i < text.size(); i++) {
+		char c = text[i];
+		if (c == '\r') continue;
+		if (c == '\n') { shim::txQueue.push_back('\r'); shim::txIndex.push_back((int)i); }   // a new line goes as CR LF
+		shim::txQueue.push_back((unsigned char)c);
+		shim::txIndex.push_back(c == '\n' ? -1 : (int)i);
+	}
+	shim::txFrequency = txHz_;
+	shim::txIdle = true;
+	while (!shim::txQueue.empty()) tx_->tx_process();
+	while (shim::txOut.size() * 6 < minSamples) tx_->tx_process();   // idle: a LTRS a call
+	bool done = false;
+	if (finish) {
+		shim::txIdle = false;
+		for (int guard = 0; guard < 100; guard++)
+			if (tx_->tx_process() < 0) break;   // CR LF, then the end
+		done = true;
+	}
+	shim::txIdle = false;
+	std::vector<float> pcm = upStream(shim::txOut);
+	if (starts)
+		for (const shim::Taken &t : shim::txTaken) (*starts)[t.index] = (int)(t.sample * 6 + NTAPS / 2);
+	if (done) {
+		std::vector<float> tail = upStream(std::vector<double>(upHist_.size(), 0.0));
+		pcm.insert(pcm.end(), tail.begin(), tail.end());
+		tx_.reset();
+	}
+	shim::txOut.clear();
+	shim::txEcho.clear();
+	shim::txTaken.clear();
 	return pcm;
 }

@@ -1,0 +1,25 @@
+/* The keyboard modes' panel (PSK, RTTY, CW: modes/keyboard/panel.js): the controls row, then the
+   received text and the TX box beside the QSO box. A shorter waterfall, so Send and Log QSO are
+   on screen at 1024x768. */
+body.keyboard-mode canvas#waterfall { height: 130px; }
+.kbd-idle { color: var(--muted); font-size: 13px; }
+.kbd-idle button { margin-left: 4px; }
+.kbd-controls { gap: 8px 14px; }
+.kbd-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr); gap: 16px; }
+.kbd-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.kbd-main h3, .kbd-qso h3 { margin: 0; }
+.kbd-qso { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.kbd-qso .grid { grid-template-columns: 1fr 1fr; }
+.kbd-qso p { margin: 0; }
+.kbd-qso input[type=file] { max-width: 100%; }
+.kbd-rx { height: 140px; overflow-y: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg);
+  font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kbd-rx .kbd-seg-tx { color: var(--bad); }
+.kbd-rx .kbd-call { color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+.kbd-rx .kbd-seg-tx .kbd-call { color: var(--bad); }
+.kbd-rx .kbd-call:hover { text-decoration-style: solid; }
+textarea.kbd-tx { width: 100%; box-sizing: border-box; font: 14px/1.45 ui-monospace, Menlo, Consolas, monospace; color: var(--text); padding: 6px 8px;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--bg); resize: vertical; }
+.kbd-callde { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) { .kbd-cols { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .kbd-rx { height: 130px; } }
