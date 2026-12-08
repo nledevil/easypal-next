@@ -46,11 +46,14 @@
       <p>Open <b>⚙ Setup</b> in the header (or click your callsign) and fill in:</p>
       <ol>
         <li><b>Callsign.</b> Needed to transmit; it goes out with every transmission.</li>
-        <li><b>Grid square</b> (for example FN42), needed for FT8, FT4 and WSPR.</li>
+        <li><b>Grid square</b> (for example FN42), needed for FT8, FT4 and WSPR: they send it.</li>
         <li><b>Audio in and audio out:</b> the sound card your radio is on, often called "USB Audio CODEC". Device names appear once the browser has been allowed to use the microphone: press <b>Start listening</b> once and allow it.</li>
         <li><b>Radio control (CAT)</b>, if your radio has it: pick the radio type, then <b>Choose port…</b> and pick the radio's serial port. The page can then read and set the frequency. Check the baud rate matches the radio's CAT setting, and for Icom the CI-V address. <b>Read frequency</b> tests it.</li>
         <li><b>PTT</b>, how the transmitter is keyed: by <b>CAT command</b> (most radios with CAT), the <b>RTS or DTR</b> line of a serial port (many interfaces), <b>VOX</b>, or <b>None</b> to key by hand. <b>Test PTT</b> keys the radio for one second with no audio.</li>
+        <li><b>Around each transmission</b>, as on EasyPal's main window: <b>wait while the channel is busy</b> (on unless you turn it off), your callsign in <b>Morse after each transmission</b>, and <b>text drawn in the other stations' waterfalls</b> before it. EasyPal and RTTY use all three. FT8, FT4 and WSPR go out on the clock, and in PSK and CW you key and identify yourself, so these don't wait or add an ID; <b>Tune</b> waits in every mode.</li>
       </ol>
+      <h3 id="busy">Waiting for a clear channel</h3>
+      <p>While you are listening, a transmission that waits for a clear channel holds until nothing has been heard for 3 seconds: neither a signal of the mode you are in (a HamDRM signal in EasyPal, an RTTY signal in RTTY) nor anything else well above the band noise. Meanwhile the <b>RX</b> pill in the header says <b>Wait</b>, the transmitter's status line (under Transmit in EasyPal, in the mode's own panel in the others) says what is heard, and a <b>Send now</b> button under it sends at once. Stop (or Halt TX) cancels. When you aren't listening, nothing is checked.</p>
       <h3>Setting the TX level</h3>
       <p>Set the radio to USB (or USB-D / DATA, if it has a data mode) and its power to what you want to run. Press <b>Tune</b>: it sends a steady tone. Turn the <b>TX level</b> in Station setup (or the radio's data input level) until the radio reaches its power with little or no ALC. Too much level splatters across the band and spoils digital signals.</p>
     </section>
@@ -59,9 +62,10 @@
       <h2>2. The screen</h2>
       <ul>
         <li><b>Mode tabs</b> (EasyPal, FT8, FT4, WSPR, PSK, RTTY, CW): one mode has the radio at a time. You can't switch while transmitting.</li>
-        <li><b>The header pills:</b> your callsign (red until it is set), the dial frequency and band when CAT reports it (dashed if you picked it by hand, without CAT), RX or TX (red while on the air), and whether the mode is ready.</li>
+        <li><b>Mode tabs</b> become a drop-down when the window is too narrow for them and the pills on one line, and on a phone.</li>
+        <li><b>The header pills:</b> your callsign (red until it is set), the dial frequency and band when CAT reports it (dashed if you picked it by hand, without CAT), RX or TX (red while on the air; <b>Wait</b> while a transmission waits for a clear channel, see <a href="#busy">above</a>), and whether the mode is ready.</li>
         <li><b>Receive:</b> <b>Start listening</b> opens the sound card. Until then nothing is decoded.</li>
-        <li><b>Waterfall:</b> the radio's audio from 0 to 3 kHz, newest at the top. Hover over it to see the frequency. If it is too dark or washed out, move <b>Gain</b> and <b>Zero</b> beside Start listening (as WSJT-X's): Zero makes it all brighter or darker, Gain makes weak signals stand out more. <b>Auto</b> keeps the band noise a dark blue however loud the radio's audio is.</li>
+        <li><b>Waterfall:</b> the radio's audio from 0 to 3 kHz, newest at the top. Hover over it to see the frequency and what a click does there: in most modes a click tunes to a signal, or sets where you transmit (FT8, FT4, WSPR); in EasyPal it does nothing, as a HamDRM signal fills the passband. If it is too dark or washed out, move <b>Gain</b> and <b>Zero</b> beside Start listening (as WSJT-X's): Zero makes it all brighter or darker, Gain makes weak signals stand out more. <b>Auto</b> keeps the band noise a dark blue however loud the radio's audio is.</li>
         <li><b>Help:</b> the tour of the mode shown, this guide, and About.</li>
       </ul>
     </section>
@@ -106,7 +110,7 @@
         </tbody>
       </table>
       <p><b>Setups 1–3</b> (EasyPal's profiles) keep three sets of these settings, for example one for a clean path and one for a poor one. <b>Save as…</b> stores the current settings, and whether text is added to the picture, in a slot, with a short name if you like; click a slot's button to load it. Hover over a slot to see what it holds.</p>
-      <p><b>Add text to the picture</b> draws your callsign, the UTC date and time, or the frequency onto it before it is sent. <b>Around each transmission</b> has the options to wait while the channel is busy, send your callsign in Morse afterwards, draw your callsign in the other stations' waterfalls first, and how to answer a BSR.</p>
+      <p><b>Add text to the picture</b> draws your callsign, the UTC date and time, or the frequency onto it before it is sent. <b>Answering a BSR</b> sets the mode a FIX goes in. Waiting while the channel is busy, your callsign in Morse afterwards and your callsign in the other stations' waterfalls first are in Station setup, under <a href="#start">Around each transmission</a>, as they apply to RTTY too.</p>
       <h3>Messages and forms</h3>
       <p><b>Messages</b> sends short text, shown as text by EasyPal and QSSTV stations. <b>Forms</b> sends EasyPal's forms (Default, ICS 213 and its variants, MARS), which EasyPal stations open in the same form; a received form opens read-only, and <b>Back to my form</b> returns to yours. Both go out in the mode set under Transmit.</p>
       <h3>Hybrid mode</h3>
@@ -301,6 +305,8 @@
         <dd>Wait for a whole slot: a slot is only decoded if you were listening from its start, and the list fills in 114 s after an even minute. Check the radio is on the WSPR dial in USB and the clock is right. WSPR signals are often too weak to see on the waterfall, so an empty-looking waterfall is normal.</dd>
         <dt>Nothing decodes in FT8 or FT4</dt>
         <dd>Check that you are listening, the radio is on the dial frequency in USB, the waterfall shows signals but isn't all bright (lower the radio's audio out), and the clock is right.</dd>
+        <dt>"Waiting for a clear channel" and nothing goes out</dt>
+        <dd>Something is heard on the channel: the status says what. A signal "dB over the noise" that never stops may be a carrier or noise from the house rather than a station; lower the radio's audio out or the RF gain, press <b>Send now</b> to send anyway, or turn off "Wait while the channel is busy" in Station setup.</dd>
         <dt>Decodes come late or replies miss their period</dt>
         <dd>Keep the tab visible: browsers slow down hidden tabs. A slow computer can use Depth 1 or 2.</dd>
         <dt>A picture arrives with parts missing</dt>
