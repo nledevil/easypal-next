@@ -1,0 +1,68 @@
+// Olivia and Contestia at 48 kHz around fldigi's modems (8 kHz): the receiver and transmitter the
+// web page uses, with the resampling done here (a 241-tap windowed-sinc filter, by 6 each way). No
+// Emscripten: olivia_wasm.cpp binds it for JavaScript, and it builds natively for testing.
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+class modem;
+
+struct OliviaConfig {
+	bool contestia = false;    // Contestia (6-bit characters, capitals) instead of Olivia
+	int tones = 8;             // 4, 8, 16, 32, 64 (2..256, a power of two)
+	int bandwidth = 500;       // Hz: 125, 250, 500, 1000, 2000
+	bool reverse = false;      // tones descending (as an LSB signal)
+	bool squelch = true;       // print only above the S/N level
+	double squelchLevel = 5;   // 0..100, fldigi's squelch slider: the decoder's threshold is level/5 + 3
+};
+
+struct OliviaEcho { size_t sample; uint8_t ch; };   // a character sent, and how much audio was out then (48 kHz)
+
+class FirResampler6 {
+public:
+	FirResampler6();
+	void reset();
+	// 48 kHz in, 8 kHz out
+	void decimate(const float *in, size_t n, std::vector<double> &out);
+	// 8 kHz in, 48 kHz out
+	static std::vector<float> interpolate(const std::vector<double> &in);
+	static const std::vector<double> &taps();
+private:
+	std::vector<double> hist_;   // the last taps-1 input samples
+	int phase_ = 0;              // input samples until the next output
+};
+
+class OliviaCore {
+public:
+	OliviaCore();
+	~OliviaCore();
+	void configure(const OliviaConfig &c);
+	const OliviaConfig &config() const { return cfg_; }
+	// Where to listen: fldigi's frequency for the mode (the waterfall's cursor), which is near the
+	// middle of the tones. The decoder finds a signal within its tuning margin (8 FFT bins: 4 tone
+	// spacings either way) by itself.
+	void setFrequency(double hz);
+	double frequency() const;
+	std::string push(const float *samples, size_t n);   // 48 kHz audio in, bytes decoded out
+	// The characters still in the decoder: it prints each FEC block about four blocks after it
+	// has heard it (the synchronizer integrates over them), so the end of a transmission comes out
+	// some seconds after the signal stops, or now. fldigi flushes when it starts transmitting.
+	std::string flush();
+	void reset();                      // forget what was heard (the frequency stays)
+	double metric() const;             // 0..100, from the decoder's S/N
+	double snr() const;                // dB, fldigi's status-bar s/n (updated as characters print)
+	double offset() const;             // Hz, fldigi's status-bar f/o: the signal against the receiver
+	// The bytes as Olivia or Contestia at 48 kHz on hz (fldigi's frequency for the mode), with
+	// fldigi's start and stop tones. Peak about 1.
+	std::vector<float> encode(const std::string &bytes, double hz, std::vector<OliviaEcho> *echo = nullptr);
+private:
+	OliviaConfig cfg_;
+	std::unique_ptr<modem> rx_;
+	FirResampler6 dec_;
+	std::vector<double> buf8k_;
+	void applySettings();
+	void makeReceiver(double hz);
+};

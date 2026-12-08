@@ -5,7 +5,7 @@
 - Licence: GPL-3.0-or-later (`COPYING`), the same as EasyPal Next.
 
 The files below are copied unchanged, at their original paths. Several modes use them (PSK, RTTY,
-CW), each adding the files it needs; identical copies merge cleanly, so never edit one here.
+CW, Olivia), each adding the files it needs; identical copies merge cleanly, so never edit one here.
 Replacements for fldigi's GUI and globals are in modem/modes/<id>/.
 
 ## PSK (modem/modes/psk/)
@@ -43,3 +43,16 @@ base class, settings, waterfall, text panes and the hardware keying back ends, a
 - `src/include/misc.h`
 - `src/include/globals.h`
 - `COPYING`
+
+## Olivia and Contestia (`modem/modes/olivia/`)
+
+- `src/olivia/olivia.cxx`, `src/include/olivia.h`: the Olivia modem (start and stop tones, the 8-bit escape, the s/n and f/o readings)
+- `src/contestia/contestia.cxx`, `src/include/contestia.h`: Contestia, the same on 6-bit characters
+- `src/include/jalocha/pj_mfsk.h`: Pawel Jalocha's MFSK engine both use (FEC encoder and soft decoder, modulator, demodulator, synchronizer), and the headers it includes: `pj_cmpx.h`, `pj_fft.h`, `pj_fht.h`, `pj_fifo.h`, `pj_gray.h`, `pj_lowpass3.h`, `pj_struc.h`
+- `src/include/complex.h`, `src/include/misc.h`, `src/include/globals.h` (the mode numbers), `src/include/gfft.h` (the shim's waterfall FFT)
+- `COPYING`
+
+Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/olivia/` (`fldigi/`: the
+modem base class and one-line stand-ins for the other headers; `fldigi_shim.h`, `fldigi_shim.cpp`).
+One fix to `pj_mfsk.h`, an out-of-bounds read in the receiver's S/N, is a patch there
+(`pj_mfsk-noise-wrap.patch`) that `build.sh` applies to its staging copy.
