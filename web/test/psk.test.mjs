@@ -7,7 +7,9 @@
 import { existsSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { PskRx, encodePsk, pcmToFloat, isCallsign, splitCalls, pskLogEntry, checkQso, cleanRx, SUBMODES } from '../modes/psk/psk-core.js';
+import { PskRx, PskTxStream, encodePsk, pcmToFloat, pskLogEntry, checkQso, cleanRx, SUBMODES } from '../modes/psk/psk-core.js';
+import { isCallsign, splitCalls } from '../modes/keyboard/text.js';
+import { TxFeeder } from '../modes/keyboard/stream.js';
 import { toAdif } from '../log-format.js';
 
 let failures = 0;
@@ -111,6 +113,43 @@ if (!existsSync(modPath)) {
     check(r.stats.snr != null && r.stats.snr > 15, `fldigi's S/N reading for a 10 dB (in 2500 Hz) signal: ${r.stats.status}`);
     const quiet = receive({ text: '', submode: 'psk31', txHz: 1500, rxHz: 2200, snr: 0 });
     check(!quiet.stats.dcd, 'noise only, with the squelch on: squelch closed');
+  }
+
+  // Streaming TX (the panel's TxFeeder, as it runs during a transmission): the text typed in
+  // pieces, with the typist behind in between (the box empty: idle phase reversals fill the
+  // gap), then the box empty for good: the postamble. The pieces join into one transmission that
+  // decodes back to the whole text, and each character's start is in order.
+  console.log('Streaming TX');
+  for (const id of ['psk31', 'psk63']) {
+    const typed = ['CQ ', 'CQ ', '', '', 'de ', 'K1ABC ', '', 'K1A', 'BC ', '', '', '', 'pse ', 'k\n'];
+    let t = 0;
+    const stream = new PskTxStream(m, id, 1500);
+    const feeder = new TxFeeder({
+      take: () => typed.shift() ?? '',
+      encode: async (text, { finish }) => stream.add(text, { minSamples: text ? 0 : 0.25 * SR, finish }),
+      idleHoldMs: 1000, now: () => t,
+    });
+    const pieces = [await feeder.first()];
+    for (let next; (next = await feeder.more()) !== null; t += 100) pieces.push(next);
+    stream.delete();
+    const pcm = new Int16Array(pieces.reduce((n, p) => n + p.length, 0));
+    pieces.reduce((o, p) => { pcm.set(p, o); return o + p.length; }, 0);
+    const audio = new Float32Array(pcm.length + SR * 2);
+    audio.set(pcmToFloat(pcm), SR / 2);
+    for (let i = 0; i < audio.length; i++) audio[i] = 0.25 * (audio[i] + 0.05 * gauss());
+    const rx = new PskRx(m, { submode: id, hz: 1500 });
+    let out = '';
+    for (let i = 0; i < audio.length; i += SR / 10) out += rx.push(audio.subarray(i, i + SR / 10));
+    rx.delete();
+    const want = 'CQ CQ de K1ABC K1ABC pse k\n';
+    check(out.includes(want), `${SUBMODES[id].name}: ${pieces.length} pieces with idle gaps (${(pcm.length / SR).toFixed(1)} s) decode as one transmission: "${out.replace(/\n/g, '⏎')}"`);
+    const ats = feeder.pending.map((p) => p.at);
+    check(ats.length === want.length && ats.every((a, i) => i === 0 || a > ats[i - 1]) && ats.at(-1) < pcm.length, 'each character\'s start is in order, within the audio');
+    check(feeder.due(ats[5]) === 'CQ CQ ' && feeder.unsent() === want.slice(6), 'the echo shows what has started; the rest is unsent');
+    let peak = 0, jump = 0;
+    for (let i = 1; i < pcm.length; i++) { peak = Math.max(peak, Math.abs(pcm[i])); jump = Math.max(jump, Math.abs(pcm[i] - pcm[i - 1])); }
+    // A 1500 Hz sine moves at most 2π·1500/48000 of its peak from one sample to the next.
+    check(jump < 1.25 * (2 * Math.PI * 1500 / SR) * peak, `no click where the pieces join (largest step ${jump}, a 1500 Hz sine's ${Math.round((2 * Math.PI * 1500 / SR) * peak)})`);
   }
 }
 

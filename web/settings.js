@@ -4,8 +4,8 @@ const KEY = 'easypal-next.settings';
 
 export const defaults = {
   callsign: '',
-  grid: '',               // Maidenhead locator, 4 or 6 characters (FT8 sends 4)
-  activeMode: 'easypal',  // the mode shown and given the receiver: easypal | ft8 | ft4 | wspr
+  grid: '',               // Maidenhead locator, 4 or 6 characters (FT8, FT4 and WSPR send 4)
+  activeMode: 'easypal',  // the mode shown and given the receiver: a mode's id (MODES in app.js)
   inputDevice: '',
   outputDevice: '',
   txLevelDb: -6,
@@ -16,7 +16,8 @@ export const defaults = {
   dialHz: 0,              // the dial frequency picked by hand, with no CAT (for the log)
   pttLeadMs: 200,         // key, wait, then start audio
   pttTailMs: 200,         // audio ends, wait, then unkey
-  // Operating aids, as on EasyPal's main window (the shell sends them for every mode).
+  // Operating aids, as on EasyPal's main window; set in Station setup, used by every mode that
+  // doesn't send with noWait or noId (transmit.js).
   waitQrm: true,          // "Wait TX while QRM": hold a transmission while the channel is busy
   cwId: false,            // send "DE <call>" in Morse after each transmission
   cwWpm: 20,

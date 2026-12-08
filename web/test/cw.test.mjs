@@ -10,7 +10,8 @@ import { existsSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { MORSE, PROSIGNS, prosignChars, morseElements } from '../ops.js';
-import { looksLikeCall, splitWords, expandMacro, MACROS, keyerText, unsendable, cwLogEntry, validRst } from '../modes/cw/text.js';
+import { expandMacro, MACROS, keyerText, unsendable, cwLogEntry, validRst } from '../modes/cw/text.js';
+import { isCallsign as looksLikeCall, splitCalls } from '../modes/keyboard/text.js';
 import { createEngine, CW_AMP } from '../modes/cw/cw-engine.js';
 import { toAdif } from '../log-format.js';
 
@@ -25,7 +26,7 @@ console.log('Text');
   check(unsendable('K1ABC # ~ ^', MORSE).join('') === '#^', 'characters with no code are found');
   for (const c of ['K1ABC', 'N0XYZ', 'W1AW', 'VE3ABC', '2E0ABC', 'K1ABC/P', 'VE3/K1ABC', 'dl1abc']) check(looksLikeCall(c), `${c} looks like a callsign`);
   for (const w of ['599', '5NN', '73', 'DE', 'TEST', 'CQ', 'K', '<AR>', 'R']) check(!looksLikeCall(w), `${w} doesn't`);
-  const words = splitWords('CQ DE K1ABC  K');
+  const words = splitCalls('CQ DE K1ABC  K');
   check(words.map((w) => w.text).join('') === 'CQ DE K1ABC  K' && words.filter((w) => w.call).map((w) => w.text).join() === 'K1ABC', 'received text split with the callsign marked');
   check(expandMacro(MACROS.cq, { mycall: 'n0xyz' }) === 'CQ CQ CQ DE N0XYZ N0XYZ N0XYZ K', 'CQ macro');
   check(expandMacro(MACROS.de, { call: 'k1abc', mycall: 'N0XYZ' }) === 'K1ABC DE N0XYZ ', '"call de mycall" macro');

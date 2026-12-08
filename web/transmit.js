@@ -6,7 +6,7 @@ import { setPtt, currentFrequency } from './ptt.js';
 import { tonePcm, morsePcm, joinPcm, waterfallPcm } from './ops.js';
 import { SAMPLE_RATE, audioContext, pcmToFloat, ensureAnalyser, channel, setOnAir, isListening } from './audio.js';
 import { log } from './log.js';
-import { $, setTxStatus, setTxStatusTarget, openSetup, fmtTime, sleep } from './ui.js';
+import { $, setTxStatus, setTxStatusTarget, txStatusElement, openSetup, fmtTime, sleep } from './ui.js';
 
 let mode = null;   // the active mode
 export function setTransmitMode(m) { mode = m; setTxStatusTarget(m.txStatusId); }
@@ -31,6 +31,26 @@ export function setTxState(on) {
   mode?.txActive(on);
 }
 
+// Waiting for a clear channel, shown alike in every mode: the header's TX pill says "Wait" (with
+// what is heard in its tooltip), the transmitter's status line (the mode's txStatusId) says what is
+// heard, and "Send now" sits just after that line. reason: what is heard, or null when done.
+function showWaiting(reason) {
+  const pill = $('tx-state'), now = $('tx-now');
+  if (reason == null) {
+    now.hidden = true;
+    if (pill.textContent === 'Wait') { pill.textContent = 'RX'; pill.className = 'pill'; pill.removeAttribute('title'); }
+    return;
+  }
+  const text = `Waiting for a clear channel: hearing ${reason}…`;
+  pill.textContent = 'Wait';
+  pill.className = 'pill warn';
+  pill.title = `${text} "Send now" by the transmitter's status sends anyway; Stop cancels.`;
+  setTxStatus(text);
+  const status = txStatusElement();
+  if (now.previousElementSibling !== status) status.after(now);
+  now.hidden = false;
+}
+
 // Hold until the channel is clear, if "wait while busy" is on and we're listening.
 // Returns false if stopped while waiting.
 async function waitForClearChannel(run) {
@@ -40,12 +60,11 @@ async function waitForClearChannel(run) {
   try {
     while (channel.busy(performance.now()) && !sendNow) {
       if (run.stopped) return false;
-      $('tx-now').hidden = false;
-      setTxStatus(`Waiting for a clear channel: hearing ${channel.reason}…`);
+      showWaiting(channel.reason);
       await sleep(250);
     }
   } finally {
-    $('tx-now').hidden = true;
+    showWaiting(null);
   }
   return !run.stopped;
 }

@@ -49,7 +49,21 @@ public:
 	double snr() const;                // dB, as fldigi's status bar
 	// The text as RTTY at 48 kHz, centred on hz: fldigi's 2 LTRS to start, CR LF at the end.
 	std::vector<float> encode(const std::string &text, double hz, std::vector<RttyEcho> *echo = nullptr);
+
+	// A transmission sent a piece at a time, as the text is typed: one transmitter from the first
+	// LTRS to the closing CR LF, so the bit timing runs on unbroken from piece to piece.
+	// txStart: a new one centred on hz, with the shift, speed and reverse configured now.
+	// txAdd: the text; then, if that came to fewer than minSamples (48 kHz), fldigi's idle (LTRS,
+	// its "diddle") up to at least that many; finish: then CR LF and the end. starts: for each
+	// character of text, the sample in this piece where it starts going out (a new line: its CR).
+	void txStart(double hz);
+	std::vector<float> txAdd(const std::string &text, size_t minSamples, bool finish, std::vector<int> *starts);
+	bool txFinished() const { return !tx_; }
 private:
+	std::unique_ptr<rtty> tx_;
+	double txHz_ = 1500;
+	std::vector<double> upHist_;   // the streaming interpolator's last input samples, newest last
+	std::vector<float> upStream(const std::vector<double> &in);
 	RttyConfig cfg_;
 	std::unique_ptr<rtty> rx_;
 	FirResampler6 dec_;

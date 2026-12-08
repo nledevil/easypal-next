@@ -12,6 +12,11 @@
 //   const { audio, charStarts } = m.encode(utf8Bytes, 31, 1500);
 //       audio: Float32Array 48 kHz, peak about 1, preamble + text + postamble as fldigi sends them;
 //       charStarts: Int32Array, the sample where each byte of the text starts going out
+//   const tx = new m.TxStream(31, 1500);        // a transmission sent a piece at a time (streaming)
+//   const { audio, charStarts } = tx.add(utf8Bytes, minSamples, finish);
+//       the text (after the preamble, the first time), then fldigi's idle (phase reversals) up to
+//       minSamples at 48 kHz if the text came to less, then with finish the postamble. Each piece
+//       follows the last one seamlessly; charStarts are within this piece. tx.delete() after.
 //   m.sampleRate                                // 48000
 #include <emscripten/bind.h>
 #include <emscripten/val.h>
@@ -47,6 +52,25 @@ private:
 	PskReceiver rx;
 };
 
+val txOut(const PskTx &tx) {
+	val out = val::object();
+	out.set("audio", val::global("Float32Array").new_(emscripten::typed_memory_view(tx.audio.size(), tx.audio.data())).call<val>("slice"));
+	out.set("charStarts", val::global("Int32Array").new_(emscripten::typed_memory_view(tx.char_starts.size(), tx.char_starts.data())).call<val>("slice"));
+	return out;
+}
+
+class TxStream {
+public:
+	TxStream(int submode, double hz) : tx(submode, hz) {}
+	val add(val bytes, int minSamples, bool finish) {
+		std::vector<unsigned char> b = emscripten::convertJSArrayToNumberVector<unsigned char>(bytes);
+		return txOut(tx.add(std::string(b.begin(), b.end()), minSamples, finish));
+	}
+	bool finished() const { return tx.finished(); }
+private:
+	PskTxStream tx;
+};
+
 val encode(val bytes, int submode, double hz) {
 	std::vector<unsigned char> b = emscripten::convertJSArrayToNumberVector<unsigned char>(bytes);
 	PskTx tx = psk_encode(std::string(b.begin(), b.end()), submode, hz);
@@ -61,6 +85,10 @@ val encode(val bytes, int submode, double hz) {
 EMSCRIPTEN_BINDINGS(psk) {
 	emscripten::constant("sampleRate", 48000);
 	emscripten::function("encode", &encode);
+	emscripten::class_<TxStream>("TxStream")
+		.constructor<int, double>()
+		.function("add", &TxStream::add)
+		.function("finished", &TxStream::finished);
 	emscripten::class_<Receiver>("Receiver")
 		.constructor<int>()
 		.function("push", &Receiver::push)

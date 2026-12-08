@@ -81,6 +81,10 @@ button.secondary:disabled { opacity: .45; }
 .summary { font-size: 13px; margin: 0; min-height: 1.2em; }
 .pill.bad { background: transparent; }
 #tx-state.bad { color: #fff; background: var(--bad); border-color: var(--bad); font-weight: 600; }
+/* Waiting for a clear channel (transmit.js): the TX pill says "Wait", and "Send now" follows the
+   mode's transmitter status line, which in most modes is a block of its own. */
+.pill.warn { color: var(--warn); border-color: var(--warn); font-weight: 600; }
+#tx-now { align-self: flex-start; }
 details.panel > summary { cursor: pointer; list-style: none; }
 details.panel > summary h2 { display: inline; }
 details.panel > summary::before { content: '▸ '; color: var(--muted); }
@@ -265,7 +269,14 @@ table.credits td:last-child { white-space: nowrap; color: var(--muted); }
 .tabs button:disabled { opacity: .5; }
 /* Seven modes: tighter tabs below 1280 px keep the header on one line at 1024. */
 @media (max-width: 1280px) { .tabs button { padding: 5px 9px; } header h1 { min-width: 100px; } }
-/* On a phone the tabs wrap onto a second line rather than push the page sideways. */
+/* A header too narrow for the tabs and the pills on one line, and a phone's, has a drop-down instead
+   (fitHeader, app.js). */
+.mode-pick { display: flex; }
+.mode-select { display: none; font-weight: 600; padding-block: 6px; }
+header.compact .tabs { display: none; }
+header.compact .mode-select { display: block; }
+/* On a phone the tabs wrap onto a second line rather than push the page sideways (if the drop-down
+   isn't there: fitHeader puts it there). */
 @media (max-width: 560px) { .tabs { flex-wrap: wrap; } .tabs button { padding: 5px 10px; } }
 
 /* ---------------------------------------------------------------- FT8 */
@@ -327,43 +338,17 @@ table.ft8-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, t
 .ft8-tx5-warn { flex-basis: 100%; color: var(--bad); }
 .inline-input { display: inline-flex; align-items: center; gap: 4px; }
 
-/* CW mode */
-body[data-active-mode=cw] canvas#waterfall { height: 130px; }
-.cw-idle { color: var(--muted); font-size: 13px; }
-.cw-rx { height: 150px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: 15px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); }
-.cw-rx .call { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
-.cw-rx .call:hover { color: var(--ok); }
-.cw-rx .sent { color: var(--muted); }
-.cw-controls { gap: 8px 14px; }
+/* ---------------------------------------------------------------- CW and RTTY controls */
+/* The keyboard modes' panel is modes/keyboard/keyboard.css; these are the CW and RTTY controls rows. */
 .cw-sql input[type=range] { width: 90px; }
 .cw-bar { position: relative; display: inline-block; width: 90px; height: 10px; vertical-align: middle; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
 .cw-bar #cw-level { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--ok); }
 .cw-bar #cw-sql-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bad); }
-.cw-tx { width: 100%; box-sizing: border-box; font: 15px/1.4 ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; resize: vertical; }
-.cw-log input#cw-call { width: 9em; text-transform: uppercase; }
-@media (max-width: 560px) { .cw-rx { height: 130px; } }
-
-/* ---------------------------------------------------------------- RTTY */
-/* A shorter waterfall, as FT8's, so the received text and the TX box fit at 1024x768. */
-body[data-active-mode=rtty] canvas#waterfall { height: 150px; }
-.rtty-controls { gap: 8px 14px; }
 .rtty-level { width: 90px; vertical-align: middle; }
 .rtty-sql { width: 80px; vertical-align: middle; }
-.rtty-idle { color: var(--muted); font-size: 13px; }
-.rtty-idle button { margin-left: 4px; }
-.rtty-rx { height: 140px; overflow: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg);
-  font: 14px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-.rtty-rx .rtty-call { color: var(--accent); cursor: pointer; text-decoration: underline dotted; }
-.rtty-rx .rtty-call:hover { text-decoration: underline; }
-.rtty-tx { color: var(--bad); }
-.rtty-rx .rtty-tx.rtty-call { color: var(--bad); }
-.rtty-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(240px, 2fr); gap: 16px; }
-@media (max-width: 900px) { .rtty-cols { grid-template-columns: 1fr; } }
-.rtty-tx-text { width: 100%; box-sizing: border-box; resize: vertical; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text);
-  font: 14px/1.4 ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; }
-.rtty-tx-text::placeholder { text-transform: none; }
-.rtty-qso .grid { grid-template-columns: 1.4fr 1fr 1fr; }
-@media (max-width: 560px) { .rtty-qso .grid { grid-template-columns: 1fr 1fr; } .rtty-qso .grid label:first-child { grid-column: 1 / -1; } }
+/* CW and RTTY have capitals only. */
+#cw-tx, #rtty-tx { text-transform: uppercase; }
+#cw-tx::placeholder, #rtty-tx::placeholder { text-transform: none; }
 .wf-mark.rtty-mark { border-color: #ff5a5a; background: rgba(255, 90, 90, 0.15); }
 .wf-mark.rtty-space { border-color: #4ade80; background: rgba(74, 222, 128, 0.12); }
 
@@ -388,5 +373,10 @@ table.wspr-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, 
 .wspr-beacon .grid { grid-template-columns: minmax(150px, 1.5fr) minmax(90px, 1fr) minmax(80px, 1fr); }
 @media (max-width: 400px) { .wspr-beacon .grid { grid-template-columns: 1fr 1fr; } .wspr-beacon .grid label:first-child { grid-column: 1 / -1; } }
 #wspr-msg.bad { color: var(--bad); }
+.wspr-net { flex-wrap: wrap; row-gap: 4px; }
+.wspr-net details[open] { flex-basis: 100%; }
+.wspr-hop-bands { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.wspr-net-status { margin: 2px 0 0; }
+.wspr-net-status:empty { display: none; }
 /* WSPR's 200 Hz window on the waterfall, under our TX mark. */
 .wf-mark.wspr-window { border-color: rgba(255, 255, 255, 0.35); border-style: dashed; border-left-width: 1px; border-right-width: 1px; background: rgba(255, 255, 255, 0.06); }

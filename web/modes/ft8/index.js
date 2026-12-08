@@ -602,6 +602,8 @@ function makeMode(id, title) {
       showBands();
     },
     waterfallClick,
+    waterfallHint: 'click to transmit here',
+    waterfallHelp: `The radio's audio from 0 to 3 kHz. Each ${p.name} signal is a short stripe. Your TX frequency is the red mark and the station you're working the green one. Click a clear spot to transmit there. A line with the UTC time marks each period's start; Gain and Zero above set the brightness.`,
     // The waterfall's 200 rows hold two periods (FT8 a row each 150 ms, FT4 75 ms), so a whole
     // transmission shows between two period lines.
     waterfallRowMs: p.periodMs / 100,

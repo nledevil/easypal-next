@@ -1,7 +1,10 @@
 // The PSK mode's pieces that need no page: the receiver and transmitter around fldigi's modem
-// (psk.mjs, built from ../../../modem/modes/psk), callsigns in received text, and the log entry.
+// (psk.mjs, built from ../../../modem/modes/psk), and the log entry. (Callsigns in received text
+// are ../keyboard/text.js's, shared by the keyboard modes.)
 // psk-worker.js runs the receiver and transmitter in a worker; test/psk.test.mjs runs the same
 // code in Node. The modem works at 8 kHz, as in fldigi; it resamples the page's 48 kHz itself.
+
+import { qsoProblem } from '../keyboard/text.js';
 
 export const SUBMODES = {
   psk31: { id: 'psk31', name: 'PSK31', baud: 31, bw: 31.25 },
@@ -73,11 +76,9 @@ export class PskRx {
 }
 
 // ---------------------------------------------------------------- transmit
-// The text as fldigi sends it: a preamble of phase reversals, the characters in varicode, and a
-// postamble of steady carrier. A new line goes out as CR LF, other characters as UTF-8.
-// Returns { pcm: Int16Array 48 kHz, starts: the sample where each character of text starts going
-// out (by UTF-16 index; -1 inside a character), seconds }.
-export function encodePsk(m, text, submode, hz) {
+// The text as fldigi sends it: a new line goes out as CR LF, other characters as UTF-8. Returns the
+// bytes, and for each character of text (by UTF-16 index) its first byte (-1 inside a character).
+function pskBytes(text) {
   const enc = new TextEncoder();
   const bytes = [];
   const firstByte = new Array(text.length).fill(-1);
@@ -87,27 +88,44 @@ export function encodePsk(m, text, submode, hz) {
     if (ch === '\n') bytes.push(13, 10); else bytes.push(...enc.encode(ch));
     i += ch.length;
   }
-  const { audio, charStarts } = m.encode(Uint8Array.from(bytes), submodeOf(submode).baud, hz);
+  return { bytes: Uint8Array.from(bytes), firstByte };
+}
+function toPcm(audio) {
   const pcm = new Int16Array(audio.length);
   for (let i = 0; i < audio.length; i++) pcm[i] = Math.round(Math.max(-1, Math.min(1, audio[i] / 1.08)) * 29000);
+  return pcm;
+}
+
+// The whole text at once, as fldigi sends it: a preamble of phase reversals, the characters in
+// varicode, and a postamble of steady carrier. Returns { pcm: Int16Array 48 kHz, starts: the
+// sample where each character of text starts going out (by UTF-16 index; -1 inside a character),
+// seconds }.
+export function encodePsk(m, text, submode, hz) {
+  const { bytes, firstByte } = pskBytes(text);
+  const { audio, charStarts } = m.encode(bytes, submodeOf(submode).baud, hz);
+  const pcm = toPcm(audio);
   const starts = firstByte.map((b) => (b < 0 ? -1 : charStarts[b]));
   return { pcm, starts, seconds: pcm.length / m.sampleRate };
 }
 
-export const pcmToFloat = (pcm) => Float32Array.from(pcm, (v) => v / 32768);
-
-// ---------------------------------------------------------------- callsigns
-// A word that looks like a callsign: a prefix (K, VE, 9A, E7), one digit, 1-4 letters, with an
-// optional portable prefix or suffix (VE3/K1ABC, K1ABC/P). Grid squares (FN42, FN42AB), reports
-// (599) and Q codes don't match.
-const CALL = /^(?:[A-Z0-9]{1,4}\/)?(?:[A-Z]{1,2}|[0-9][A-Z]{1,2}|[A-Z][0-9])[0-9][A-Z]{1,4}(?:\/[A-Z0-9]{1,4})?$/;
-export const isCallsign = (word) => CALL.test(String(word).toUpperCase());
-
-// Text split into words and the gaps between them, each word marked if it is a callsign:
-// [{ text, call: 'K1ABC' | null }]. Joined back, the pieces are the text.
-export function splitCalls(text) {
-  return text.split(/([^A-Za-z0-9/]+)/).filter((s) => s !== '').map((s) => ({ text: s, call: isCallsign(s) ? s.toUpperCase() : null }));
+// A transmission sent a piece at a time, as the text is typed (the panel's streaming TX): one
+// modem from the preamble to the postamble, so the pieces join with the phase and symbol timing
+// unbroken. add(text, { minSamples, finish }): the text (after the preamble, the first time),
+// then fldigi's idle (phase reversals) up to minSamples at 48 kHz if the text came to less, then
+// with finish the postamble. Returns { pcm, starts } as encodePsk, starts within this piece.
+export class PskTxStream {
+  constructor(m, submode, hz) {
+    this.tx = new m.TxStream(submodeOf(submode).baud, hz);
+  }
+  add(text, { minSamples = 0, finish = false } = {}) {
+    const { bytes, firstByte } = pskBytes(text);
+    const { audio, charStarts } = this.tx.add(bytes, minSamples, finish);
+    return { pcm: toPcm(audio), starts: firstByte.map((b) => (b < 0 ? -1 : charStarts[b])) };
+  }
+  delete() { this.tx?.delete(); this.tx = null; }
 }
+
+export const pcmToFloat = (pcm) => Float32Array.from(pcm, (v) => v / 32768);
 
 // ---------------------------------------------------------------- the log
 // RST as typed: 3 digits (599), or 2 (59). Empty is allowed.
@@ -129,11 +147,5 @@ export function pskLogEntry({ call, rstSent = '', rstRcvd = '', submode = 'psk31
   };
 }
 
-// What is wrong with a QSO before logging it, or '' if nothing.
-export function checkQso({ call, rstSent, rstRcvd }) {
-  const c = String(call || '').trim().toUpperCase();
-  if (!c) return 'Enter their callsign in the Call box.';
-  if (!/^[A-Z0-9/]+$/.test(c) || !/[0-9]/.test(c) || !/[A-Z]/.test(c)) return `"${c}" isn't a callsign.`;
-  if (!validRst(rstSent) || !validRst(rstRcvd)) return 'A report is RST, like 599.';
-  return '';
-}
+// What is wrong with a QSO before logging it, or '' if nothing (a report may be left empty).
+export const checkQso = (q) => qsoProblem(q, { rstOk: validRst, rstHint: 'A report is RST, like 599.' });

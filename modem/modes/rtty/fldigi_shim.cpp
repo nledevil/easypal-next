@@ -13,6 +13,9 @@ std::string rxText;
 double metric = 0;
 double snrDb = -99;
 std::deque<int> txQueue;
+std::deque<int> txIndex;
+bool txIdle = false;
+std::vector<Taken> txTaken;
 std::vector<double> txOut;
 std::vector<Echo> txEcho;
 double txFrequency = 1500;
@@ -52,9 +55,14 @@ void stop_deadman() {}
 
 int get_tx_char()
 {
-	if (shim::txQueue.empty()) return GET_TX_CHAR_ETX;
+	if (shim::txQueue.empty()) return shim::txIdle ? GET_TX_CHAR_NODATA : GET_TX_CHAR_ETX;
 	int c = shim::txQueue.front();
 	shim::txQueue.pop_front();
+	if (!shim::txIndex.empty()) {
+		int i = shim::txIndex.front();
+		shim::txIndex.pop_front();
+		if (i >= 0) shim::txTaken.push_back({i, shim::txOut.size()});
+	}
 	return c;
 }
 

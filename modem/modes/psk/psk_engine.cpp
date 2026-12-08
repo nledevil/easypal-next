@@ -27,8 +27,29 @@ Resampler::Resampler() {
 
 void Resampler::reset() {
 	hist.assign(RS_TAPS, 0.0);
+	uphist.assign(RS_TAPS / RS_FACTOR + 1, 0.0);
 	phase = 0;
 }
+
+// y[6j + p] = 6 * sum_i taps[p + 6i] * x[j - i]: each 8 kHz sample gives 6 at 48 kHz, from it and
+// the ones before it (uphist, newest last), so a piece needs nothing from the next one.
+std::vector<float> Resampler::upStream(const std::vector<double> &in) {
+	const int L = (int)uphist.size();
+	std::vector<float> out;
+	out.reserve(in.size() * RS_FACTOR);
+	for (double x : in) {
+		uphist.erase(uphist.begin());
+		uphist.push_back(x);
+		for (int p = 0; p < RS_FACTOR; p++) {
+			double acc = 0;
+			for (int i = 0; p + RS_FACTOR * i < RS_TAPS && i < L; i++) acc += taps[p + RS_FACTOR * i] * uphist[L - 1 - i];
+			out.push_back((float)(acc * RS_FACTOR));
+		}
+	}
+	return out;
+}
+
+std::vector<float> Resampler::upFlush() { return upStream(std::vector<double>(uphist.size(), 0.0)); }
 
 std::vector<double> Resampler::down(const float *in, int n) {
 	std::vector<double> out;
@@ -167,5 +188,48 @@ PskTx psk_encode(const std::string &text, int submode, double hz) {
 	Resampler rs;
 	out.audio = rs.up(io.tx_audio);
 	for (int s : io.char_starts) out.char_starts.push_back(s * RS_FACTOR);
+	return out;
+}
+
+// ---------------------------------------------------------------- streaming transmitter
+PskTxStream::PskTxStream(int submode, double hz_) : sub(submode), hz(hz_) {
+	KeepFrequency keep;
+	PskIo *was = psk_io;
+	psk_io = &io;
+	m = new psk(psk_mode_for(submode));
+	m->init();
+	modem::tx_frequency = hz;
+	m->tx_init();
+	psk_io = was;
+}
+
+PskTxStream::~PskTxStream() { delete m; }
+
+PskTx PskTxStream::add(const std::string &text, int min_samples, bool finish) {
+	PskTx out;
+	if (done) return out;
+	KeepFrequency keep;          // the receiver's frequency (and TX frequency) stay as they were
+	PskIo *was = psk_io;
+	psk_io = &io;
+	modem::tx_frequency = hz;
+	io.tx_text = text;
+	io.tx_pos = 0;
+	io.tx_audio.clear();
+	io.char_starts.clear();
+	io.tx_idle = true;
+	while (io.tx_pos < io.tx_text.size()) m->tx_process();   // the preamble, the first time; the text
+	while ((int)io.tx_audio.size() * RS_FACTOR < min_samples) m->tx_process();   // idle: one zero bit a call
+	if (finish) {
+		io.tx_idle = false;
+		while (m->tx_process() >= 0) {}   // get_tx_char says the end: the postamble
+		done = true;
+	}
+	psk_io = was;
+	out.audio = rs.upStream(io.tx_audio);
+	if (done) {
+		std::vector<float> tail = rs.upFlush();
+		out.audio.insert(out.audio.end(), tail.begin(), tail.end());
+	}
+	for (int s : io.char_starts) out.char_starts.push_back(s * RS_FACTOR + Resampler::UP_DELAY);
 	return out;
 }

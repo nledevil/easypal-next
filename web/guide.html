@@ -31,7 +31,7 @@
         <li><a href="#offline">Offline use and installing</a></li>
         <li><a href="#trouble">Troubleshooting</a></li>
       </ol>
-      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a>, <a href="./?tour=ft4">FT4</a>, <a href="./?tour=wspr">WSPR</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
+      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a>, <a href="./?tour=ft4">FT4</a>, <a href="./?tour=wspr">WSPR</a>, <a href="./?tour=psk">PSK</a>, <a href="./?tour=rtty">RTTY</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
     </nav>
 
     <section class="panel wide" id="start">
@@ -46,11 +46,14 @@
       <p>Open <b>⚙ Setup</b> in the header (or click your callsign) and fill in:</p>
       <ol>
         <li><b>Callsign.</b> Needed to transmit; it goes out with every transmission.</li>
-        <li><b>Grid square</b> (for example FN42), needed for FT8, FT4 and WSPR.</li>
+        <li><b>Grid square</b> (for example FN42), needed for FT8, FT4 and WSPR: they send it.</li>
         <li><b>Audio in and audio out:</b> the sound card your radio is on, often called "USB Audio CODEC". Device names appear once the browser has been allowed to use the microphone: press <b>Start listening</b> once and allow it.</li>
         <li><b>Radio control (CAT)</b>, if your radio has it: pick the radio type, then <b>Choose port…</b> and pick the radio's serial port. The page can then read and set the frequency. Check the baud rate matches the radio's CAT setting, and for Icom the CI-V address. <b>Read frequency</b> tests it.</li>
         <li><b>PTT</b>, how the transmitter is keyed: by <b>CAT command</b> (most radios with CAT), the <b>RTS or DTR</b> line of a serial port (many interfaces), <b>VOX</b>, or <b>None</b> to key by hand. <b>Test PTT</b> keys the radio for one second with no audio.</li>
+        <li><b>Around each transmission</b>, as on EasyPal's main window: <b>wait while the channel is busy</b> (on unless you turn it off), your callsign in <b>Morse after each transmission</b>, and <b>text drawn in the other stations' waterfalls</b> before it. EasyPal and RTTY use all three. FT8, FT4 and WSPR go out on the clock, and in PSK and CW you key and identify yourself, so these don't wait or add an ID; <b>Tune</b> waits in every mode.</li>
       </ol>
+      <h3 id="busy">Waiting for a clear channel</h3>
+      <p>While you are listening, a transmission that waits for a clear channel holds until nothing has been heard for 3 seconds: neither a signal of the mode you are in (a HamDRM signal in EasyPal, an RTTY signal in RTTY) nor anything else well above the band noise. Meanwhile the <b>RX</b> pill in the header says <b>Wait</b>, the transmitter's status line (under Transmit in EasyPal, in the mode's own panel in the others) says what is heard, and a <b>Send now</b> button under it sends at once. Stop (or Halt TX) cancels. When you aren't listening, nothing is checked.</p>
       <h3>Setting the TX level</h3>
       <p>Set the radio to USB (or USB-D / DATA, if it has a data mode) and its power to what you want to run. Press <b>Tune</b>: it sends a steady tone. Turn the <b>TX level</b> in Station setup (or the radio's data input level) until the radio reaches its power with little or no ALC. Too much level splatters across the band and spoils digital signals.</p>
     </section>
@@ -59,9 +62,10 @@
       <h2>2. The screen</h2>
       <ul>
         <li><b>Mode tabs</b> (EasyPal, FT8, FT4, WSPR, PSK, RTTY, CW): one mode has the radio at a time. You can't switch while transmitting.</li>
-        <li><b>The header pills:</b> your callsign (red until it is set), the dial frequency and band when CAT reports it (dashed if you picked it by hand, without CAT), RX or TX (red while on the air), and whether the mode is ready.</li>
+        <li><b>Mode tabs</b> become a drop-down when the window is too narrow for them and the pills on one line, and on a phone.</li>
+        <li><b>The header pills:</b> your callsign (red until it is set), the dial frequency and band when CAT reports it (dashed if you picked it by hand, without CAT), RX or TX (red while on the air; <b>Wait</b> while a transmission waits for a clear channel, see <a href="#busy">above</a>), and whether the mode is ready.</li>
         <li><b>Receive:</b> <b>Start listening</b> opens the sound card. Until then nothing is decoded.</li>
-        <li><b>Waterfall:</b> the radio's audio from 0 to 3 kHz, newest at the top. Hover over it to see the frequency. If it is too dark or washed out, move <b>Gain</b> and <b>Zero</b> beside Start listening (as WSJT-X's): Zero makes it all brighter or darker, Gain makes weak signals stand out more. <b>Auto</b> keeps the band noise a dark blue however loud the radio's audio is.</li>
+        <li><b>Waterfall:</b> the radio's audio from 0 to 3 kHz, newest at the top. Hover over it to see the frequency and what a click does there: in most modes a click tunes to a signal, or sets where you transmit (FT8, FT4, WSPR); in EasyPal it does nothing, as a HamDRM signal fills the passband. If it is too dark or washed out, move <b>Gain</b> and <b>Zero</b> beside Start listening (as WSJT-X's): Zero makes it all brighter or darker, Gain makes weak signals stand out more. <b>Auto</b> keeps the band noise a dark blue however loud the radio's audio is.</li>
         <li><b>Help:</b> the tour of the mode shown, this guide, and About.</li>
       </ul>
     </section>
@@ -106,7 +110,7 @@
         </tbody>
       </table>
       <p><b>Setups 1–3</b> (EasyPal's profiles) keep three sets of these settings, for example one for a clean path and one for a poor one. <b>Save as…</b> stores the current settings, and whether text is added to the picture, in a slot, with a short name if you like; click a slot's button to load it. Hover over a slot to see what it holds.</p>
-      <p><b>Add text to the picture</b> draws your callsign, the UTC date and time, or the frequency onto it before it is sent. <b>Around each transmission</b> has the options to wait while the channel is busy, send your callsign in Morse afterwards, draw your callsign in the other stations' waterfalls first, and how to answer a BSR.</p>
+      <p><b>Add text to the picture</b> draws your callsign, the UTC date and time, or the frequency onto it before it is sent. <b>Answering a BSR</b> sets the mode a FIX goes in. Waiting while the channel is busy, your callsign in Morse afterwards and your callsign in the other stations' waterfalls first are in Station setup, under <a href="#start">Around each transmission</a>, as they apply to RTTY too.</p>
       <h3>Messages and forms</h3>
       <p><b>Messages</b> sends short text, shown as text by EasyPal and QSSTV stations. <b>Forms</b> sends EasyPal's forms (Default, ICS 213 and its variants, MARS), which EasyPal stations open in the same form; a received form opens read-only, and <b>Back to my form</b> returns to yours. Both go out in the mode set under Transmit.</p>
       <h3>Hybrid mode</h3>
@@ -191,8 +195,12 @@
         <li>WSPR transmits at full power for nearly 2 minutes: make sure your radio can take it, and turn the power down if not.</li>
         <li><b>Depth</b> is WSJT-X's Fast, Normal and Deep. Deep finds the most and is the slowest, a few seconds at most on a busy band, and there is time for it: the next slot isn't decoded for two minutes.</li>
         <li><b>Decode a recording</b> decodes a WAV saved by WSJT-X (one slot, starting on the even minute) or a longer one, 2 minutes at a time.</li>
-        <li>Spots are not sent to WSPRnet (wsprnet.org) yet: the decodes stay on this screen.</li>
       </ul>
+      <h3>Uploading spots to WSPRnet</h3>
+      <p>Tick <b>Upload spots</b> to send what you decode to <a href="https://wsprnet.org">wsprnet.org</a>, the worldwide WSPR map, as WSJT-X does: after each slot, the stations you heard (or, if you heard none, a note that you were listening), with your callsign, grid square and the band. It needs your callsign and grid in Station setup, and the band (picked under Band, or read by CAT). Only live decodes are sent, not recordings. They go straight from your browser to wsprnet.org; if you are offline they wait and go when the connection is back (up to an hour's worth).</p>
+      <p>The line under the box says what was last <b>sent</b>. wsprnet.org doesn't let web pages read its answers, so the page can't tell whether it took them: look your callsign up on wsprnet.org to see your spots.</p>
+      <h3 id="wspr-hopping">Band hopping</h3>
+      <p>Tick <b>Band hopping</b> to change band every slot, as WSJT-X does, then tick your bands under <b>More</b>. Hopping stations all follow one schedule, so they meet on the same band at the same time: 160 m at :00, :20 and :40 past the hour, then 80, 60, 40, 30, 20, 17, 15, 12 and 10 m, 2 minutes each. When the scheduled band isn't one of yours, one of yours is picked at random. The line under the clock shows the next slot's band. With CAT the radio is tuned just after each slot is decoded; without CAT the page tells you which band to set (pick it under Band once you have). While hopping, your transmissions follow WSJT-X's 2-hour schedule, which spreads them over the bands. With an automatic antenna tuner, tick <b>Tune 2.5 s after each hop</b>: a short tone, sent only with TX on, lets it tune before the next slot.</p>
     </section>
 
     <section class="panel wide" id="psk">
@@ -211,11 +219,11 @@
         <li><b>S/N</b> is the signal to noise ratio. In PSK31, <b>IMD</b> says how clean the other station's signal is: −25 dB or lower is good; −20 dB or worse means they are overdriving their transmitter, and a polite "your IMD is −18 dB" helps them. In PSK63 and PSK125 the page shows how clean the phase is instead (100% is perfect).</li>
       </ul>
       <h3>Sending</h3>
-      <p>Type in the <b>Transmit</b> box, then press <b>Send</b> (or Ctrl+Enter). The page sends it as fldigi does: about a second of preamble so the other station's receiver locks on, your text, and a short tail. What you send appears in red in Received as it goes out, and leaves the Transmit box; anything you type while transmitting stays there for your next over. <b>Stop</b> (or Esc) cuts the transmission at once. You can type your whole over before sending; at PSK31 speed a line of text takes about 10 seconds.</p>
+      <p>Type in the box under Received, then press <b>Send</b> (or Ctrl+Enter). The page sends it as fldigi does: about a second of preamble so the other station's receiver locks on, then your text. Keep typing while it goes out: each word leaves the box as it goes to the transmitter and goes out in the same over, and what you send appears in red in Received as it goes out. If you pause, the page sends fldigi's idle (phase reversals), so the other station stays locked on; 3 seconds after the box runs empty it sends a short tail and goes back to receive. While sending, <b>Send</b> reads <b>End</b>: press it (or Ctrl+Enter) to finish as soon as the box is empty. <b>Stop</b> (or Esc) cuts the transmission at once, and what had not gone out goes back into the box. You can also type your whole over before sending; at PSK31 speed a line of text takes about 10 seconds.</p>
       <p>You transmit where you receive, so you answer a station on its own frequency. To transmit somewhere else, tick <b>Split</b> and set <b>TX</b>: the waterfall then shows RX in green and TX in red.</p>
       <p><b>CQ</b> puts "CQ CQ CQ de (your call)" twice, ending "pse k", in the Transmit box and sends it. Callsigns in Received are underlined: click one to put it in the <b>Call</b> box. The button beside CQ then types "K1ABC de (your call)" into the Transmit box, to start your answer.</p>
       <h3>Logging a QSO</h3>
-      <p>Fill in the <b>QSO</b> box (Call, Name if they gave it, the RST reports, 599 by default) and press <b>Log QSO</b>. It goes into the station log as MODE PSK with SUBMODE PSK31, PSK63 or PSK125, as ADIF files it. The frequency logged is the radio's dial plus the audio frequency of the signal, which is where the station really was on the band; without CAT or a dial picked in FT8's band list, it is left blank.</p>
+      <p>Fill in the <b>QSO</b> box (Call, Name if they gave it, the RST reports, 599 by default) and press <b>Log QSO</b>. What you sent is in the station log too. The QSO goes in as MODE PSK with SUBMODE PSK31, PSK63 or PSK125, as ADIF files it. The frequency logged is the radio's dial plus the audio frequency of the signal, which is where the station really was on the band; without CAT or a dial picked in FT8's band list, it is left blank.</p>
       <h3>Tips</h3>
       <ul>
         <li>Keep the TX level low: PSK31 needs only a few watts, and an overdriven signal is wide and hard to copy (bad IMD). Set it with <b>Tune</b> and the radio's ALC as in <a href="#start">Getting started</a>.</li>
@@ -242,16 +250,16 @@
       <ol>
         <li>Type in the TX box, or use the buttons: <b>CQ</b> puts in a CQ call with your callsign, and <b>K1ABC de N0XYZ</b> (their call and yours) starts a reply.</li>
         <li>Press <b>Send</b> (or Ctrl+Enter). The radio keys and your text goes out; it appears in the received pane in red as each character is sent.</li>
-        <li>The box empties when you press Send, so you can type your next over while this one goes out. <b>Stop</b> ends the transmission at once.</li>
+        <li>Keep typing while it goes out: each word leaves the box as it goes to the transmitter and goes out in the same over. If you pause, the page sends LTRS, fldigi's idle "diddle", so the other station stays in step; 3 seconds after the box runs empty it ends the line (CR LF) and goes back to receive. While sending, <b>Send</b> reads <b>End</b>: press it (or Ctrl+Enter) to finish as soon as the box is empty. <b>Stop</b> (or Esc) ends the transmission at once, and what had not gone out goes back into the box.</li>
       </ol>
       <p>RTTY has capitals, figures and a few signs only: <code>- ' ! : ( " ) # ? &amp; . / ; $ ,</code>. Lower case goes out as capitals; anything else (like % or @) is left out, and a note under the box says so and how long the text takes to send (about 6 characters a second).</p>
       <p>A typical exchange: <i>CQ CQ CQ DE K1ABC K1ABC K</i>, then <i>K1ABC DE N0XYZ N0XYZ K</i>, then reports (<i>UR RST 599 599</i>), names and locations, and <i>73</i> to sign off. Start and end each over with a new line, so your text starts on a clean line at the other end.</p>
       <h3>Logging</h3>
-      <p>Press <b>Log QSO</b> when you are done. It logs the call, both reports, the time, and the frequency when the radio's dial is known (by CAT or the band list in FT8): the dial plus the audio frequency of the signal, as fldigi logs it. The ADIF mode is RTTY.</p>
+      <p>Press <b>Log QSO</b> when you are done. It logs the call, their name if you filled it in, both reports, the time, and the frequency when the radio's dial is known (by CAT or the band list in FT8): the dial plus the audio frequency of the signal, as fldigi logs it. The ADIF mode is RTTY.</p>
       <h3>Tips</h3>
       <ul>
         <li>Set the TX level with <b>Tune</b> (as in <a href="#start">Getting started</a>). RTTY sends full power all the time: run your radio below its rating if it gets hot.</li>
-        <li>Transmissions wait for a clear channel, as in EasyPal mode, when "wait while busy" is on in Station setup: an RTTY signal on your frequency counts as busy.</li>
+        <li>Transmissions wait for a clear channel, as in EasyPal mode, when "wait while busy" is on in Station setup: an RTTY signal on your frequency counts as busy. They also get the waterfall text before and your callsign in Morse after, when those are on in Station setup.</li>
       </ul>
     </section>
 
@@ -270,11 +278,11 @@
       <ol>
         <li>Set <b>WPM sent</b>. To send at the speed of the station you work, copy <b>WPM heard</b>. <b>Farnsworth</b> sends the letters at that speed but spaces them out as at a slower one, which is easier to copy while learning; 0 turns it off.</li>
         <li>Type in the box below the controls, or press <b>CQ</b> ("CQ CQ CQ DE your call ×3 K") or <b>Call DE me</b> ("their call DE your call"), then press <b>Send</b> (or Ctrl+Enter).</li>
-        <li>Keep typing while it sends: each word goes out as you finish typing it, and moves from the box to the receive pane, in grey. The transmission ends 3 seconds after you stop typing. <b>Stop</b> ends it at once; what was still in the box stays there.</li>
+        <li>Keep typing while it sends: each word goes out as you type it, and moves from the box to the receive pane, in red. The transmission ends 3 seconds after the box runs empty; while sending, <b>Send</b> reads <b>End</b>, to finish as soon as the box is empty. <b>Stop</b> (or Esc) ends it at once; what was still in the box stays there.</li>
       </ol>
       <p>You transmit on the frequency you receive on, so the station you answer hears you where it is listening. The keying has smooth edges, so it is clean and narrow on the air. Type prosigns as <b>&lt;AR&gt;</b>, <b>&lt;SK&gt;</b>, <b>&lt;BT&gt;</b>, <b>&lt;KN&gt;</b>, or with fldigi's shortcut keys (<b>&gt;</b> AR, <b>%</b> SK, <b>=</b> BT, <b>+</b> KN). A character with no Morse code is named under the box and skipped. The CW ID and waterfall text are not added to CW transmissions: you send your call yourself.</p>
       <h3>Logging</h3>
-      <p>Fill in <b>Call</b> (click it in the receive pane), and the reports: <b>RST sent</b> and <b>RST rcvd</b> start at 599. <b>Log QSO</b> puts the contact in the station log as mode CW, with the time you filled in the call as the start, and the frequency when CAT reports the dial (the dial plus the audio frequency).</p>
+      <p>Fill in <b>Call</b> (click it in the receive pane), <b>Name</b> if they gave it, and the reports: <b>RST sent</b> and <b>RST received</b> start at 599 (5NN is fine too). <b>Log QSO</b> puts the contact in the station log as mode CW, with the time you filled in the call as the start, and the frequency when CAT reports the dial (the dial plus the audio frequency).</p>
     </section>
 
     <section class="panel wide" id="log">
@@ -301,6 +309,8 @@
         <dd>Wait for a whole slot: a slot is only decoded if you were listening from its start, and the list fills in 114 s after an even minute. Check the radio is on the WSPR dial in USB and the clock is right. WSPR signals are often too weak to see on the waterfall, so an empty-looking waterfall is normal.</dd>
         <dt>Nothing decodes in FT8 or FT4</dt>
         <dd>Check that you are listening, the radio is on the dial frequency in USB, the waterfall shows signals but isn't all bright (lower the radio's audio out), and the clock is right.</dd>
+        <dt>"Waiting for a clear channel" and nothing goes out</dt>
+        <dd>Something is heard on the channel: the status says what. A signal "dB over the noise" that never stops may be a carrier or noise from the house rather than a station; lower the radio's audio out or the RF gain, press <b>Send now</b> to send anyway, or turn off "Wait while the channel is busy" in Station setup.</dd>
         <dt>Decodes come late or replies miss their period</dt>
         <dd>Keep the tab visible: browsers slow down hidden tabs. A slow computer can use Depth 1 or 2.</dd>
         <dt>A picture arrives with parts missing</dt>

@@ -6,23 +6,26 @@ import { $ } from './ui.js';
 
 addDefaults({ tourOffered: false });   // the first-visit offer was shown (taken or not)
 
-const activeMode = () => document.body.dataset.activeMode || 'easypal';
-const modeName = () => ({ easypal: 'EasyPal', ft8: 'FT8', ft4: 'FT4', wspr: 'WSPR', psk: 'PSK', rtty: 'RTTY', cw: 'CW' })[activeMode()] || '';
+let mode = null;   // the active mode (app.js); its waterfallHelp and the tabs give the general steps' words
+const activeMode = () => mode?.id || document.body.dataset.activeMode || 'easypal';
+const modeName = () => mode?.name || '';
+
+// Each mode's tab: its name and title ("EasyPal: HamDRM digital SSTV"), for the Modes step.
+const modeList = () => [...$('mode-tabs').children].map((b) => `${b.textContent}: ${b.title}`).join('; ');
+
+// The waterfall step, where the mode has no waterfallHelp of its own.
+const waterfallHelp = () => `The radio's audio from 0 to 3 kHz, newest at the top.${mode?.waterfallClick
+  ? ' Click a signal to tune to it: the marks show where you receive and transmit.' : ''} Hover to see the frequency. Gain and Zero above it set how bright it is; Auto follows the band noise.`;
 
 // sel: the part to highlight (none: a note in the middle of the screen). text may depend on the mode.
 const START = [
   { title: 'Welcome to EasyPal Next', text: () => `This tour shows the parts of the ${modeName()} screen and what to do with them. Use Next and Back, or the arrow keys; Esc ends it. The User guide in the Help menu has the details.` },
-  { sel: '#mode-tabs', title: 'Modes', text: 'EasyPal sends pictures, files, messages and forms over HamDRM, compatible with EasyPal and QSSTV. FT8 and FT4 are the weak-signal QSO modes, compatible with WSJT-X. WSPR is the weak-signal beacon mode, also compatible with WSJT-X. PSK, RTTY and CW are the keyboard modes, with fldigi\'s modems. One mode has the radio at a time; the tour covers the one shown.' },
-  { sel: '#setup-open', title: 'Station setup: do this first', text: 'Your callsign (needed to transmit), grid square (FT8/FT4 send it), the sound card the radio is on, the TX level, and radio control: CAT to read and set the frequency, and how the transmitter is keyed (PTT). It is saved in this browser.' },
-  { sel: '#station-call', title: 'Station state', text: 'Your callsign (click it to open Station setup), then the dial frequency when the radio reports it, RX or TX (red while transmitting), and whether the mode is ready.' },
+  { sel: '#mode-pick', title: 'Modes', text: () => `One mode has the radio at a time, and you can't switch while transmitting. ${modeList()}. The tour covers the one shown.` },
+  { sel: '#setup-open', title: 'Station setup: do this first', text: 'Your callsign (needed to transmit), grid square (FT8, FT4 and WSPR send it), the sound card the radio is on, the TX level, radio control (CAT to read and set the frequency, and how the transmitter is keyed: PTT), and what goes around a transmission: waiting for a clear channel, a CW ID, waterfall text. It is saved in this browser.' },
+  { sel: '#station-call', title: 'Station state', text: 'Your callsign (click it to open Station setup), then the dial frequency when the radio reports it, RX or TX (red while transmitting; Wait while a transmission waits for a clear channel, with Send now by the transmitter\'s status to send anyway), and whether the mode is ready.' },
   { sel: '#listen', title: 'Start listening', text: 'Opens the sound card input, the audio from your radio. The browser asks once for permission. Nothing is decoded until you do this.' },
   { sel: '.lamps', title: 'Receive lamps', text: 'EasyPal\'s lamps: IO (audio is coming in), Time and Frame (a HamDRM signal is found and locked), FAC and MSC (its description and its data decode). Each needs the one before, so the first grey one shows what is missing; amber means seen but failing. Hover over one for details.' },
-  { sel: '.wf-wrap', title: 'Waterfall', text: () => (activeMode() === 'easypal'
-    ? 'The radio\'s audio from 0 to 3 kHz, newest at the top. A HamDRM signal is a solid block about 2.3 kHz wide. Hover to see the frequency. Gain and Zero above it set how bright it is; Auto follows the band noise.'
-    : activeMode() === 'wspr' ? 'The radio\'s audio from 0 to 3 kHz; the shaded strip is WSPR\'s 200 Hz window, and the red mark your TX frequency (click in the strip to move it). A WSPR signal is a thin line about 6 Hz wide that lasts nearly 2 minutes; a line with the UTC time marks each slot\'s start.'
-    : activeMode() === 'cw'
-      ? 'The radio\'s audio from 0 to 3 kHz, newest at the top. A CW signal is a thin dashed line. Click one to receive it: the red mark shows the frequency and the receive filter\'s width, and you transmit there too.'
-      : `The radio's audio from 0 to 3 kHz. Each ${modeName()} signal is a short stripe. Your TX frequency is the red mark and the station you're working the green one. Click a clear spot to transmit there. A line with the UTC time marks each period's start; Gain and Zero above set the brightness.`) },
+  { sel: '.wf-wrap', title: 'Waterfall', text: () => mode?.waterfallHelp || waterfallHelp() },
 ];
 
 const EASYPAL = [
@@ -46,19 +49,12 @@ const FT8 = [
   { sel: '#log-panel', title: 'Station log', text: () => `${modeName()} QSOs, with reports, grids and band, ready to export as ADIF.` },
 ];
 
-const CW = [
-  { sel: '#cw-rx', title: 'Receive text', text: 'What fldigi\'s decoder reads at the frequency marked on the waterfall, and what you send, in grey. Click a callsign to put it in the Call field.' },
-  { sel: '.cw-controls', title: 'Speed, filter, squelch', text: 'WPM sent is your speed; WPM heard is the speed the decoder follows by itself. Bandwidth is the receive filter (Matched: twice the WPM). Squelch keeps noise from printing; the Signal bar shows the signal over the noise.' },
-  { sel: '#cw-tx', title: 'Send', text: 'Type, then Send (or Ctrl+Enter). Keep typing while it sends: it goes on with what you type, and stops a few seconds after the box runs empty. CQ and Call DE me put the usual text in the box. Stop ends at once.' },
-  { sel: '.cw-log', title: 'Log the QSO', text: 'Call, and the reports both ways (599 unless you change them), then Log QSO: it goes in the station log as mode CW, with the frequency.' },
-  { sel: '#log-panel', title: 'Station log', text: 'CW QSOs and what you sent, ready to export as ADIF.' },
-];
-
 const WSPR = [
   { sel: '#wspr-band', title: 'Band', text: 'Pick the band: with CAT the radio is tuned to the WSPR dial (USB). Without CAT, tune the radio there yourself; the pick gives the decodes their frequency and goes into the log.' },
   { sel: '#wspr-plan', title: 'Slots', text: 'WSPR runs in 2-minute slots from each even UTC minute. This line says what this slot and the next are for: receiving or transmitting. Your clock must be right to within about a second.' },
   { sel: '.wspr-list-wrap', title: 'Decodes', text: 'Each slot is decoded as it ends: the stations heard, their signal-to-noise ratio, frequency, drift, grid and power, and how far away they are from your grid square.' },
   { sel: '.wspr-beacon', title: 'Your beacon', text: 'Your callsign, grid and power, sent in about the TX % of slots once you Enable TX (20% is usual; 0 only listens). Transmit next slot sends one now. Set the power to what your transmitter really puts out.' },
+  { sel: '.wspr-net', title: 'WSPRnet and band hopping', text: 'Upload spots sends what you decode, with your callsign and grid, to wsprnet.org after each slot, as WSJT-X does. Band hopping changes band every slot by WSJT-X\'s worldwide schedule; tick your bands under More.' },
   { sel: '#log-panel', title: 'Station log', text: 'Your WSPR transmissions are logged. Decodes are not: WSPR has no QSOs.' },
 ];
 
@@ -69,8 +65,9 @@ let steps = [], at = 0, box = null, target = null;
 const visible = (el) => el && el.offsetParent !== null && el.getClientRects().length > 0;
 
 function stepsForMode() {
-  const mode = { easypal: EASYPAL, cw: CW, wspr: WSPR }[activeMode()] || FT8;
-  return [...START, ...mode, END].filter((s) => !s.sel || visible(document.querySelector(s.sel)));
+  // A mode may bring its own steps (the keyboard modes' shared panel does: modes/keyboard/panel.js).
+  const own = mode?.tourSteps || { easypal: EASYPAL, wspr: WSPR }[activeMode()] || FT8;
+  return [...START, ...own, END].filter((s) => !s.sel || visible(document.querySelector(s.sel)));
 }
 
 function build() {
@@ -147,6 +144,12 @@ export function startTour() {
   window.addEventListener('resize', place);
   window.addEventListener('scroll', place, { passive: true });
   show(0);
+}
+
+// A switch of mode ends a tour of the other one.
+export function setTourMode(m) {
+  endTour();
+  mode = m;
 }
 
 export function endTour() {

@@ -9,16 +9,29 @@
 //   init()                   once, after settings are bound: set up its panels
 //   attachInput(port)        live sound-card audio: 48 kHz Float32Array blocks (~100 ms) on a MessagePort
 //   signalPresent()          true while its decoder hears its own kind of signal ("wait while busy")
+//   signalName               optional: what the busy wait says it hears then ('a HamDRM signal'); by
+//                            default "a <name> signal" ("an RTTY signal": signalPhrase() in ops.js)
 //   txActive(on)             our transmission starts or stops (ignore what the receiver hears meanwhile)
 //   activate(), deactivate() optional: the mode is switched to, or away from
 //   waterfallClick(hz)       optional: a click on the waterfall (FT8: TX there); marks with setWaterfallMarks() (audio.js)
+//   waterfallHint            optional: what a click does, for the waterfall's tooltip ('click to transmit here');
+//                            by default 'click to tune here' for a mode with waterfallClick, nothing without
+//   waterfallHelp            optional: the guided tour's words on the waterfall in this mode (a sentence or two
+//                            on what its signals look like and what a click does); by default a general one
+//   tourSteps                optional: the guided tour's steps for its own panels ([{ sel, title, text }], tour.js);
+//                            without, tour.js has them for EasyPal, FT8/FT4 and WSPR
 //   waterfallRowMs           optional: draw a waterfall row each this many ms (FT8: 150, so 2 periods fit; WSPR: 600,
 //                            one 2-minute slot) instead of every frame
 //
 // A mode can mark its own timing on the waterfall with markWaterfallRow(label) (audio.js): a line at
 // the next row, labelled at the left, which scrolls with the picture (FT8 and FT4: each period's
 // start, from their clock tick, labelled with its UTC time; WSPR: each slot's).
-//   txStatusId               optional: the element for the transmitter's status, for a mode that hides the Transmit panel
+//   txStatusId               optional: the element for the transmitter's status, for a mode that hides the Transmit panel.
+//                            While a transmission waits for a clear channel, "Send now" appears just after it.
+//
+// The keyboard modes (PSK, RTTY, CW) don't write these hooks themselves: keyboardMode() in
+// modes/keyboard/panel.js builds the mode object around their shared panel from what each one
+// supplies (its worker, encoder, controls row and log entry); see web/README.md.
 //
 // A mode transmits with sendAudio() (transmit.js), logs with log() (log.js), keeps received files
 // with addToGallery() (gallery.js), declares its settings with addDefaults() (settings.js) and
@@ -33,7 +46,7 @@ import { setTransmitMode, showWfSeconds, onTxChange } from './transmit.js';
 import { addLogLabels, loadLog } from './log.js';
 import { loadGallery } from './gallery.js';
 import { initStation } from './station.js';
-import { initTour, endTour } from './tour.js';
+import { initTour, setTourMode } from './tour.js';
 import { $, setStatus, showHeaderState } from './ui.js';
 import easypal from './modes/easypal/index.js';
 import { ft8, ft4 } from './modes/ft8/index.js';
@@ -49,18 +62,20 @@ let mode = null;
 function activate(m) {
   if (m === mode) return;
   mode?.deactivate?.();
-  endTour();   // its steps were for the other mode
+  setTourMode(m);   // ends a tour of the other mode
   mode = m;
   setAudioMode(m);
   setTransmitMode(m);
   for (const el of document.querySelectorAll('[data-mode]')) el.hidden = !el.dataset.mode.split(' ').includes(m.id);
   for (const b of $('mode-tabs').children) b.setAttribute('aria-selected', b.dataset.id === m.id);
+  $('mode-select').value = m.id;
   $('mode-sub').textContent = m.title;
   $('mode-sub').parentElement.title = `EasyPal Next: ${m.title}`;   // the whole of it, when the header shortens it
   document.body.dataset.activeMode = m.id;   // for the stylesheet (not data-mode: that hides an element)
   document.title = `EasyPal Next · ${m.name}`;
   showHeaderState({ active: m.id });
   m.activate?.();
+  fitHeader();   // its pill and subtitle differ
   if (settings.activeMode !== m.id) save({ activeMode: m.id });
 }
 
@@ -74,8 +89,34 @@ for (const m of MODES) {
   b.onclick = () => activate(m);
   $('mode-tabs').append(b);
 }
+// The same, as a drop-down, for a header too narrow for the tabs (fitHeader).
+$('mode-select').append(...MODES.map((m) => Object.assign(new Option(m.name, m.id), { title: m.title })));
+$('mode-select').onchange = () => activate(MODES.find((m) => m.id === $('mode-select').value));
 // Switching while on the air would leave the transmission with the wrong mode.
-onTxChange((on) => { for (const b of $('mode-tabs').children) b.disabled = on; });
+onTxChange((on) => {
+  for (const b of $('mode-tabs').children) b.disabled = on;
+  $('mode-select').disabled = on;
+});
+
+// The header stays one line on a computer: the subtitle gives way first (style.css), then the tabs
+// become the drop-down. Measured, not set at a width, as the pills change with the mode and the
+// radio (the dial, "Wait", the mode's state) and the tabs with the number of modes. A phone (560 px
+// and less) always has the drop-down, under the title.
+function fitHeader() {
+  const head = document.querySelector('header');
+  if (window.innerWidth <= 560) { head.classList.add('compact'); return; }
+  head.classList.remove('compact');
+  // On one line the parts' tops differ by a few px (pills are shorter than buttons); wrapped, by a line.
+  const tops = [head.querySelector('h1'), $('mode-pick'), ...head.querySelector('.row').children]
+    .filter((el) => el.getClientRects().length).map((el) => el.getBoundingClientRect().top);
+  head.classList.toggle('compact', Math.max(...tops) - Math.min(...tops) > 16);
+}
+{
+  const ro = new window.ResizeObserver(fitHeader);
+  ro.observe(document.querySelector('header'));        // wrapped onto a second line
+  ro.observe(document.querySelector('header .row'));   // a pill grew or shrank
+}
+window.addEventListener('resize', fitHeader);
 
 // ---------------------------------------------------------------- start
 onStoreBlocked((blocked) => {

@@ -2,7 +2,7 @@
 // (log export: log-format.test.mjs; EasyPal's messages, hybrid and FIX: easypal-ops.test.mjs)
 import {
   SAMPLE_RATE, DRM_RMS, tonePcm, morseElements, morsePcm, joinPcm, MORSE,
-  ChannelMonitor, bandPowerDb, waterfallPcm,
+  ChannelMonitor, signalPhrase, withArticle, bandPowerDb, waterfallPcm,
   wfHz, wfBox, wfLevels, wfIndex, spectrumFloorDb,
 } from '../ops.js';
 
@@ -80,7 +80,7 @@ console.log('Channel monitor (wait TX while QRM)');
   check(mon.busy(t), 'short pause: still busy (3 s hold)');
   run(2000, -80);
   check(!mon.busy(t), 'quiet for over 3 s: clear');
-  run(500, -80, true);
+  for (const end = t + 500; t < end; t += 100) mon.update(t, -80, true, 'a HamDRM signal');
   check(mon.busy(t) && mon.reason === 'a HamDRM signal', 'modem sync: busy whatever the level');
   run(4000, -80);
   check(!mon.busy(t), 'sync lost 4 s ago: clear');
@@ -96,6 +96,22 @@ console.log('Channel monitor (wait TX while QRM)');
   check(!m2.busy(t) && near(m2.floor(), -70, 0.5), 'the floor follows a band that stays noisier for 2 minutes');
   m2.reset();
   check(m2.floor() == null && !m2.busy(t), 'reset forgets the history');
+  // The mode's own signal is named as the mode says, or from its name.
+  m2.update(t, -90, true, signalPhrase({ name: 'RTTY' }));
+  check(m2.busy(t) && m2.reason === 'an RTTY signal', `RTTY: "${m2.reason}"`);
+}
+
+console.log('What the busy wait calls each mode\'s signal');
+{
+  const cases = [
+    [{ name: 'EasyPal', signalName: 'a HamDRM signal' }, 'a HamDRM signal'],
+    [{ name: 'FT8' }, 'an FT8 signal'], [{ name: 'FT4' }, 'an FT4 signal'], [{ name: 'WSPR' }, 'a WSPR signal'],
+    [{ name: 'PSK' }, 'a PSK signal'], [{ name: 'RTTY' }, 'an RTTY signal'], [{ name: 'CW' }, 'a CW signal'],
+    [{ name: 'Olivia' }, 'an Olivia signal'], [{ name: 'MFSK' }, 'an MFSK signal'], [{ name: 'Hell' }, 'a Hell signal'],
+    [null, 'a signal'], [{}, 'a signal'],
+  ];
+  for (const [mode, want] of cases) check(signalPhrase(mode) === want, `${mode?.name ?? 'no mode'}: "${signalPhrase(mode)}"`);
+  check(withArticle('8PSK') === 'an 8PSK' && withArticle('SSTV picture') === 'an SSTV picture' && withArticle('THOR') === 'a THOR', 'spelled out only when it is an abbreviation');
 }
 
 console.log('Band power');
