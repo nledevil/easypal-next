@@ -16,6 +16,7 @@ const FILES = [
   'modes/easypal/messages.js', 'modes/easypal/messages-format.js', 'modes/easypal/forms-panel.js',
   'modes/easypal/setups.js', 'modes/easypal/setups-panel.js', 'modes/easypal/effects-panel.js', 'modes/easypal/wf-picture.js',
   'modes/easypal/hamdrm-worker.js', 'modes/easypal/rx-recorder.js', 'modes/easypal/rx-lights.js', 'wasm/hamdrm.mjs', 'wasm/hamdrm.wasm',
+  'modes/easypal/repeater.js', 'modes/easypal/repeater-core.js', 'modes/easypal/repeater-format.js',
   'modes/ft8/index.js', 'modes/ft8/defaults.js', 'modes/ft8/slots.js', 'modes/ft8/qso.js', 'modes/ft8/signal.js', 'modes/ft8/worked.js', 'modes/ft8/conversation.js',
   'modes/ft8/logentry.js', 'modes/ft8/log-dialog.js', 'modes/ft8/freetext.js', 'modes/ft8/ft8-worker.js', 'modes/ft8/vendor/ft8ts.js',
   // the keyboard modes' shared panel (PSK, RTTY, CW)

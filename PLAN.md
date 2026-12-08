@@ -58,6 +58,7 @@ How it works: the sender uploads the encoded file to an FTP server, and only a s
 
 **Phase 3 (network and repeater; the old web endpoints need verifying because they may be gone)**
 - Digital repeater mode: interrogate, directories, remote control, beacon. EasyPal does not allow repeater and hybrid modes at the same time.
+  - **Built (2026-12-08):** interrogate, directory (clickable list) and get a file from a repeater; acting as one (files received kept in the received store with age, size and count limits; requests answered by itself through `sendAudio`; BSRs for its files answered with a FIX by itself; airtime limit; optional beacon every 10-60 min when the channel is clear; banned and allowed callsigns; remote pause/resume and beacon on/off from listed callsigns); exclusive with hybrid sending; logged, not in ADIF. Tested in Node through the HamDRM modem and in the browser (requests decoded from fake audio input, answers sent to a silent sink). **Unverified:** the on-air format is our own text files (`<stamp>-rptr-*.txt`, `<stamp>-repeaterdir.txt`): EasyPal's own request files could not be decoded with confidence, so old EasyPal repeaters and EasyPal Next don't understand each other's requests; an old repeater's `repeaterdir.txt` is only shown as text. Not done: EasyPal's other repeater extras beyond these, and a picture beacon (ours is a text status).
 - FTP auto-upload of received pictures, ONAIR status, banned callsigns
 - Webcam picture TX, email via repeater, weather maps (the original used Australian state maps)
 

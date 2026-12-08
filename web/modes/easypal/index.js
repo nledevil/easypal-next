@@ -24,6 +24,7 @@ import { initEffects, txEffects } from './effects-panel.js';
 import { initWfPicture, showWfPicture, wfPictureBefore, wfPictureExtra, WF_PIC_GAP } from './wf-picture.js';
 import { joinPcm } from '../../ops.js';
 import { lampStates, showLamps } from './rx-lights.js';
+import { repeaterHears, repeaterKeeps, repeaterStored } from './repeater.js';
 
 const TRANSMIT_TITLE = $('transmit').title;   // the page's tooltip, put back once a callsign is set
 
@@ -141,6 +142,7 @@ async function onReceived(msg) {
   // A replay's SNR isn't known: the meter shows the live audio's.
   const snr = state.source !== 'replay' ? snrNow() : null;
   const freqHz = state.source === 'air' ? currentFrequency() || null : null;
+  if (repeaterHears(msg, { snr, source: state.source })) return;   // repeater requests and answers: the Repeater panel
   // A text message (EasyPal's .chat, or any .txt): show it under Messages. A .chat file is only a
   // message; a .txt file is also a file someone sent, so it goes to the gallery as well.
   // A form (EasyPal's Send Form): show it in the Forms panel, and keep the file in the gallery.
@@ -159,8 +161,9 @@ async function onReceived(msg) {
   setStatus('rx-status', `Received ${msg.name} from ${msg.callsign || 'unknown'}`, 'ok');
   const rec = await addToGallery({
     name: msg.name, callsign: msg.callsign || '', time: Date.now(), freqHz,
-    data: new Blob([msg.data]), preview: msg.preview || null,
+    data: new Blob([msg.data]), preview: msg.preview || null, repeater: repeaterKeeps(msg),
   });
+  repeaterStored();
   if (isMessageFile(msg.name) || received) return;   // logged above
   const ext = msg.name.split('.').pop().toLowerCase();
   if (state.source !== 'selftest') log({
