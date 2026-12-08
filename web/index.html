@@ -232,6 +232,21 @@
       </div>
     </section>
 
+    <!-- The MT63 mode's panel: its controls row here, the rest from the kbd-panel template (modes/keyboard/panel.js) -->
+    <section id="mt63-panel" class="panel wide kbd-panel" data-mode="mt63" hidden>
+      <div class="row kbd-controls mt63-controls">
+        <label class="inline" title="fldigi's MT63 modes, which both stations must share: the bandwidth (500, 1000 or 2000 Hz: 5, 10 or 20 characters a second) and the interleave (Short, 32 symbols, or Long, 64: Long rides out longer fades and prints later). MT63-1000L is what most nets use.">Mode <select data-setting="mt63Submode"><option value="500S">MT63-500S</option><option value="500L">MT63-500L</option><option value="1000S">MT63-1000S</option><option value="1000L">MT63-1000L</option><option value="2000S">MT63-2000S</option><option value="2000L">MT63-2000L</option></select></label>
+        <label class="inline" title="The audio frequency, as in fldigi: the middle of MT63's band (MT63-1000 on 1500 Hz fills 1000 to 2000 Hz). Click the middle of a signal on the waterfall to set it; the receiver finds a signal within an eighth of the bandwidth of it by itself.">Frequency <span class="inline-input"><input type="number" min="450" max="2750" step="1" data-setting="mt63Freq" data-number class="small"> Hz</span></label>
+        <span class="meter" title="The band the carriers fill">Band <b id="mt63-band">–</b> Hz</span>
+        <label class="inline" title="fldigi's 8-bit extended characters: accented letters and symbols go out (as UTF-8) and print. Both stations need it on; off, only plain ASCII is sent."><input type="checkbox" data-setting="mt63EightBit"> 8-bit</label>
+        <label class="inline" title="fldigi's long receive integration: the receiver's sync averages over twice as long (32 symbols), steadier on a weak or fading signal, slower to lock on"><input type="checkbox" data-setting="mt63LongIntegration"> Long integration</label>
+        <label class="inline" title="Print only what the decoder is sure of, so noise doesn't print junk between overs. Turn it down (or off) for the weakest signals."><input type="checkbox" data-setting="mt63Squelch"> Squelch <input type="range" min="0" max="30" step="1" data-setting="mt63SquelchLevel" class="mt63-sql" title="Squelch level, 0 to 30 (fldigi's slider): the decoder prints when its S/N, the Signal reading, is over it. Noise alone reads 3 to 6."></label>
+        <span class="meter" title="Signal: the decoder's S/N, as fldigi's metric (0 while squelched). Noise alone reads 3 to 6, a good signal 20 to 60.">Signal <meter id="mt63-level" class="mt63-level" min="0" max="60" low="7" high="20" optimum="60" value="0"></meter></span>
+        <span class="meter" title="Signal to noise, as fldigi's status bar shows it">s/n <b id="mt63-snr">–</b> dB</span>
+        <span class="meter" title="How far the signal is from your frequency, as the receiver found it (fldigi's f/o)">Offset <b id="mt63-offset">–</b> Hz</span>
+      </div>
+    </section>
+
     <section id="wspr-panel" class="panel wide" data-mode="wspr" hidden>
       <div class="row">
         <h2>WSPR</h2>

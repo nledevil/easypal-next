@@ -27,12 +27,13 @@
         <li><a href="#psk">PSK31 and PSK63</a></li>
         <li><a href="#rtty">RTTY</a></li>
         <li><a href="#olivia">Olivia and Contestia</a></li>
+        <li><a href="#mt63">MT63</a></li>
         <li><a href="#cw">CW (Morse)</a></li>
         <li><a href="#log">The station log</a></li>
         <li><a href="#offline">Offline use and installing</a></li>
         <li><a href="#trouble">Troubleshooting</a></li>
       </ol>
-      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a>, <a href="./?tour=ft4">FT4</a>, <a href="./?tour=wspr">WSPR</a>, <a href="./?tour=psk">PSK</a>, <a href="./?tour=rtty">RTTY</a>, <a href="./?tour=olivia">Olivia</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
+      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a>, <a href="./?tour=ft4">FT4</a>, <a href="./?tour=wspr">WSPR</a>, <a href="./?tour=psk">PSK</a>, <a href="./?tour=rtty">RTTY</a>, <a href="./?tour=olivia">Olivia</a>, <a href="./?tour=mt63">MT63</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
     </nav>
 
     <section class="panel wide" id="start">
@@ -51,7 +52,7 @@
         <li><b>Audio in and audio out:</b> the sound card your radio is on, often called "USB Audio CODEC". Device names appear once the browser has been allowed to use the microphone: press <b>Start listening</b> once and allow it.</li>
         <li><b>Radio control (CAT)</b>, if your radio has it: pick the radio type, then <b>Choose port…</b> and pick the radio's serial port. The page can then read and set the frequency. Check the baud rate matches the radio's CAT setting, and for Icom the CI-V address. <b>Read frequency</b> tests it.</li>
         <li><b>PTT</b>, how the transmitter is keyed: by <b>CAT command</b> (most radios with CAT), the <b>RTS or DTR</b> line of a serial port (many interfaces), <b>VOX</b>, or <b>None</b> to key by hand. <b>Test PTT</b> keys the radio for one second with no audio.</li>
-        <li><b>Around each transmission</b>, as on EasyPal's main window: <b>wait while the channel is busy</b> (on unless you turn it off), your callsign in <b>Morse after each transmission</b>, and <b>text drawn in the other stations' waterfalls</b> before it. EasyPal, RTTY and Olivia use all three. FT8, FT4 and WSPR go out on the clock, and in PSK and CW you key and identify yourself, so these don't wait or add an ID; <b>Tune</b> waits in every mode.</li>
+        <li><b>Around each transmission</b>, as on EasyPal's main window: <b>wait while the channel is busy</b> (on unless you turn it off), your callsign in <b>Morse after each transmission</b>, and <b>text drawn in the other stations' waterfalls</b> before it. EasyPal, RTTY, Olivia and MT63 use all three. FT8, FT4 and WSPR go out on the clock, and in PSK and CW you key and identify yourself, so these don't wait or add an ID; <b>Tune</b> waits in every mode.</li>
       </ol>
       <h3 id="busy">Waiting for a clear channel</h3>
       <p>While you are listening, a transmission that waits for a clear channel holds until nothing has been heard for 3 seconds: neither a signal of the mode you are in (a HamDRM signal in EasyPal, an RTTY signal in RTTY) nor anything else well above the band noise. Meanwhile the <b>RX</b> pill in the header says <b>Wait</b>, the transmitter's status line (under Transmit in EasyPal, in the mode's own panel in the others) says what is heard, and a <b>Send now</b> button under it sends at once. Stop (or Halt TX) cancels. When you aren't listening, nothing is checked.</p>
@@ -62,7 +63,7 @@
     <section class="panel wide" id="screen">
       <h2>2. The screen</h2>
       <ul>
-        <li><b>Mode tabs</b> (EasyPal, FT8, FT4, WSPR, PSK, RTTY, Olivia, CW): one mode has the radio at a time. You can't switch while transmitting.</li>
+        <li><b>Mode tabs</b> (EasyPal, FT8, FT4, WSPR, PSK, RTTY, Olivia, MT63, CW): one mode has the radio at a time. You can't switch while transmitting.</li>
         <li><b>Mode tabs</b> become a drop-down when the window is too narrow for them and the pills on one line, and on a phone.</li>
         <li><b>The header pills:</b> your callsign (red until it is set), the dial frequency and band when CAT reports it (dashed if you picked it by hand, without CAT), RX or TX (red while on the air; <b>Wait</b> while a transmission waits for a clear channel, see <a href="#busy">above</a>), and whether the mode is ready.</li>
         <li><b>Receive:</b> <b>Start listening</b> opens the sound card. Until then nothing is decoded.</li>
@@ -291,8 +292,34 @@
       </ul>
     </section>
 
+    <section class="panel wide" id="mt63">
+      <h2>9. MT63</h2>
+      <p>MT63 is the keyboard mode of ARES, RACES, SHARES and many other emergency and traffic nets. It sends each character on 64 carriers at once, spread over all of them and over several seconds, so fading, static crashes and a carrier on top of it cost nothing, and you don't have to tune it carefully. At MT63-1000 it sends 10 characters a second: a whole message form goes through quickly and exactly. The price is width (500 to 2000 Hz) and a delay of a few seconds before text appears. The modem is fldigi's, so it works with fldigi, NBEMS and the other MT63 programs.</p>
+      <h3>Receiving</h3>
+      <ol>
+        <li>Set the radio to USB (or USB-D / DATA) with a filter of about 3 kHz. It works through an FM radio too, as on many VHF and UHF nets.</li>
+        <li>Pick the <b>Mode</b> the net uses: both stations must share it. <b>MT63-1000L</b> (1000 Hz wide, long interleave) is the usual one; 2000 is twice as fast and twice as wide, 500 half; <b>S</b>hort interleave prints sooner, <b>L</b>ong rides out longer fades.</li>
+        <li>Set the <b>Frequency</b>. As in fldigi, it is the middle of the band: MT63-1000 on 1500 Hz fills 1000 to 2000 Hz, which is where most nets put it. <b>Band</b> beside it shows where the carriers are. On the waterfall an MT63 signal is a flat block with straight edges; <b>click its middle</b>. The receiver finds it anywhere within an eighth of the bandwidth (125 Hz at MT63-1000), and <b>Offset</b> says how far off it is.</li>
+        <li>Press <b>Start listening</b>. Text appears a few seconds after it is sent (3.2 s at 1000S, 6.4 s at 1000L): each character is spread over the interleave. The end of an over arrives as the other station stops, or as you start to send.</li>
+      </ol>
+      <p>The <b>Signal</b> bar is the decoder's own S/N. With <b>Squelch</b> on, it prints only above the level, so noise doesn't print junk between overs; noise alone reads 3 to 6, so the level starts at 7 (fldigi starts at 5). For the weakest signals slide it left. <b>Long integration</b> (fldigi's "long receive integration") steadies the receiver on a weak or fading signal, at the cost of locking on more slowly. <b>8-bit</b> (fldigi's "8-bit extended characters", on by default) lets accented letters and symbols through; both stations need the same setting.</p>
+      <h3>Sending</h3>
+      <ol>
+        <li>Type in the TX box, or press <b>CQ</b> or <b>K1ABC de N0XYZ</b> (their call and yours), then <b>Send</b> (or Ctrl+Enter).</li>
+        <li>The transmission starts with a tone at each edge of the band for 4 seconds, as fldigi's does, so others can tune to it; then your text goes out a character a symbol, and shows in red as each starts. Keep typing: it goes in the same over. A pause is filled with nulls (which print nothing at the other end); the over ends 3 seconds after the box runs empty, or as soon as it is empty after <b>End</b>, with a few seconds of nulls to push the last characters through the interleave. <b>Stop</b> (or Esc) ends at once and puts what had not gone out back in the box.</li>
+      </ol>
+      <p>The note under the box gives the time the text takes. With 8-bit off, only plain ASCII goes; the note says what is left out.</p>
+      <h3>Logging</h3>
+      <p><b>Log QSO</b> logs the call, name, both reports, the time and the frequency (the dial plus the audio frequency, when the dial is known), as ADIF mode MT63; the setting (MT63-1000L…) is kept in the entry.</p>
+      <h3>Tips</h3>
+      <ul>
+        <li>MT63's many carriers make a signal whose peaks are well above its average: set the level with <b>Tune</b> and keep the radio's ALC low, or the carriers splatter into each other and the other end prints errors.</li>
+        <li>Transmissions wait for a clear channel when "wait while busy" is on in Station setup (an MT63 signal heard in the last few seconds counts as busy), and get the waterfall text before and your callsign in Morse after when those are on.</li>
+      </ul>
+    </section>
+
     <section class="panel wide" id="cw">
-      <h2>9. CW (Morse)</h2>
+      <h2>10. CW (Morse)</h2>
       <p>Morse code, read and sent with the CW decoder and keyer of fldigi, the popular digital-modes program. You read what it prints, type your side of the QSO, and log it.</p>
       <h3>Receiving</h3>
       <ol>
@@ -314,18 +341,18 @@
     </section>
 
     <section class="panel wide" id="log">
-      <h2>10. The station log</h2>
-      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4 (WSPR beacons are kept in the log but not in the ADIF, since there is no QSO), PSK ones as PSK / PSK31 (or PSK63, PSK125), RTTY ones as RTTY, Olivia ones as OLIVIA with the submode (OLIVIA 8/250 and so on), Contestia ones as CONTESTI, CW ones as CW, with the RST reports, with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
+      <h2>11. The station log</h2>
+      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4 (WSPR beacons are kept in the log but not in the ADIF, since there is no QSO), PSK ones as PSK / PSK31 (or PSK63, PSK125), RTTY ones as RTTY, Olivia ones as OLIVIA with the submode (OLIVIA 8/250 and so on), Contestia ones as CONTESTI, MT63 ones as MT63, CW ones as CW, with the RST reports, with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
       <p>The log, received files and settings live in this browser on this computer. Clearing the browser's site data removes them, so export the log now and then.</p>
     </section>
 
     <section class="panel wide" id="offline">
-      <h2>11. Offline use and installing</h2>
+      <h2>12. Offline use and installing</h2>
       <p>After the first visit the page keeps a copy of itself, so it opens without an internet connection: useful in the field or during an emergency net. Everything works offline except hybrid mode. In Chrome and Edge, <b>Install app</b> in the header puts it on your computer like any other program; in Safari use Share → Add to Dock (or Add to Home Screen).</p>
     </section>
 
     <section class="panel wide" id="trouble">
-      <h2>12. Troubleshooting</h2>
+      <h2>13. Troubleshooting</h2>
       <dl class="faq">
         <dt>The sound card list only says "Default"</dt>
         <dd>The browser shows device names only after you allow the microphone: press Start listening and allow it. If the radio's audio device is missing, check it is plugged in; the list updates by itself.</dd>
