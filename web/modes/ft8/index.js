@@ -21,6 +21,7 @@ import { addWorked, workedStatus, workedTitle } from './worked.js';
 import { emptyConversation, addDecode, addSent, followQso } from './conversation.js';
 import { draftFromQso } from './logentry.js';
 import { confirmLog, logDraft } from './log-dialog.js';
+import { reportFt8 } from '../../pskreporter-ui.js';
 import { checkFreeText, freeTextWarning, freeTextCount, customTx5, FREE_TEXT_HELP } from './freetext.js';
 
 const MAX_ROWS = 400;
@@ -134,6 +135,7 @@ function onDecodes({ proto: from, slot, list, ms }) {
   showClockCheck();
   for (const d of list) heard(d, slot);
   for (const d of list) convHeard(d, slot);
+  if (typeof slot === 'number') reportFt8(list, { mode: proto.name, dialHz: currentFrequency() || 0, timeMs: slotStart(slot) });   // live only
 }
 
 // ---------------------------------------------------------------- the QSO

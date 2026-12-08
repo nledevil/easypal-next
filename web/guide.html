@@ -57,6 +57,7 @@
         <li><b>Audio in and audio out:</b> the sound card your radio is on, often called "USB Audio CODEC". Device names appear once the browser has been allowed to use the microphone: press <b>Start listening</b> once and allow it.</li>
         <li><b>Radio control (CAT)</b>, if your radio has it: pick the radio type, then <b>Choose port…</b> and pick the radio's serial port. The page can then read and set the frequency. Check the baud rate matches the radio's CAT setting, and for Icom the CI-V address. <b>Read frequency</b> tests it.</li>
         <li><b>PTT</b>, how the transmitter is keyed: by <b>CAT command</b> (most radios with CAT), the <b>RTS or DTR</b> line of a serial port (many interfaces), <b>VOX</b>, or <b>None</b> to key by hand. <b>Test PTT</b> keys the radio for one second with no audio.</li>
+        <li><b>PSK Reporter</b> (off unless you tick it): <b>Report spots to PSK Reporter</b> collects the stations you hear, as WSJT-X and fldigi report them to <a href="https://pskreporter.info">pskreporter.info</a>: FT8 and FT4 decodes (callsign, grid when the message has one, SNR, frequency) and, if you tick the line under it, callsigns heard in the keyboard modes right after CQ, DE or QRZ. It needs your callsign and grid, and the band. PSK Reporter takes reports only over UDP, which a web page can't send, so in the browser the spots are collected but not sent, and the line under it says so; the desktop app will send them, in one batch every 5 minutes, without repeating a station. <b>See my spots on PSK Reporter</b> opens the map of who has heard you.</li>
         <li><b>Around each transmission</b>, as on EasyPal's main window: <b>wait while the channel is busy</b> (on unless you turn it off), your callsign in <b>Morse after each transmission</b>, and <b>text drawn in the other stations' waterfalls</b> before it (your callsign, or up to 16 characters of your own, in big dot-matrix letters about 600 Hz wide and 3 seconds tall for a callsign; <b>WF text</b> sends it on its own). EasyPal, RTTY, MFSK, Olivia, THOR and MT63 use all three. FT8, FT4 and WSPR go out on the clock, and in PSK and CW you key and identify yourself, so these don't wait or add an ID; <b>Tune</b> waits in every mode.</li>
       </ol>
       <h3 id="busy">Waiting for a clear channel</h3>
@@ -210,6 +211,7 @@
         <li><b>Tune</b> is in the QSO box; set the TX level as in <a href="#start">Getting started</a>. FT8 needs only a few watts to work the world.</li>
         <li>Keep the EasyPal Next tab in front while operating: browsers slow down hidden tabs, which can make replies late.</li>
         <li><b>Depth</b> sets how hard the decoder tries: 3 finds the most and is slower.</li>
+        <li><b>PSK Reporter</b> (Station setup) takes what you decode, but only the desktop app can send it: a web page can't. <b>See my spots on PSK Reporter</b> there shows who has heard you, from other stations' reports.</li>
       </ul>
     </section>
 
