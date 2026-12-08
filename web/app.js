@@ -37,9 +37,10 @@ import { $, setStatus, showHeaderState } from './ui.js';
 import easypal from './modes/easypal/index.js';
 import { ft8, ft4 } from './modes/ft8/index.js';
 import psk from './modes/psk/index.js';
+import rtty from './modes/rtty/index.js';
 import cw from './modes/cw/index.js';
 
-const MODES = [easypal, ft8, ft4, psk, cw];
+const MODES = [easypal, ft8, ft4, psk, rtty, cw];
 for (const m of MODES) addLogLabels(m.logLabels);
 let mode = null;
 

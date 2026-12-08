@@ -24,12 +24,13 @@
         <li><a href="#easypal">EasyPal mode: pictures, files, messages and forms</a></li>
         <li><a href="#ft8">FT8 and FT4</a></li>
         <li><a href="#psk">PSK31 and PSK63</a></li>
+        <li><a href="#rtty">RTTY</a></li>
         <li><a href="#cw">CW (Morse)</a></li>
         <li><a href="#log">The station log</a></li>
         <li><a href="#offline">Offline use and installing</a></li>
         <li><a href="#trouble">Troubleshooting</a></li>
       </ol>
-      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a> or <a href="./?tour=ft4">FT4</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
+      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a>, <a href="./?tour=ft4">FT4</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
     </nav>
 
     <section class="panel wide" id="start">
@@ -190,8 +191,41 @@
         <li><b>Decode a recording</b> under the QSO box decodes a WAV at the RX frequency.</li>
         <li>Lower case is faster than capitals in PSK31: "cq cq de K1ABC" goes out quicker than "CQ CQ DE K1ABC".</li>
       </ul>
+    </section>
+
+    <section class="panel wide" id="rtty">
+      <h2>6. RTTY</h2>
+      <p>Radioteletype: typed text, sent as two tones (mark and space) at 45.45 baud, 170 Hz apart. It is the classic keyboard mode for contests and DX, and works with fldigi, MMTTY and every other RTTY program; the modem here is fldigi's own. There are no time slots: you read what the other station types as it arrives, and type back.</p>
+      <h3>Receiving</h3>
+      <ol>
+        <li>Set the radio to USB (or USB-D / DATA) with a filter of about 3 kHz. RTTY is often found from 14.080 to 14.100 MHz on 20 m, 7.040 on 40 m, 3.580 on 80 m.</li>
+        <li>Press <b>Start listening</b>. RTTY signals show on the waterfall as two lines side by side, 170 Hz apart.</li>
+        <li>Click between the two lines. The marks <b>M</b> (red) and <b>S</b> (green) should sit on them. With <b>AFC</b> on, the receiver moves onto the signal by itself if you were up to about 20 Hz off, and shows where it went.</li>
+        <li>Text appears in the <b>Received</b> pane. If a strong signal prints nonsense, tick <b>Reverse</b> (the station may be sending mark below space); if it still does, check the <b>Shift</b> and <b>Baud</b> (170 Hz and 45.45 baud are the usual ones; 85, 425 and 850 Hz and 50 baud are for other services).</li>
+      </ol>
+      <p>The <b>Signal</b> bar shows how clearly an RTTY signal stands out at your frequency. While it is below the <b>Squelch</b> level nothing prints, so noise doesn't fill the screen with random letters; slide it left, or untick Squelch, to copy a very weak station.</p>
+      <p><b>USOS</b> (unshift on space) is on in most RTTY programs: after a space the receiver goes back to letters. If numbers come out as letters after a space (a station sending "599 599" printing "599 TOO"), untick it.</p>
+      <h3>Callsigns and the QSO box</h3>
+      <p>Callsigns in the received text are underlined: click one to put it in the <b>Call</b> box. The time of the QSO starts then. RST sent and received start at 599, the usual report; change them if you need to.</p>
+      <h3>Sending</h3>
+      <ol>
+        <li>Type in the TX box, or use the buttons: <b>CQ</b> puts in a CQ call with your callsign, and <b>K1ABC de N0XYZ</b> (their call and yours) starts a reply.</li>
+        <li>Press <b>Send</b> (or Ctrl+Enter). The radio keys and your text goes out; it appears in the received pane in red as each character is sent.</li>
+        <li>The box empties when you press Send, so you can type your next over while this one goes out. <b>Stop</b> ends the transmission at once.</li>
+      </ol>
+      <p>RTTY has capitals, figures and a few signs only: <code>- ' ! : ( " ) # ? &amp; . / ; $ ,</code>. Lower case goes out as capitals; anything else (like % or @) is left out, and a note under the box says so and how long the text takes to send (about 6 characters a second).</p>
+      <p>A typical exchange: <i>CQ CQ CQ DE K1ABC K1ABC K</i>, then <i>K1ABC DE N0XYZ N0XYZ K</i>, then reports (<i>UR RST 599 599</i>), names and locations, and <i>73</i> to sign off. Start and end each over with a new line, so your text starts on a clean line at the other end.</p>
+      <h3>Logging</h3>
+      <p>Press <b>Log QSO</b> when you are done. It logs the call, both reports, the time, and the frequency when the radio's dial is known (by CAT or the band list in FT8): the dial plus the audio frequency of the signal, as fldigi logs it. The ADIF mode is RTTY.</p>
+      <h3>Tips</h3>
+      <ul>
+        <li>Set the TX level with <b>Tune</b> (as in <a href="#start">Getting started</a>). RTTY sends full power all the time: run your radio below its rating if it gets hot.</li>
+        <li>Transmissions wait for a clear channel, as in EasyPal mode, when "wait while busy" is on in Station setup: an RTTY signal on your frequency counts as busy.</li>
+      </ul>
+    </section>
+
     <section class="panel wide" id="cw">
-      <h2>6. CW (Morse)</h2>
+      <h2>7. CW (Morse)</h2>
       <p>Morse code, read and sent with the CW decoder and keyer of fldigi, the popular digital-modes program. You read what it prints, type your side of the QSO, and log it.</p>
       <h3>Receiving</h3>
       <ol>
@@ -213,18 +247,18 @@
     </section>
 
     <section class="panel wide" id="log">
-      <h2>7. The station log</h2>
-      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4, PSK ones as PSK / PSK31 (or PSK63, PSK125), CW ones as CW with the RST reports, with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
+      <h2>8. The station log</h2>
+      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4, PSK ones as PSK / PSK31 (or PSK63, PSK125), RTTY ones as RTTY, CW ones as CW, with the RST reports, with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
       <p>The log, received files and settings live in this browser on this computer. Clearing the browser's site data removes them, so export the log now and then.</p>
     </section>
 
     <section class="panel wide" id="offline">
-      <h2>8. Offline use and installing</h2>
+      <h2>9. Offline use and installing</h2>
       <p>After the first visit the page keeps a copy of itself, so it opens without an internet connection: useful in the field or during an emergency net. Everything works offline except hybrid mode. In Chrome and Edge, <b>Install app</b> in the header puts it on your computer like any other program; in Safari use Share → Add to Dock (or Add to Home Screen).</p>
     </section>
 
     <section class="panel wide" id="trouble">
-      <h2>9. Troubleshooting</h2>
+      <h2>10. Troubleshooting</h2>
       <dl class="faq">
         <dt>The sound card list only says "Default"</dt>
         <dd>The browser shows device names only after you allow the microphone: press Start listening and allow it. If the radio's audio device is missing, check it is plugged in; the list updates by itself.</dd>

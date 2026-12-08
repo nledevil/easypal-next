@@ -22,6 +22,8 @@ const FILES = [
   'modes/psk/index.js', 'modes/psk/defaults.js', 'modes/psk/psk-core.js', 'modes/psk/psk-worker.js', 'modes/psk/psk.css', 'wasm/psk.mjs', 'wasm/psk.wasm',
   // the CW mode
   'modes/cw/index.js', 'modes/cw/defaults.js', 'modes/cw/text.js', 'modes/cw/cw-engine.js', 'modes/cw/cw-worker.js', 'wasm/cw.mjs', 'wasm/cw.wasm',
+  // the RTTY mode
+  'modes/rtty/index.js', 'modes/rtty/defaults.js', 'modes/rtty/text.js', 'modes/rtty/receiver.js', 'modes/rtty/rtty-worker.js', 'wasm/rtty.mjs', 'wasm/rtty.wasm',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
 

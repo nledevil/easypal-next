@@ -29,3 +29,17 @@ Replacements for fldigi's GUI and globals are in modem/modes/<id>/.
 
 Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/cw/` (`shim/`: the modem
 base class, settings, waterfall, text panes and the hardware keying back ends, all stubs).
+
+## RTTY (`modem/modes/rtty/`)
+
+- `src/rtty/rtty.cxx`
+- `src/include/rtty.h`
+- `src/include/complex.h`
+- `src/include/filters.h`
+- `src/filters/filters.cxx`
+- `src/include/fftfilt.h`
+- `src/filters/fftfilt.cxx`
+- `src/include/gfft.h`
+- `src/include/misc.h`
+- `src/include/globals.h`
+- `COPYING`

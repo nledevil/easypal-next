@@ -338,3 +338,27 @@ body[data-active-mode=cw] canvas#waterfall { height: 130px; }
 .cw-tx { width: 100%; box-sizing: border-box; font: 15px/1.4 ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; resize: vertical; }
 .cw-log input#cw-call { width: 9em; text-transform: uppercase; }
 @media (max-width: 560px) { .cw-rx { height: 130px; } }
+
+/* ---------------------------------------------------------------- RTTY */
+/* A shorter waterfall, as FT8's, so the received text and the TX box fit at 1024x768. */
+body[data-active-mode=rtty] canvas#waterfall { height: 150px; }
+.rtty-controls { gap: 8px 14px; }
+.rtty-level { width: 90px; vertical-align: middle; }
+.rtty-sql { width: 80px; vertical-align: middle; }
+.rtty-idle { color: var(--muted); font-size: 13px; }
+.rtty-idle button { margin-left: 4px; }
+.rtty-rx { height: 140px; overflow: auto; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg);
+  font: 14px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rtty-rx .rtty-call { color: var(--accent); cursor: pointer; text-decoration: underline dotted; }
+.rtty-rx .rtty-call:hover { text-decoration: underline; }
+.rtty-tx { color: var(--bad); }
+.rtty-rx .rtty-tx.rtty-call { color: var(--bad); }
+.rtty-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(240px, 2fr); gap: 16px; }
+@media (max-width: 900px) { .rtty-cols { grid-template-columns: 1fr; } }
+.rtty-tx-text { width: 100%; box-sizing: border-box; resize: vertical; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text);
+  font: 14px/1.4 ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase; }
+.rtty-tx-text::placeholder { text-transform: none; }
+.rtty-qso .grid { grid-template-columns: 1.4fr 1fr 1fr; }
+@media (max-width: 560px) { .rtty-qso .grid { grid-template-columns: 1fr 1fr; } .rtty-qso .grid label:first-child { grid-column: 1 / -1; } }
+.wf-mark.rtty-mark { border-color: #ff5a5a; background: rgba(255, 90, 90, 0.15); }
+.wf-mark.rtty-space { border-color: #4ade80; background: rgba(74, 222, 128, 0.12); }
