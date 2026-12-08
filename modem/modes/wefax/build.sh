@@ -26,7 +26,7 @@ done
 cp "$fl/wefax/wefax.cxx" "$fl/navtex/navtex.cxx" "$fl/filters/filters.cxx" "$fl/filters/fftfilt.cxx" \
    "$fl/misc/misc.cxx" "$stage/src/"
 
-srcs=("$stage"/src/*.cxx "$here/fldigi_shim.cpp" "$here/wefax_pic.cpp" "$here/fax_core.cpp")
+srcs=("$stage"/src/*.cxx "$here/fldigi_shim.cpp" "$here/wefax_pic.cpp" "$here/apt_guard.cpp" "$here/fax_core.cpp")
 flags=(-std=c++17 -O2 -I"$here/fldigi" -I"$here" -I"$stage/include")
 quiet=(-w ${EXTRA_FLAGS:-})   # fldigi's code is noisy; the shim builds clean with -Wall separately
 

@@ -7,6 +7,9 @@ addDefaults({
   wefaxLpm: 120,              // lines a minute: 120 (most), 60, 90 or 240
   wefaxFilter: 1,             // fldigi's input filter: 0 narrow, 1 medium, 2 wide. fldigi starts on narrow, but
                               // through noise narrow misses the APT stop tone (450 Hz), so the picture runs on
+                              // (unless the APT check, wefaxGuard, hears it)
+  wefaxGuard: true,           // our APT check beside fldigi's: a picture ends at the APT stop tone even where
+                              // fldigi misses it, and after a fax noise does not start a new one. Off: fldigi's own
   wefaxAfc: true,             // follow a carrier a little off 1900 Hz (fldigi's AFC, on in fldigi too)
   wefaxAutoCenter: true,      // fldigi's auto-centre: the picture's margin moved to the left edge
   wefaxSlant: 0,              // fldigi's tilt, percent: corrects a sound card whose clock is off

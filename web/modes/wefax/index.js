@@ -60,7 +60,8 @@ const modemConfig = () => ({
   submode: sub(),
   fax: { ioc: Number(settings.wefaxIoc) === 288 ? 288 : 576, lpm: Number(settings.wefaxLpm) || 120,
     filter: Number(settings.wefaxFilter) || 0, afc: !!settings.wefaxAfc, autoCenter: !!settings.wefaxAutoCenter,
-    maxRows: Math.max(100, Number(settings.wefaxMaxRows) || 4000), slant: Number(settings.wefaxSlant) || 0 },
+    maxRows: Math.max(100, Number(settings.wefaxMaxRows) || 4000), slant: Number(settings.wefaxSlant) || 0,
+    guard: settings.wefaxGuard !== false },
   navtex: { afc: !!settings.navtexAfc, reverse: !!settings.navtexReverse, ita2: !!settings.navtexIta2 },
   freq: clampNavtexFreq(settings.navtexFreq),
   dialHz: currentFrequency() || 0,
@@ -125,6 +126,10 @@ const snrText = (db) => (db > -60 && db < 60 ? String(Math.round(db)) : '–');
 
 function onFax(m) {
   if (m.rows) showRows(m.rows);
+  // The APT check turned back a picture fldigi started on noise after a fax (apt_guard.h).
+  if (m.guard && last.guard && m.guard.blocked > last.guard.blocked) {
+    setStatus('wefax-status', 'Noise after the fax looked like a new picture to fldigi: not started, as no APT start tone or phasing lines came first.');
+  }
   last = { ...last, ...m };
   $('wefax-state').textContent = faxStateText(m.state);
   $('wefax-state').className = 'pill' + (faxReceiving(m.state) ? ' ok' : '');
@@ -143,7 +148,8 @@ async function onSaved(m) {
   const freqHz = currentFrequency() || 0;
   const rec = await addToGallery({ name: m.name, callsign: settings.wefaxStation || 'WEFAX', time: m.time, freqHz, mode: 'Weather fax',
     data: new Blob([m.png], { type: 'image/png' }), preview: null });
-  setStatus('wefax-status', m.extra === 'gui' ? `Kept ${rec.name} (${m.width} x ${m.height}) in Received.` : `Kept ${rec.name} (${m.width} x ${m.height}) in Received (ended: ${m.extra}).`, 'ok');
+  if (m.extra === 'aptstop') setStatus('wefax-status', `Kept ${rec.name} (${m.width} x ${m.height}) in Received: ended at the APT stop tone, which fldigi's own check missed.`, 'ok');
+  else setStatus('wefax-status', m.extra === 'gui' ? `Kept ${rec.name} (${m.width} x ${m.height}) in Received.` : `Kept ${rec.name} (${m.width} x ${m.height}) in Received (ended: ${m.extra}).`, 'ok');
 }
 
 // fldigi's buttons
@@ -346,7 +352,7 @@ export default {
     return [
       { sel: '#wefax-panel .wefax-head', title: 'Fax & NAVTEX', text: 'Receive only: weather fax pictures, or NAVTEX and SITOR-B text, decoded by fldigi\'s modems. Pick which here. The pill says what the receiver is doing; s/n is fldigi\'s.' },
       ...(fax ? [
-        { sel: '#wefax-fax .wefax-settings', title: 'Fax settings', text: 'IOC and LPM must match the station: almost all send IOC 576 at 120 lines a minute. The filter is fldigi\'s input filter (Medium catches the APT stop tone through noise). Auto-centre moves the picture\'s margin to the left edge. Station names the saved pictures.' },
+        { sel: '#wefax-fax .wefax-settings', title: 'Fax settings', text: 'IOC and LPM must match the station: almost all send IOC 576 at 120 lines a minute. The filter is fldigi\'s input filter. APT check listens for the APT tones beside fldigi, so a picture ends at the stop tone even through noise. Auto-centre moves the picture\'s margin to the left edge. Station names the saved pictures.' },
         { sel: '#wefax-fax .wefax-buttons', title: 'fldigi\'s buttons', text: 'A picture starts by itself at the APT start tone and phasing, and ends at the APT stop tone. Skip APT and Skip phasing start one by hand, Non-stop takes every line as it comes, Abort drops the picture, Save keeps what is on screen. Align moves the picture sideways; Tilt straightens one that leans (a sound card\'s clock error).' },
         { sel: '.wefax-pic-wrap', title: 'The picture', text: 'It fills in a line at a time. Each finished picture goes to Received as a PNG named as fldigi names them: date and time (UTC), the dial frequency and the station.' },
         { sel: '#received-panel', title: 'Received', text: 'Weather fax pictures, kept in this browser with EasyPal\'s pictures: open, save or delete each.' },

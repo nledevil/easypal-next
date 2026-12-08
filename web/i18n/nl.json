@@ -371,7 +371,6 @@
   "Open the sound card input and decode": "Open de ingang van de geluidskaart en decodeer",
   "Index of cooperation, as the station sends it: 576 (almost all; 1809 pixels a line) or 288 (904)": "Index of cooperation, zoals het station hem zendt: 576 (bijna allemaal; 1809 pixels per regel) of 288 (904)",
   "Lines a minute, as the station sends it: 120 for nearly all charts, 60 for some satellite pictures": "Regels per minuut, zoals het station ze zendt: 120 voor bijna alle kaarten, 60 voor sommige satellietbeelden",
-  "fldigi's input filter. Narrow is fldigi's own default, but through noise it misses the APT stop tone; Medium catches it": "Het ingangsfilter van fldigi. Smal is de standaard van fldigi zelf, maar door ruis heen mist het de APT-stoptoon; Middel vangt hem wel",
   "Narrow": "Smal",
   "Wide": "Breed",
   "Automatic frequency control (fldigi's AFC): follow a carrier a little off 1900 Hz": "Automatische frequentieregeling (AFC van fldigi): volg een draaggolf die iets naast 1900 Hz ligt",
@@ -1083,7 +1082,6 @@
   "Fax & NAVTEX ready": "Fax & NAVTEX gereed",
   "Receive only: weather fax pictures, or NAVTEX and SITOR-B text, decoded by fldigi's modems. Pick which here. The pill says what the receiver is doing; s/n is fldigi's.": "Alleen ontvangen: weerfaxbeelden, of NAVTEX- en SITOR-B-tekst, gedecodeerd door de modems van fldigi. Kies hier welke. Het label zegt wat de ontvanger doet; s/n is die van fldigi.",
   "Fax settings": "Faxinstellingen",
-  "IOC and LPM must match the station: almost all send IOC 576 at 120 lines a minute. The filter is fldigi's input filter (Medium catches the APT stop tone through noise). Auto-centre moves the picture's margin to the left edge. Station names the saved pictures.": "IOC en LPM moeten overeenkomen met het station: bijna alle zenden IOC 576 op 120 regels per minuut. Het filter is het ingangsfilter van fldigi (Middel vangt de APT-stoptoon door ruis heen). Auto-centreren zet de rand van het beeld aan de linkerkant. Station geeft de opgeslagen beelden hun naam.",
   "fldigi's buttons": "Knoppen van fldigi",
   "A picture starts by itself at the APT start tone and phasing, and ends at the APT stop tone. Skip APT and Skip phasing start one by hand, Non-stop takes every line as it comes, Abort drops the picture, Save keeps what is on screen. Align moves the picture sideways; Tilt straightens one that leans (a sound card's clock error).": "Een beeld start vanzelf bij de APT-starttoon en de phasing, en eindigt bij de APT-stoptoon. APT overslaan en Phasing overslaan starten er met de hand een, Non-stop neemt elke regel zoals hij komt, Afbreken laat het beeld vallen, Opslaan bewaart wat op het scherm staat. Uitlijnen verschuift het beeld zijwaarts; Scheefstand maakt een scheef beeld recht (een klokfout van de geluidskaart).",
   "The picture": "Het beeld",
@@ -1449,6 +1447,12 @@
   "Send avatar": "Avatar verzenden",
   "Submode": "Submodus",
   "JT65 submode, as WSJT-X's: A on HF; B and C space the tones 2 and 4 times as far apart (355 and 711 Hz wide), for VHF and up, where they stand more drift. Both stations must use the same one.": "JT65-submodus, zoals in WSJT-X: A op HF; B en C zetten de tonen 2 en 4 keer zo ver uit elkaar (355 en 711 Hz breed), voor VHF en hoger, waar ze meer drift verdragen. Beide stations moeten dezelfde gebruiken.",
-  "Enlarge the picture": "Afbeelding vergroten"
+  "Enlarge the picture": "Afbeelding vergroten",
+  "fldigi's input filter. Narrow is fldigi's own default, but on its own it misses the APT stop tone through noise (the APT check catches it with any filter)": "Het ingangsfilter van fldigi. Narrow is fldigi's eigen standaard, maar mist op zichzelf in ruis de APT-stoptoon (de APT-controle vangt hem met elk filter)",
+  "Our own APT check beside fldigi's: a picture ends at the APT stop tone even where fldigi misses it, and after a fax, noise does not start a new picture without an APT start tone or phasing lines. Off: fldigi's own behaviour.": "Onze eigen APT-controle naast die van fldigi: een beeld eindigt bij de APT-stoptoon, ook als fldigi die mist, en na een fax start ruis geen nieuw beeld zonder APT-starttoon of fase-lijnen. Uit: fldigi's eigen gedrag.",
+  "APT check": "APT-controle",
+  "IOC and LPM must match the station: almost all send IOC 576 at 120 lines a minute. The filter is fldigi's input filter. APT check listens for the APT tones beside fldigi, so a picture ends at the stop tone even through noise. Auto-centre moves the picture's margin to the left edge. Station names the saved pictures.": "IOC en LPM moeten bij het station passen: bijna alle zenden IOC 576 met 120 lijnen per minuut. Het filter is het ingangsfilter van fldigi. De APT-controle luistert naast fldigi naar de APT-tonen, zodat een beeld ook in ruis bij de stoptoon eindigt. Automatisch centreren schuift de rand van het beeld naar links. Station geeft de bewaarde beelden hun naam.",
+  "Noise after the fax looked like a new picture to fldigi: not started, as no APT start tone or phasing lines came first.": "Ruis na de fax leek voor fldigi een nieuw beeld: niet gestart, omdat er eerst geen APT-starttoon of fase-lijnen kwamen.",
+  "Kept {1} ({2} x {3}) in Received: ended at the APT stop tone, which fldigi's own check missed.": "{1} ({2} x {3}) bewaard in Ontvangen: beëindigd bij de APT-stoptoon, die fldigi's eigen controle miste."
  }
 }

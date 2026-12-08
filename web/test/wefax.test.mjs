@@ -6,6 +6,10 @@
 //    (black/white 300 times a second), phasing lines, the picture, the APT stop tone (450) and
 //    black, through noise; with the sending sound card's clock off, with and without fldigi's
 //    tilt correction; at IOC 288 and 60 LPM. The picture received is compared pixel by pixel;
+//  - our APT check beside fldigi's (modem/modes/wefax/apt_guard.h): fldigi's Narrow filter at
+//    several S/N, the picture ended at the APT stop; a fax then 3 minutes of noise, no picture
+//    started on the noise; a fax, noise and a second fax, both kept; with the check off, fldigi's
+//    own behaviour (the stop missed, a picture started on noise);
 //  - NAVTEX: SITOR-B FEC (CCIR 476, each character sent twice, 35 bits apart) made here, a
 //    ZCZC..NNNN message decoded back through noise and off frequency, and its header; plain
 //    SITOR-B; and noise alone.
@@ -16,7 +20,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import {
   FaxModem, NavtexModem, greyPng, faxFileName, faxWidth, faxDial, faxStateText, APT_START, APT_STOP,
-  navtexHeader, navtexSubject, navtexBand, navtexDial, clampNavtexFreq, NAVTEX_FREQS, worthListing, keepFax,
+  navtexHeader, navtexSubject, navtexBand, navtexDial, clampNavtexFreq, NAVTEX_FREQS, worthListing, keepFax, FAX_FILTERS,
 } from '../modes/wefax/wefax-core.js';
 
 let failures = 0;
@@ -30,7 +34,7 @@ console.log('Helpers');
   check(faxFileName({ time: t, dialHz: 8678100, station: 'NMF Boston' }) === 'wefax_20261208_090507_8678100_NMF-Boston.png', 'file name as fldigi\'s, UTC, with the station');
   check(faxFileName({ time: t, dialHz: 0, extra: 'ok' }) === 'wefax_20261208_090507_0_ok.png', 'without a station: fldigi\'s reason');
   check(faxDial(8680000) === 8678100, 'the dial 1.9 kHz below the published frequency');
-  check(keepFax({ extra: 'ok', height: 40 }) && keepFax({ extra: 'apt2', height: 40 }) && !keepFax({ extra: 'nocorr', height: 34 }) && keepFax({ extra: 'nocorr', height: 900 }),
+  check(keepFax({ extra: 'ok', height: 40 }) && keepFax({ extra: 'apt2', height: 40 }) && !keepFax({ extra: 'nocorr', height: 34 }) && keepFax({ extra: 'nocorr', height: 900 }) && keepFax({ extra: 'aptstop', height: 60 }) && !keepFax({ extra: 'aptstops', height: 60 }),
     'pictures kept: ended by an APT tone, or long enough');
   check(faxStateText('Rx  Image') === 'receiving a picture' && faxStateText('Odd  one') === 'Odd one', 'fldigi\'s states in words');
   const w = 7, h = 5, px = Uint8Array.from({ length: w * h }, (_, i) => (i * 37) & 255);
@@ -354,6 +358,92 @@ if (!existsSync(modPath)) {
     const got = receiveFax(modem, noise);
     check(!got.states.includes('Rx  Image') && got.saved.length === 0, `noise alone: no picture (${got.states.join(' > ')})`);
     modem.delete();
+  }
+
+  console.log('Weather fax: the APT check beside fldigi\'s (apt_guard.h)');
+  // The saved picture as receiveFax's, for fit() and compare().
+  const asGot = (sv) => ({ pic: sv.pixels, width: sv.width, height: sv.height });
+  // Where (s) the picture ended in the audio (the APT stop starts at stopAt).
+  const endedAt = (modem, audio) => {
+    const out = { saved: [], states: [], imageAfter: [], guard: null };
+    for (let i = 0; i < audio.length; i += 4800) {
+      const r = modem.push(audio.subarray(i, i + 4800));
+      const t = (i + 4800) / SR;
+      if (out.states.at(-1)?.state !== r.state) out.states.push({ state: r.state, t });
+      for (const sv of r.saved) out.saved.push({ ...sv, t });
+      out.guard = r.guard;
+    }
+    return out;
+  };
+  {
+    // fldigi's Narrow filter (its default) through noise: fldigi alone misses the APT stop tone and
+    // the picture runs on into the noise until the correlation drops; the APT check ends it at the
+    // stop, and the picture is the same.
+    const s = faxSchedule({ rows: 160, tail: 40 });
+    const stopAt = s.seconds - 40 - 5;
+    for (const snr of [20, 10, 5, 0]) {
+      const audio = faxAudio(s.level, s.seconds, { noise: noiseFor(snr) });
+      const modem = new FaxModem(m);
+      modem.configure({ ioc: 576, lpm: 120, filter: 0, afc: true, autoCenter: true, slant: 0, guard: true });
+      const r = endedAt(modem, audio);
+      const sv = r.saved[0];
+      const f = sv ? fit(asGot(sv), s.W, s.rows) : { dr: 0, dc: 0 };
+      const err = sv ? compare(asGot(sv), s.W, s.rows, f, 4, s.rows - 4) : Infinity;
+      check(r.saved.length === 1 && sv.t > stopAt && sv.t < stopAt + 4 && /^(ok2?|aptstop)$/.test(sv.extra) && sv.height >= 160 && sv.height <= 172,
+        `Narrow at ${snr} dB S/N: ended at the APT stop (${sv?.extra}, ${(sv?.t - stopAt).toFixed(1)} s into it, ${sv?.height} rows)`);
+      // (At 0 dB Narrow's pixels are mostly noise: the stop is what is checked there.)
+      if (snr >= 5) check(err < (snr >= 10 ? 12 : 25), `Narrow at ${snr} dB S/N: the picture matches, mean difference ${err.toFixed(1)}`);
+      modem.delete();
+    }
+    // With the check off, fldigi's own behaviour: at 10 dB it misses the stop.
+    const audio = faxAudio(s.level, s.seconds, { noise: noiseFor(10) });
+    const modem = new FaxModem(m);
+    modem.configure({ ioc: 576, lpm: 120, filter: 0, afc: true, autoCenter: true, slant: 0, guard: false });
+    const r = endedAt(modem, audio);
+    check(!r.saved.some((sv) => sv.t < stopAt + 4) && r.guard.stopsAdded === 0,
+      `APT check off (fldigi alone), Narrow at 10 dB: the stop is missed (${r.saved.map((sv) => `${sv.extra} at ${sv.t.toFixed(0)} s, ${sv.height} rows`).join('; ') || 'still receiving'})`);
+    modem.delete();
+  }
+  {
+    // A fax, then three minutes of noise: fldigi's line-to-line correlation, averaged over many
+    // lines and kept in a static, still says "picture" for a while, and fldigi starts one on the
+    // noise. The check turns it back: no picture after the fax.
+    const s = faxSchedule({ rows: 160, tail: 180 });
+    const stopAt = s.seconds - 180 - 5;
+    for (const [filter, snr] of [[1, 15], [0, 10]]) {
+      const audio = faxAudio(s.level, s.seconds, { noise: noiseFor(snr) });
+      const modem = new FaxModem(m);
+      modem.configure({ ioc: 576, lpm: 120, filter, afc: true, autoCenter: true, slant: 0, guard: true });
+      const r = endedAt(modem, audio);
+      const after = r.states.filter((x) => x.t > stopAt + 5 && x.state === 'Rx  Image');
+      check(r.saved.length === 1 && r.saved[0].t < stopAt + 4 && after.length === 0,
+        `${FAX_FILTERS[filter]} at ${snr} dB, then 3 minutes of noise: one picture, none after (${r.saved.map((sv) => sv.extra).join()}; ${r.guard.blocked} turned back)`);
+      modem.delete();
+    }
+    const audio = faxAudio(s.level, s.seconds, { noise: noiseFor(15) });
+    const modem = new FaxModem(m);
+    modem.configure({ ioc: 576, lpm: 120, filter: 1, afc: true, autoCenter: true, slant: 0, guard: false });
+    const r = endedAt(modem, audio);
+    check(r.states.some((x) => x.t > stopAt + 5 && x.state === 'Rx  Image'),
+      `APT check off (fldigi alone): fldigi starts a picture on the noise after the fax (${r.states.filter((x) => x.t > stopAt).map((x) => `${x.state.replace(/\s+/g, ' ')} ${x.t.toFixed(0)} s`).join(' > ')})`);
+    modem.delete();
+  }
+  {
+    // A fax, 30 s of noise, then another: both received, whole.
+    for (const [filter, snr] of [[1, 15], [0, 5]]) {
+      const s1 = faxSchedule({ rows: 160, tail: 30 }), s2 = faxSchedule({ rows: 120, tail: 10 });
+      const a1 = faxAudio(s1.level, s1.seconds, { noise: noiseFor(snr) }), a2 = faxAudio(s2.level, s2.seconds, { noise: noiseFor(snr) });
+      const audio = new Float32Array(a1.length + a2.length);
+      audio.set(a1);
+      audio.set(a2, a1.length);
+      const modem = new FaxModem(m);
+      modem.configure({ ioc: 576, lpm: 120, filter, afc: true, autoCenter: true, slant: 0, guard: true });
+      const r = endedAt(modem, audio);
+      const errs = r.saved.map((sv, k) => { const rows = k ? 120 : 160; const g = asGot(sv); return compare(g, s1.W, rows, fit(g, s1.W, rows), 4, rows - 4); });
+      check(r.saved.length === 2 && r.saved[0].height >= 160 && r.saved[1].height >= 120 && r.saved[1].height <= 132 && errs.every((e) => e < (snr >= 10 ? 12 : 25)),
+        `${FAX_FILTERS[filter]} at ${snr} dB: a fax, 30 s of noise and a second fax: both kept (${r.saved.map((sv, k) => `${sv.extra}, ${sv.height} rows, mean difference ${errs[k].toFixed(1)}`).join('; ')})`);
+      modem.delete();
+    }
   }
 
   console.log('NAVTEX');

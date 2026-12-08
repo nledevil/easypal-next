@@ -159,6 +159,10 @@ void WefaxCore::configure(const WefaxConfig &c)
 
 void WefaxCore::setDial(double hz) { wf->setRfCarrier(hz > 0 ? (unsigned long long)hz : 0); }
 
+// fldigi keeps the correlation's verdict in a static (correlation_state), so it outlives a receiver:
+// once a picture has ended, a new receiver may start one on noise too.
+static bool pictureEnded = false;
+
 void WefaxCore::reset()
 {
 	rx_.reset();
@@ -170,12 +174,107 @@ void WefaxCore::reset()
 	applySettings();   // the LPM before the modem reads it
 	rx_.reset(new ShimWefax(cfg_.ioc == 288 ? MODE_WEFAX_288 : MODE_WEFAX_576));
 	faxpic::saved().clear();
+	tones_.configure(cfg_.ioc == 288 ? 675 : 300, cfg_.lpm);
+	info_ = WefaxGuardInfo();
+	info_.waiting = pictureEnded;
+	prevState_.clear();
+	samples_ = 0;
+	evidenceAt_ = lowSince_ = -1;
 }
 
 void WefaxCore::push(const float *samples, size_t n)
 {
-	wefax *m = rx_.get();
-	feed_.push(samples, n, [m](const double *buf, int len) { m->rx_process(buf, len); });
+	feed_.push(samples, n, [this](const double *buf, int len) {
+		tones_.push(buf, len, modem::frequency);
+		rx_->rx_process(buf, len);
+		samples_ += len;
+		watch(buf, len);
+	});
+}
+
+// ---------------------------------------------------------------- the guard (apt_guard.h)
+void WefaxCore::watch(const double *, int)
+{
+	static const std::string IMAGE = "Rx  Image", PHASING = "Rx  Phasing", WAITING = "APT start";
+	const long long rate = FaxTones::RATE;
+	const long long line = rate * 60 / std::max(1, cfg_.lpm);
+	std::string st = state();
+	const bool start = tones_.takeStart(), stop = tones_.takeStop(), phasing = tones_.takePhasing();
+	info_.startLevel = tones_.startLevel();
+	info_.stopLevel = tones_.stopLevel();
+	if (prevState_ == IMAGE && st != IMAGE) {   // fldigi ended a picture
+		pictureEnded = true;
+		info_.waiting = true;
+		evidenceAt_ = -1;
+	}
+	if (start || phasing) evidenceAt_ = samples_;
+	if (!cfg_.guard || manual_) {
+		prevState_ = st;
+		return;
+	}
+
+	// After a picture: fldigi's correlation has let go of it (its average under the threshold for a
+	// second, on at least as many lines as it averages over), or a picture is coming in afresh
+	// (lines like the ones before, with no APT tone in them).
+	if (shim::metric < 100 * progdefaults.wefax_correlation) {
+		if (lowSince_ < 0) lowSince_ = samples_;
+	} else {
+		lowSince_ = -1;
+	}
+	if (info_.waiting && ((lowSince_ >= 0 && samples_ - lowSince_ >= rate &&
+		samples_ >= (progdefaults.wefax_correlation_rows + 1) * line) || tones_.correlatedLines() >= 10))
+		info_.waiting = false;
+
+	// The APT stop tone in a picture: fldigi has missed it.
+	if (stop && st == IMAGE) {
+		const int trim = (int)(tones_.stopSeconds() * cfg_.lpm / 60.0);
+		saveOurs("aptstop", "APT stop tone heard by EasyPal Next's check (fldigi missed it)", trim);
+		info_.stopsAdded++;
+		info_.waiting = true;
+		evidenceAt_ = -1;
+		st = WAITING;
+	}
+	// The APT start tone: fldigi still waiting for it, or a picture fldigi has not ended.
+	if (start && (st == WAITING || st == IMAGE)) {
+		if (st == IMAGE) {
+			const int trim = (int)(tones_.startSeconds() * cfg_.lpm / 60.0);
+			saveOurs("apt", "APT start tone heard by EasyPal Next's check in a picture (fldigi missed the stop)", trim);
+		}
+		rx_->skip_apt();
+		info_.startsAdded++;
+		st = shim::state = PHASING;
+	}
+	// A picture fldigi starts after another, with no APT start tone or phasing lines since and its
+	// correlation still holding on to the last one: noise. Back to waiting.
+	if (st == IMAGE && prevState_ != IMAGE && info_.waiting) {
+		if (evidenceAt_ >= 0 && samples_ - evidenceAt_ < 90 * rate) {
+			info_.waiting = false;
+		} else {
+			rx_->end_reception();
+			info_.blocked++;
+			st = shim::state = WAITING;
+		}
+	}
+	prevState_ = st;
+}
+
+void WefaxCore::saveOurs(const char *extra, const std::string &why, int trimRows)
+{
+	// As fldigi's save_automatic and wefax_pic::save_image: the notes, then the picture, then
+	// a new reception. The rows of the tone itself are left out. fldigi keeps nothing under 150000
+	// bytes (three a pixel); the same here.
+	std::string comments = "ControlMode:APT control\n";
+	comments += "LPM:" + std::to_string(cfg_.lpm) + "\n";
+	comments += "Carrier:" + std::to_string((int)carrier()) + "\n";
+	comments += "Comment:" + why + "\n";
+	comments += "Slant:" + std::to_string(faxpic::slant()) + "\n";
+	comments += std::string("Auto-Center:") + (faxpic::autoCenter() ? "On" : "Off") + "\n";
+	faxpic::Saved s = faxpic::snapshot(extra, comments);
+	s.height = std::max(0, s.height - std::max(0, trimRows));
+	s.pixels.resize((size_t)s.height * s.width);
+	if ((long long)s.height * s.width * 3 >= 150000) faxpic::saved().push_back(std::move(s));
+	rx_->end_reception();
+	pictureEnded = true;
 }
 
 void WefaxCore::skipApt()
