@@ -4,8 +4,11 @@
 // Messages in:
 //   {type:'rxPort'} + MessagePort transfer   live audio: 48 kHz Float32Array blocks (~100 ms)
 //   {type:'config', cfg}                     {submode: 'MFSK16'…, reverse, afc, squelch, squelchLevel}
-//   {type:'freq', hz}                        decode here (fldigi's frequency for the mode: the
-//                                            middle of the tones); the AFC starts again
+//   {type:'freq', hz, search, id}            decode here (fldigi's frequency for the mode: the
+//                                            middle of the tones); the AFC starts again. search (a
+//                                            waterfall click): first look for a signal near hz in
+//                                            the last 8 s heard and tune to its middle.
+//                                            -> result (with an id): where the receiver is now
 //   {type:'txActive', on}                    we're transmitting: don't decode our own signal
 //   {type:'stop'}                            the receiver is off (another mode is active)
 //   {type:'ping', id}                        -> result: 'ready' (the modem has loaded)
@@ -59,9 +62,11 @@ function handle(e) {
       case 'config':
         modem.configure(m.cfg);
         break;
-      case 'freq':
-        modem.setFrequency(m.hz);
+      case 'freq': {
+        const hz = modem.setFrequency(m.hz, !!m.search);
+        if (m.id) postMessage({ type: 'result', id: m.id, result: hz });
         break;
+      }
       case 'txActive':
         txOn = m.on;
         if (!m.on) modem.reset();   // start clean after our own transmission

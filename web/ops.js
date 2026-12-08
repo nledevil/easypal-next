@@ -215,7 +215,7 @@ export function spectrumFloorDb(spectrumDb, hzPerBin, loHz = 300, hiHz = 2700, p
   return v[Math.floor(v.length * pct)];
 }
 
-// ---------------------------------------------------------------- text in the waterfall
+// ---------------------------------------------------------------- a bitmap in the waterfall
 // EasyPal's "Waterfall Text" (fldigi calls it Video ID): audio whose spectrum draws a picture on
 // every waterfall that tunes it. A bitmap's columns are frequencies across loHz..hiHz, its rows
 // are moments in time. Waterfalls put the newest line on top, so the bottom row goes out first
@@ -223,10 +223,11 @@ export function spectrumFloorDb(spectrumDb, hzPerBin, loHz = 300, hiHz = 2700, p
 //   bitmap: { width, height, data: Float32Array (row-major, 0..1) }
 //   noClip: scale down further if need be so no peak is clipped (a picture: many columns at
 //   different levels can peak higher than Schroeder phases allow for; clipping would splatter).
-export function waterfallPcm(bitmap, { loHz = 600, hiHz = 2400, rowSeconds = 0.12, sampleRate = SAMPLE_RATE, rms = DRM_RMS, noClip = false } = {}) {
+//   fadeSeconds: the crossfade between rows (at most a quarter of a row).
+export function waterfallPcm(bitmap, { loHz = 600, hiHz = 2400, rowSeconds = 0.12, sampleRate = SAMPLE_RATE, rms = DRM_RMS, noClip = false, fadeSeconds = 0.02 } = {}) {
   const { width, height, data } = bitmap;
   const n = Math.round(rowSeconds * sampleRate);
-  const fade = Math.round(Math.min(0.02, rowSeconds / 4) * sampleRate);   // crossfade between rows
+  const fade = Math.round(Math.min(fadeSeconds, rowSeconds / 4) * sampleRate);   // crossfade between rows
   const out = new Float32Array(n * height);
   const step = width > 1 ? (hiHz - loHz) / (width - 1) : 0;
   const freq = Array.from({ length: width }, (_, x) => loHz + x * step);
@@ -312,8 +313,9 @@ export function wfLevel(b, rangeDb = WF_PIC_RANGE_DB) {
 // columns), lines rows over seconds. -> { cols, loHz, hiHz, rowSeconds }
 // Why 20 Hz: a waterfall whose bins are wider than the spacing (ours: an 8192-point Blackman
 // window at 48 kHz, a main lobe about 35 Hz wide) mixes neighbouring columns, and they beat at
-// the spacing: 10 Hz columns draw dark stripes every 0.1 s through the picture. At 20 Hz they
-// stay apart on ours; fldigi and WSJT-X, with bins of 1-3 Hz, show each column as its own line.
+// the spacing: 10 Hz columns draw dark stripes every 0.1 s through the picture. At 20 Hz the
+// beat is faster than our window (0.17 s) and averages out; fldigi and WSJT-X, with bins of 1-3
+// Hz, show each column as its own line. The waterfall text below uses the same spacing.
 export const WF_PIC_COL_HZ = 20;
 export function wfPicturePlan({ widthHz = 1000, lines = 32, seconds = 3, centreHz = 1500 } = {}) {
   const w = Math.max(100, Math.min(2800, widthHz));
@@ -328,4 +330,83 @@ export function waterfallPicturePcm(rgba, width, height, { widthHz, lines, secon
   const grid = pictureGrid(rgba, width, height, plan.cols, Math.max(1, Math.round(lines || 32)));
   grid.data = grid.data.map((b) => wfLevel(b, rangeDb));
   return waterfallPcm(grid, { loHz: plan.loHz, hiHz: plan.hiHz, rowSeconds: plan.rowSeconds, noClip: true });
+}
+
+// ---------------------------------------------------------------- text in the waterfall
+// EasyPal's Waterfall Text (fldigi's Video ID): the text in a 5x7 dot-matrix font of our own,
+// a dot a column 20 Hz wide (WF_PIC_COL_HZ: 10 Hz columns beat into stripes on our waterfall) and
+// a row 0.45 s long, so a callsign is about 600 Hz wide and 3.15 s tall, as before, and reads on
+// our waterfall, fldigi's and WSJT-X's alike. A font drawn dot by dot stays sharp at this size,
+// where a scaled system font smears. Narrow characters (I, 1, punctuation) take fewer columns.
+// Glyphs: 7 rows each, '#' a dot.
+const WF_FONT = {
+  ' ': '.../.../.../.../.../.../...',
+  A: '.###./#...#/#...#/#####/#...#/#...#/#...#', B: '####./#...#/#...#/####./#...#/#...#/####.',
+  C: '.###./#...#/#..../#..../#..../#...#/.###.', D: '####./#...#/#...#/#...#/#...#/#...#/####.',
+  E: '#####/#..../#..../####./#..../#..../#####', F: '#####/#..../#..../####./#..../#..../#....',
+  G: '.###./#...#/#..../#.###/#...#/#...#/.####', H: '#...#/#...#/#...#/#####/#...#/#...#/#...#',
+  I: '###/.#./.#./.#./.#./.#./###', J: '..###/...#./...#./...#./...#./#..#./.##..',
+  K: '#...#/#..#./#.#../##.../#.#../#..#./#...#', L: '#..../#..../#..../#..../#..../#..../#####',
+  M: '#...#/##.##/#.#.#/#.#.#/#...#/#...#/#...#', N: '#...#/#...#/##..#/#.#.#/#..##/#...#/#...#',
+  O: '.###./#...#/#...#/#...#/#...#/#...#/.###.', P: '####./#...#/#...#/####./#..../#..../#....',
+  Q: '.###./#...#/#...#/#...#/#.#.#/#..#./.##.#', R: '####./#...#/#...#/####./#.#../#..#./#...#',
+  S: '.####/#..../#..../.###./....#/....#/####.', T: '#####/..#../..#../..#../..#../..#../..#..',
+  U: '#...#/#...#/#...#/#...#/#...#/#...#/.###.', V: '#...#/#...#/#...#/#...#/#...#/.#.#./..#..',
+  W: '#...#/#...#/#...#/#.#.#/#.#.#/#.#.#/.#.#.', X: '#...#/#...#/.#.#./..#../.#.#./#...#/#...#',
+  Y: '#...#/#...#/.#.#./..#../..#../..#../..#..', Z: '#####/....#/...#./..#../.#.../#..../#####',
+  0: '.###./#...#/#..##/#.#.#/##..#/#...#/.###.', 1: '.#./##./.#./.#./.#./.#./###',
+  2: '.###./#...#/....#/...#./..#../.#.../#####', 3: '#####/...#./..#../...#./....#/#...#/.###.',
+  4: '...#./..##./.#.#./#..#./#####/...#./...#.', 5: '#####/#..../####./....#/....#/#...#/.###.',
+  6: '..##./.#.../#..../####./#...#/#...#/.###.', 7: '#####/....#/...#./..#../.#.../.#.../.#...',
+  8: '.###./#...#/#...#/.###./#...#/#...#/.###.', 9: '.###./#...#/#...#/.####/....#/...#./.##..',
+  '.': '././././././#', ',': '../../../../../.#/#.', '?': '.###./#...#/....#/...#./..#../...../..#..',
+  '!': '#/#/#/#/#/./#', '/': '....#/....#/...#./..#../.#.../#..../#....', '-': '...../...../...../#####/...../...../.....',
+  '+': '...../..#../..#../#####/..#../..#../.....', '=': '...../...../#####/...../#####/...../.....',
+  ':': './#/./././#/.', ';': '../.#/../../.#/.#/#.', "'": '#/#/././././.', '"': '#.#/#.#/.../.../.../.../...',
+  '(': '..#/.#./#../#../#../.#./..#', ')': '#../.#./..#/..#/..#/.#./#..',
+  '@': '.###./#...#/#.###/#.#.#/#.###/#..../.####', '#': '.#.#./.#.#./#####/.#.#./#####/.#.#./.#.#.',
+  '&': '.##../#..#./#.#../.#.../#.#.#/#..#./.##.#', '*': '...../#.#.#/.###./#####/.###./#.#.#/.....',
+  _: '...../...../...../...../...../...../#####', '<': '...#/..#./.#../#.../.#../..#./...#',
+  '>': '#.../.#../..#./...#/..#./.#../#...', '%': '##..#/##..#/...#./..#../.#.../#..##/#..##',
+  $: '..#../.####/#.#../.###./..#.#/####./..#..',
+};
+export const WF_TEXT_ROWS = 7;
+export const WF_TEXT_ROW_S = 0.45;
+export const WF_TEXT_MAX_HZ = 2400;   // at most 300-2700 Hz (120 columns); text beyond is left off
+
+// The text as the font draws it: capitals, accents dropped (é -> E), a character the font hasn't
+// got as '?'; a column of space between characters. -> { width, height, data } for waterfallPcm.
+export function waterfallTextBitmap(text) {
+  const plain = String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim().replace(/\s+/g, ' ');
+  const maxCols = Math.floor(WF_TEXT_MAX_HZ / WF_PIC_COL_HZ) + 1;
+  const glyphs = [];
+  let width = 0;
+  for (const ch of plain) {
+    const rows = (WF_FONT[ch] ?? WF_FONT['?']).split('/');
+    const w = rows[0].length + (glyphs.length ? 1 : 0);
+    if (width + w > maxCols) break;
+    glyphs.push(rows);
+    width += w;
+  }
+  const data = new Float32Array(Math.max(1, width) * WF_TEXT_ROWS);
+  let x = 0;
+  for (const rows of glyphs) {
+    for (let r = 0; r < WF_TEXT_ROWS; r++) {
+      for (let c = 0; c < rows[r].length; c++) if (rows[r][c] === '#') data[r * width + x + c] = 1;
+    }
+    x += rows[0].length + 1;
+  }
+  return { width: Math.max(1, width), height: WF_TEXT_ROWS, data };
+}
+
+// The text as audio centred on centreHz: columns WF_PIC_COL_HZ apart, rows WF_TEXT_ROW_S long, at
+// the HamDRM average level with no peak clipped. -> Int16Array at 48 kHz
+//
+// Dots fade in and out over 0.1 s: with waterfallPcm's usual 20 ms, each change of row splatters
+// a bright line 50 Hz either way across the letters.
+export const WF_TEXT_FADE_S = 0.1;
+export function waterfallTextPcm(text, { centreHz = 1500 } = {}) {
+  const bmp = waterfallTextBitmap(text);
+  const half = ((bmp.width - 1) * WF_PIC_COL_HZ) / 2;
+  return waterfallPcm(bmp, { loHz: centreHz - half, hiHz: centreHz + half, rowSeconds: WF_TEXT_ROW_S, noClip: true, fadeSeconds: WF_TEXT_FADE_S });
 }

@@ -14,7 +14,17 @@ export const PCM_SCALE = 29000;   // peak of the transmitted audio, as FT8's
 // fldigi's six modes, as its mode menu lists them: bandwidth and short (32) or long (64 symbols)
 // interleave. 1000L is what most nets use.
 export const SUBMODES = ['500S', '500L', '1000S', '1000L', '2000S', '2000L'];
-export const TONE_SECONDS = 62 * 512 / 8000;   // fldigi's start tones: "4 s", 62 blocks of 512 samples at 8 kHz
+// fldigi's start tones (its MT63 settings, with its defaults): "Transmit lower start tone", a
+// steady tone on the lowest carrier; "Transmit upper start tone", one on the highest too, each at
+// half the level (only with the lower one: off, there are none); "Tone Duration (secs)", 1 to 10.
+// fldigi makes them in whole 512-sample blocks at 8 kHz, so "4 s" is 62 blocks, 3.968 s.
+export const START_TONES = { startTones: true, upperTone: true, toneSeconds: 4 };
+export function clampToneSeconds(s) {
+  const n = Math.trunc(Number(s));
+  return Math.max(1, Math.min(10, Number.isFinite(n) ? n : START_TONES.toneSeconds));
+}
+export const toneSeconds = (s = START_TONES.toneSeconds) => Math.floor(8000 * clampToneSeconds(s) / 512) * 512 / 8000;
+export const TONE_SECONDS = toneSeconds(4);
 
 export function parseSubmode(id) {
   const m = /^(500|1000|2000)([SL])$/.exec(String(id));
@@ -50,13 +60,14 @@ export function clampFreq(hz, { bandwidth = 1000 } = {}) {
 }
 
 // Seconds on the air for this text (as sendable() gives it), as fldigi's transmitter works it out:
-// the start tones; a symbol a byte, two for a byte over 127 (sent as 127, then the byte - 128);
-// then the interleave flushed: nulls and a last "jamming" symbol, as many symbols as the interleave.
+// the start tones (cfg.startTones, cfg.toneSeconds); a symbol a byte, two for a byte over 127
+// (sent as 127, then the byte - 128); then the interleave flushed: nulls and a last "jamming"
+// symbol, as many symbols as the interleave.
 export function airtime(text, cfg = {}) {
   const t = timing(cfg);
   const bytes = new TextEncoder().encode(text);
   const high = cfg.eightBit === false ? 0 : bytes.filter((b) => b > 127).length;
-  return (cfg.startTones === false ? 0 : TONE_SECONDS) + (bytes.length + high + t.interleave) / t.baud;
+  return (cfg.startTones === false ? 0 : toneSeconds(cfg.toneSeconds)) + (bytes.length + high + t.interleave) / t.baud;
 }
 
 // ---------------------------------------------------------------- what can be sent
@@ -96,13 +107,13 @@ export class MT63Modem {
   constructor(m) {
     this.m = m;
     this.r = new m.MT63();
-    this.cfg = { bandwidth: 1000, longInterleave: true, eightBit: true, longIntegration: false, squelch: true, squelchLevel: 7, startTones: true };
+    this.cfg = { bandwidth: 1000, longInterleave: true, eightBit: true, longIntegration: false, squelch: true, squelchLevel: 7, ...START_TONES };
     this.rx = new RxText();
     this.configure({});
   }
 
   // { bandwidth (500, 1000, 2000), longInterleave, eightBit, longIntegration, squelch,
-  // squelchLevel, startTones }: any of them. A new bandwidth or interleave starts a new receiver on
+  // squelchLevel, startTones, upperTone, toneSeconds }: any of them. A new bandwidth or interleave starts a new receiver on
   // the same frequency.
   configure(cfg) {
     this.cfg = { ...this.cfg, ...cfg };

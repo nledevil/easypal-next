@@ -18,7 +18,13 @@ struct MT63Config {
 	bool longIntegration = false;  // fldigi's "long receive integration": the sync averages 32 symbols, not 16
 	bool squelch = true;           // print only when the decoder's S/N is over the level
 	double squelchLevel = 5;       // fldigi's squelch slider; compared with the decoder's S/N as a ratio (0..99.9)
-	bool startTones = true;        // fldigi's 4 s of tones at the band's bottom and top before the text
+	// fldigi's start tones, before the text: "Transmit lower start tone" (at the band's lowest
+	// carrier; off, no tones at all), "Transmit upper start tone" (also one at the highest, each at
+	// half the level) and "Tone Duration (secs)", 1 to 10 (fldigi sends 512-sample blocks at 8 kHz:
+	// 4 s is 62 blocks, 3.968 s).
+	bool startTones = true;
+	bool upperTone = true;
+	int toneSeconds = 4;
 };
 
 struct MT63Echo { size_t sample; uint8_t ch; };   // a byte sent, and where its first symbol starts (48 kHz)

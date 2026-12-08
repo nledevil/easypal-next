@@ -1,6 +1,7 @@
 // See mt63_core.h. Licence: GPL-3.0-or-later.
 #include "mt63_core.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "mt63.h"
@@ -104,6 +105,8 @@ void MT63Core::applySettings()
 	progdefaults.mt63_8bit = cfg_.eightBit;
 	progdefaults.mt63_rx_integration = cfg_.longIntegration;   // the receiver restarts itself on a change
 	progdefaults.mt63_usetones = cfg_.startTones;
+	progdefaults.mt63_twotones = cfg_.upperTone;
+	progdefaults.mt63_tone_duration = std::max(1, std::min(10, cfg_.toneSeconds));
 	progStatus.sqlonoff = cfg_.squelch;
 	progStatus.sldrSquelchValue = cfg_.squelchLevel;
 }

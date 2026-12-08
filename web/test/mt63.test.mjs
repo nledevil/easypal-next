@@ -11,7 +11,7 @@
 import { existsSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { MT63Modem, SUBMODES, TONE_SECONDS, parseSubmode, submodeId, modeName, timing, band, clampFreq, airtime, sendable, prepare, RxText, qsoEntry, cqText, callDeText } from '../modes/mt63/mt63-core.js';
+import { MT63Modem, SUBMODES, TONE_SECONDS, START_TONES, toneSeconds, clampToneSeconds, parseSubmode, submodeId, modeName, timing, band, clampFreq, airtime, sendable, prepare, RxText, qsoEntry, cqText, callDeText } from '../modes/mt63/mt63-core.js';
 import { toAdif, loggable } from '../log-format.js';
 
 let failures = 0;
@@ -30,6 +30,10 @@ console.log('Settings and timing');
   check(clampFreq(100, { bandwidth: 2000 }) === 1200 && clampFreq(2900, { bandwidth: 500 }) === 2750 && clampFreq(1500) === 1500, 'the frequency keeps the signal within 200-3000 Hz');
   check(Math.abs(airtime('CQ', { bandwidth: 1000, longInterleave: false }) - (3.968 + 34 / 10)) < 1e-9, 'airtime: the start tones, a symbol a byte, the interleave flushed');
   check(Math.abs(airtime('é', { bandwidth: 1000 }) - (TONE_SECONDS + 68 / 10)) < 1e-9 && Math.abs(airtime('a', { bandwidth: 500, startTones: false }) - 65 / 5) < 1e-9, 'airtime: two symbols a byte over 127; no tones');
+  check(START_TONES.startTones && START_TONES.upperTone && START_TONES.toneSeconds === 4 && TONE_SECONDS === 3.968, 'start tones as fldigi\'s defaults: lower and upper, "4 s" (62 blocks of 512 at 8 kHz, 3.968 s)');
+  check(toneSeconds(1) === 0.96 && toneSeconds(10) === 9.984 && clampToneSeconds(0) === 1 && clampToneSeconds(25) === 10 && clampToneSeconds('x') === 4 && clampToneSeconds(2.7) === 2,
+    'tone duration 1 to 10 s, whole seconds as fldigi\'s spinner, in whole blocks (1 s: 0.96 s)');
+  check(Math.abs(airtime('CQ', { bandwidth: 1000, longInterleave: false, toneSeconds: 2 }) - (toneSeconds(2) + 3.4)) < 1e-9, 'airtime with 2 s of tones');
 }
 
 console.log('What can be sent');
@@ -109,7 +113,7 @@ if (!existsSync(modPath)) {
     const enc = modem.encode(sent, txHz);
     return { ...receive(enc.pcm, rx), enc };
   };
-  const base = { bandwidth: 1000, longInterleave: true, eightBit: true, longIntegration: false, squelch: true, squelchLevel: 7, startTones: true };
+  const base = { bandwidth: 1000, longInterleave: true, eightBit: true, longIntegration: false, squelch: true, squelchLevel: 7, ...START_TONES };
   const msg = 'CQ CQ DE N0XYZ N0XYZ K';
 
   console.log('Round trip through the modem (fldigi MT63 at 48 kHz)');
@@ -162,6 +166,52 @@ if (!existsSync(modPath)) {
     check(l.text.includes(msg), `long receive integration: ${JSON.stringify(l.text)}`);
     const q = roundTrip({ ...base, startTones: false }, msg, { snr: 0, skip: 0 });
     check(q.text.includes(msg) && Math.abs(q.enc.pcm.length / 48000 - airtime(msg, { ...base, startTones: false })) < 0.001, 'without the start tones');
+  }
+
+  console.log('Start tones (fldigi\'s lower and upper tone and their duration)');
+  {
+    // How much of the audio between a and b seconds is a steady tone at f: 1 for a pure tone, 0.5
+    // for each of two at the same level, about 1/64 or less for MT63's data at one carrier.
+    const share = (pcm, f, a, b) => {
+      const from = Math.round(a * 48000), to = Math.round(b * 48000);
+      const w = (2 * Math.PI * f) / 48000, c = 2 * Math.cos(w);
+      let s1 = 0, s2 = 0, sq = 0;
+      for (let i = from; i < to; i++) { const x = pcm[i] / 32768; sq += x * x; const s0 = x + c * s1 - s2; s2 = s1; s1 = s0; }
+      const n = to - from;
+      return (2 * (s1 * s1 + s2 * s2 - c * s1 * s2) / (n * n)) / (sq / n);
+    };
+    const b = band(1500, base);   // the tones: fldigi's lowest carrier, and the highest
+    const enc = (cfg) => { modem.configure({ ...base, ...cfg }); return modem.encode(msg, 1500).pcm; };
+    const tones = (pcm, a = 0.5, z = 1.5) => [share(pcm, b.first, a, z), share(pcm, b.last, a, z)].map((v) => v.toFixed(2));
+    const both = enc({});
+    const [l2, u2] = tones(both);
+    check(l2 > 0.4 && u2 > 0.4, `lower and upper (fldigi's default): ${b.first} Hz and ${b.last} Hz at half the level each (${l2}, ${u2} of the audio)`);
+    const lower = enc({ upperTone: false });
+    const [l1, u1] = tones(lower);
+    check(l1 > 0.9 && u1 < 0.01, `upper off: only the lower tone, at full level (${l1}, ${u1})`);
+    check(lower.length === both.length, '    the same length');
+    for (const cfg of [{ startTones: false }, { startTones: false, upperTone: true }]) {
+      const none = enc(cfg);
+      const [l0, u0] = tones(none, 0.3, 1.3);
+      check(l0 < 0.1 && u0 < 0.1 && Math.abs(none.length / 48000 - airtime(msg, { ...base, ...cfg })) < 0.001,
+        `lower off${cfg.upperTone ? ' (upper on)' : ''}: no tones (as fldigi, the upper needs the lower): data from the start (${l0}, ${u0}), ${(none.length / 48000).toFixed(2)} s`);
+    }
+    const four = both.length / 48000;
+    for (const d of [1, 2, 7, 10]) {
+      const pcm = enc({ toneSeconds: d });
+      const secs = pcm.length / 48000, ts = toneSeconds(d);
+      const before = share(pcm, b.first, ts - 0.4, ts - 0.05), after = share(pcm, b.first, ts + 0.1, ts + 0.5);
+      check(Math.abs(secs - airtime(msg, { ...base, toneSeconds: d })) < 0.001 && Math.abs(secs - four - (ts - TONE_SECONDS)) < 0.001 && before > 0.4 && after < 0.1,
+        `${d} s of tones: ${ts} s (whole blocks), the over ${secs.toFixed(3)} s (${(secs - four).toFixed(3)} s against 4 s); the tone until then (${before.toFixed(2)}), data after (${after.toFixed(2)})`);
+    }
+    // A streamed over has them too, at its start.
+    modem.configure({ ...base, toneSeconds: 2, upperTone: false });
+    modem.txStart(1500);
+    const first = modem.txAdd('CQ', {});
+    modem.txEnd();
+    check(first.pcm.length / 48000 > toneSeconds(2) && share(first.pcm, b.first, 0.5, 1.5) > 0.9 && first.starts[0] >= toneSeconds(2) * 48000,
+      `a streamed over: 2 s of the lower tone first, its first character after them (${(first.starts[0] / 48000).toFixed(2)} s)`);
+    modem.configure(base);
   }
 
   console.log('Streamed transmission');

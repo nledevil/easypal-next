@@ -4,9 +4,10 @@
 // (modem/build-wasm/mfsk.mjs, or the path given), sends text through fldigi's MFSK and decodes it
 // back at 48 kHz, as the worker does (modes/mfsk/mfsk-core.js, fed in 100 ms blocks): several
 // submodes through noise; where the tones are (the waterfall mark); the AFC pulling a signal in
-// from off frequency; an over streamed in pieces with idle between, decoded back exactly; reverse;
-// and the squelch on noise. Without a build that part is skipped: CI's web tests run before the
-// modems are built, and its build job runs this file again with them.
+// from off frequency; a waterfall click 20-40 Hz off snapping to the signal and copying it; an over
+// streamed in pieces with idle between, decoded back exactly; reverse; and the squelch on noise.
+// Without a build that part is skipped: CI's web tests run before the modems are built, and its
+// build job runs this file again with them.
 import { existsSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -164,6 +165,70 @@ if (!existsSync(modPath)) {
     check(r.freq === 1500 && r.text.includes(msg), `AFC off: the receiver stays at ${r.freq} Hz (and copies 3 Hz off)`);
     const far = roundTrip({ submode: 'MFSK16' }, msg, { txHz: 1500 + 15.625, rxHz: 1500, snr: 6 });
     check(!far.text.includes('N0XYZ'), `a whole tone spacing off: no copy (${JSON.stringify(far.text)})`);
+  }
+
+  console.log('A click on the waterfall snaps to the signal (our search: fldigi\'s MFSK has none)');
+  {
+    // Noise from a 32-bit LCG (Math.imul): the generator above loses bits to floating point and
+    // has spectral lines, which a long FFT sees.
+    let s32 = 99;
+    const rnd = () => { s32 = (Math.imul(s32, 1664525) + 1013904223) >>> 0; return (s32 + 1) / 4294967297; };
+    const g = () => Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+    // The signal on txHz (or several), the receiver on clickHz, clicked (searched) clickAt seconds
+    // in; the text before and after the click.
+    const clicked = (sigs, { clickHz = 1500, clickAt = 4, snr = null, secs = null } = {}) => {
+      const parts = sigs.map((p) => Float32Array.from(p, (v) => 0.25 * v / 32768));
+      let pw = 0;
+      for (const v of parts[0]) pw += v * v;
+      pw /= parts[0].length;
+      const sigma = snr === null ? 0 : Math.sqrt(pw / 10 ** (snr / 10) * 24000 / 2500);
+      const n = secs ? Math.round(secs * 48000) : Math.max(...parts.map((p) => p.length)) + 96000;
+      modem.reset();
+      modem.setFrequency(clickHz);
+      let before = '', after = '', snapped = null;
+      for (let i = 0; i < n; i += 4800) {
+        if (snapped === null && i >= clickAt * 48000) snapped = modem.setFrequency(clickHz, true);
+        const x = new Float32Array(4800);
+        for (let j = 0; j < 4800; j++) {
+          let v = sigma * g();
+          for (const p of parts) v += i + j < p.length ? p[i + j] : 0;
+          x[j] = v;
+        }
+        const r = modem.push(x);
+        if (snapped === null) before += r.text; else after += r.text;
+      }
+      return { snapped, before, after };
+    };
+    const long = (msg + ' ').repeat(5);
+    for (const [id, off, snr, at] of [['MFSK16', 20, 0, 4], ['MFSK16', -27, 0, 4], ['MFSK16', 40, -6, 4], ['MFSK16', -38, 3, 3], ['MFSK32', 33, 3, 3], ['MFSK31', -40, 3, 3], ['MFSK8', 25, 0, 10], ['MFSK22', -30, 0, 4]]) {
+      modem.configure({ ...base, submode: id });
+      const { pcm } = modem.encode(long, 1500 + off);
+      const r = clicked([pcm], { snr, clickAt: at });
+      const err = r.snapped - (1500 + off);
+      check(!r.before.includes('N0XYZ') && Math.abs(err) < timing(id).spacing / 4 && r.after.includes(msg),
+        `${id} ${off > 0 ? '+' : ''}${off} Hz from the click, ${snr} dB: no copy at the click; ${at} s in, a click snaps to ${r.snapped.toFixed(1)} Hz (${err >= 0 ? '+' : ''}${err.toFixed(1)}) and it copies`);
+    }
+    {
+      // Without the search, the same click 20 Hz off copies nothing (MFSK16 needs about 8 Hz).
+      modem.configure(base);
+      const { pcm } = modem.encode(long, 1520);
+      const r = receive(pcm, { snr: 0, rxHz: 1500 });
+      check(!r.text.includes('N0XYZ'), 'without it, 20 Hz off copies nothing');
+      // Nothing there: the receiver stays on the click.
+      const q = clicked([new Int16Array(48000)], { snr: null, secs: 6 });
+      modem.reset();
+      for (let i = 0; i < 6 * 10; i++) modem.push(Float32Array.from({ length: 4800 }, () => 0.05 * g()));
+      const noise = modem.search(1500);
+      check(q.snapped === 1500 && !noise.found && modem.setFrequency(1500, true) === 1500, `noise alone: no signal (level ${noise.level.toFixed(2)}, found over 2); the receiver stays on the click`);
+      // Two signals 400 Hz apart: each click finds its own; one out of reach is left alone.
+      const a = modem.encode(long, 1310).pcm, b = modem.encode('RST 599 QTH NEAR BOSTON '.repeat(4), 1730).pcm;
+      const ra = clicked([a, b], { clickHz: 1340, snr: 3 }), rb = clicked([a, b], { clickHz: 1700, snr: 3 });
+      check(Math.abs(ra.snapped - 1310) < 4 && ra.after.includes(msg) && Math.abs(rb.snapped - 1730) < 4 && rb.after.includes('QTH NEAR BOSTON'),
+        `two signals (1310, 1730 Hz): a click at 1340 snaps to ${ra.snapped.toFixed(1)}, at 1700 to ${rb.snapped.toFixed(1)}, each copied`);
+      const far = clicked([b], { clickHz: 1500, snr: 3 });
+      check(far.snapped === 1500, `a signal 230 Hz away (beyond half its width and two spacings, 156 Hz) is left alone: ${far.snapped}`);
+    }
+    modem.configure(base);
   }
 
   console.log('Reverse');

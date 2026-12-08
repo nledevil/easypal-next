@@ -57,8 +57,20 @@ public:
 	MfskInfo info() const;
 	// Where to listen: fldigi's frequency for the mode, the middle of the tones (the lowest is
 	// half the bandwidth, (tones - 1) * spacing, below). AFC moves the receiver from there.
-	void setFrequency(double hz);
+	// search: as a click on the waterfall, look near hz for an MFSK signal first (searchNear) and
+	// tune to its middle if there is one. Returns where the receiver is now.
+	double setFrequency(double hz, bool search = false);
 	double frequency() const;
+	// fldigi's MFSK has no search of its own (a click there only restarts the AFC, which pulls in a
+	// quarter of a tone spacing), yet MFSK16 must be tuned within about 8 Hz. This looks through
+	// the last 8 s of audio heard (48 symbols for the slow modes) for the submode's comb of tones:
+	// an averaged spectrum (Hann windows 4 symbols long, half overlapped: bins a quarter of a
+	// spacing wide), and in it the frequency within half the signal's width and 2 spacings of hz
+	// where the tones' power adds up most. found: that power is over SEARCH_LEVEL times the
+	// noise's (the spectrum's median around it); level: that ratio.
+	struct Search { bool found; double hz; double level; };
+	static constexpr double SEARCH_LEVEL = 2.0;
+	Search searchNear(double hz) const;
 	std::string push(const float *samples, size_t n);   // 48 kHz audio in, bytes decoded out
 	void reset();                      // forget what was heard (the frequency stays)
 	double metric() const;             // 0..100, the decoder's metric (fldigi's signal bar)
@@ -83,6 +95,7 @@ private:
 	std::unique_ptr<Tx> tx_;           // the streamed transmission
 	std::unique_ptr<Resampler> dec_;   // 48 kHz to the modem rate
 	std::vector<double> bufIn_;
+	std::vector<double> heard_;        // the last seconds of audio at the modem's rate (searchNear)
 	void applySettings();
 	void makeReceiver(double hz);
 	std::unique_ptr<Tx> newTx(double hz) const;
