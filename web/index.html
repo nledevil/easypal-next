@@ -305,7 +305,17 @@
             <button id="wspr-tune" class="secondary needs-tx" title="A steady 1500 Hz tone, to set the TX level">Tune</button>
           </div>
           <p id="wspr-tx-status" class="status"></p>
-          <p class="hint">Your transmissions go in the station log; decodes don't (WSPR has no QSOs). Spots are not uploaded to WSPRnet.</p>
+          <p class="hint">Your transmissions go in the station log; decodes don't (WSPR has no QSOs).</p>
+          <div class="row wspr-net">
+            <label class="inline" title="Send each slot's decodes (or, for a slot with none, a note that you listened), with your callsign, grid square and the band, straight from this browser to wsprnet.org, as WSJT-X's Upload spots does. Needs your callsign and grid (Station setup) and the band. The site doesn't let a web page read its answer, so the page can say a spot was sent, not that it was accepted."><input type="checkbox" data-setting="wsprUpload"> Upload spots</label>
+            <label class="inline" title="Change band each slot by WSJT-X's coordinated schedule, so hopping stations everywhere meet on the same band: 160 m at :00, :20 and :40, then 80, 60, 40, 30, 20, 17, 15, 12 and 10 m every 2 minutes. When that band isn't one of yours, one of yours is picked at random. With CAT the radio is tuned; without, the page says which band to set. Pick the bands under More."><input type="checkbox" data-setting="wsprHop"> Band hopping</label>
+            <details id="wspr-hop-more" class="more wspr-hop">
+              <summary title="The bands band hopping uses, and a tune-up after each hop">More</summary>
+              <div id="wspr-hop-bands" class="wspr-hop-bands" title="The bands band hopping uses (those your antenna and radio can take)"></div>
+              <label class="inline" title="After hopping to a new band, with TX on, send a steady 1500 Hz tone for 2.5 s, after the slot has been decoded and before the next starts, so an automatic antenna tuner can tune (WSJT-X's Tune in its band hopping)"><input type="checkbox" data-setting="wsprHopTune"> Tune 2.5 s after each hop, for an automatic tuner</label>
+            </details>
+          </div>
+          <p id="wspr-net-status" class="hint wspr-net-status" aria-live="polite"></p>
         </div>
       </div>
       <div class="row wspr-more">
