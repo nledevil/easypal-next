@@ -547,10 +547,12 @@
 
     <section id="tx-panel" class="panel" data-mode="easypal">
       <h2>Transmit</h2>
-      <label title="A picture (scaled and compressed to fit) or any file (sent as it is)">Picture or file <input id="tx-file" type="file"></label>
-      <div id="tx-recent" class="recent" hidden><span class="hint">Sent lately:</span></div>
-      <div id="tx-preview" class="preview" hidden><img alt="Picture as it will be sent"><button type="button" id="fx-open" class="secondary small fx-open" title="Brightness, contrast, colour, hue, equalize, sharpen, greyscale, invert, rotate, flip and crop (EasyPal&#x27;s Color Adjust and Effects), applied before the picture is compressed">Effects…</button></div>
-      <p id="tx-summary" class="summary"></p>
+      <div class="tx-pick">
+        <label title="A picture (scaled and compressed to fit) or any file (sent as it is)">Picture or file <input id="tx-file" type="file"></label>
+        <div id="tx-recent" class="recent" hidden><span class="hint">Sent lately:</span></div>
+        <div id="tx-preview" class="preview" hidden><img alt="Picture as it will be sent"><button type="button" id="fx-open" class="secondary small fx-open" title="Brightness, contrast, colour, hue, equalize, sharpen, greyscale, invert, rotate, flip and crop (EasyPal&#x27;s Color Adjust and Effects), applied before the picture is compressed">Effects…</button></div>
+        <p id="tx-summary" class="summary"></p>
+      </div>
       <div class="row">
         <button title="Key the radio and send the picture or file in the mode set below" id="transmit" disabled>Transmit</button>
         <a title="Save the transmission as a WAV file instead of sending it (to play into a radio by hand, or to test)" id="download" class="button secondary disabled" download>Download WAV</a>

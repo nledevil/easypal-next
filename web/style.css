@@ -101,6 +101,19 @@ button.secondary:disabled { opacity: .45; }
 #tx-preview { position: relative; }
 .fx-open { position: absolute; right: 6px; bottom: 6px; padding: 3px 10px; font-size: 13px; background: var(--panel); }
 .fx-open.on { background: var(--accent-fill); color: #fff; }
+/* EasyPal's picture, its "Sent lately" row and its summary. Stacked by default (phones); from 561 px up the
+   preview sits to the right of the rest, capped at 240 × 160, and "Sent lately" is one row that scrolls
+   sideways, so Transmit under them stays in a 1024 × 768 window (web/test/tx-layout.test.mjs). */
+.tx-pick { display: flex; flex-direction: column; gap: 10px; }
+@media (min-width: 561px) {
+  .tx-pick:has(> #tx-preview:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; align-items: start; }
+  .tx-pick > :not(#tx-preview) { grid-column: 1; }
+  .tx-pick > #tx-preview { grid-column: 2; grid-row: 1 / span 3; }
+  .tx-pick > #tx-preview img { max-width: 240px; max-height: 160px; }
+  .tx-pick > #tx-recent { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding: 6px 6px 2px 0; margin-top: -6px; }
+  .tx-pick > #tx-recent > * { flex-shrink: 0; }
+  .tx-pick > #tx-summary { overflow-wrap: anywhere; }
+}
 dialog.fx-dialog { width: min(720px, calc(100vw - 24px)); }
 #fx-form { display: flex; flex-direction: column; gap: 10px; }
 .fx-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
