@@ -6,7 +6,7 @@
 //   Tx2  DX ME -12           a signal report
 //   Tx3  DX ME R-12          "roger" and a report
 //   Tx4  DX ME RR73          roger, and 73 (the QSO is complete)
-//   Tx5  DX ME 73
+//   Tx5  DX ME 73            or free text typed by the operator ("TNX 73 GL"), see freetext.js
 // Calling CQ: Tx6, they answer with a grid, Tx2, they send R-NN, Tx4: logged.
 // Answering a CQ: Tx1, they send -NN, Tx3, they send RR73 (or RRR), Tx5: logged.
 
@@ -56,8 +56,8 @@ export function parse(text) {
   return m;
 }
 
-// The six messages for a QSO with dx.
-export function messages({ me, myGrid, dx, rptSent }) {
+// The six messages for a QSO with dx. tx5: free text typed for Tx5 instead of "DX ME 73" ('' for that).
+export function messages({ me, myGrid, dx, rptSent, tx5 = '' }) {
   const g = grid4(myGrid), r = fmtReport(rptSent ?? -10);
   const both = `${dx || 'DX'} ${me}`;
   return {
@@ -65,14 +65,16 @@ export function messages({ me, myGrid, dx, rptSent }) {
     2: `${both} ${r}`,
     3: `${both} R${r}`,
     4: `${both} RR73`,
-    5: `${both} 73`,
+    5: String(tx5).toUpperCase().trim().replace(/\s+/g, ' ') || `${both} 73`,
     6: g ? `CQ ${me} ${g}` : `CQ ${me}`,
   };
 }
 
-// A QSO: { dx, dxGrid, rptSent, reportSent (it went out: keep it), rptRcvd, next (1-6), timeOn, logged, done }.
+// A QSO: { dx, dxGrid, rptSent, reportSent (it went out: keep it), rptRcvd, next (1-6), timeOn, logged,
+// done, tx5 (free text typed for Tx5, '' for the standard 73) }. A new QSO starts with the standard
+// Tx5, as WSJT-X regenerates its messages for each new station; the typed text stays for this one.
 export function newQso(fields = {}) {
-  return { dx: '', dxGrid: '', rptSent: null, reportSent: false, rptRcvd: null, next: 6, timeOn: 0, logged: false, done: false, ...fields };
+  return { dx: '', dxGrid: '', rptSent: null, reportSent: false, rptRcvd: null, next: 6, timeOn: 0, logged: false, done: false, tx5: '', ...fields };
 }
 
 // Answer a line clicked in the band activity list (WSJT-X's double-click): returns the QSO to
@@ -118,7 +120,7 @@ export function step(q, msg, { me, snr, now }) {
   return { qso, changed: true };
 }
 
-// After we sent message n. RR73 (Tx4) or 73 (Tx5) ends the QSO: stop transmitting, and log it the
+// After we sent message n. RR73 (Tx4) or 73 (Tx5, whether the standard 73 or free text) ends the QSO: stop transmitting, and log it the
 // first time, if we have their report (log: true). If they didn't hear it they'll repeat theirs,
 // and step() sends it again.
 export function sent(q, n) {
