@@ -30,12 +30,13 @@
         <li><a href="#olivia">Olivia and Contestia</a></li>
         <li><a href="#thor">THOR and DominoEX</a></li>
         <li><a href="#mt63">MT63</a></li>
+        <li><a href="#hell">Hell (Feld Hell)</a></li>
         <li><a href="#cw">CW (Morse)</a></li>
         <li><a href="#log">The station log</a></li>
         <li><a href="#offline">Offline use and installing</a></li>
         <li><a href="#trouble">Troubleshooting</a></li>
       </ol>
-      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a>, <a href="./?tour=ft4">FT4</a>, <a href="./?tour=wspr">WSPR</a>, <a href="./?tour=psk">PSK</a>, <a href="./?tour=rtty">RTTY</a>, <a href="./?tour=mfsk">MFSK</a>, <a href="./?tour=olivia">Olivia</a>, <a href="./?tour=thor">THOR</a>, <a href="./?tour=mt63">MT63</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
+      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a>, <a href="./?tour=ft4">FT4</a>, <a href="./?tour=wspr">WSPR</a>, <a href="./?tour=psk">PSK</a>, <a href="./?tour=rtty">RTTY</a>, <a href="./?tour=mfsk">MFSK</a>, <a href="./?tour=olivia">Olivia</a>, <a href="./?tour=thor">THOR</a>, <a href="./?tour=mt63">MT63</a>, <a href="./?tour=hell">Hell</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
     </nav>
 
     <section class="panel wide" id="start">
@@ -384,8 +385,35 @@
       </ul>
     </section>
 
+    <section class="panel wide" id="hell">
+      <h2>12. Hell (Feld Hell)</h2>
+      <p>Hellschreiber is a fax machine for text, from the 1920s: each character is sent as a few columns of dots, scanned from the bottom up, and the receiver paints the dots it hears side by side. Nothing is decoded, so nothing is ever printed wrong: you read the picture by eye, and the letters stay readable through noise, static and fading long after a decoder would print rubbish. The modem is fldigi's, so it works with fldigi and the other Hell programs; Feld Hell is the usual mode, and the one of the Feld Hell Club's and DARC's Hell contests.</p>
+      <h3>Receiving</h3>
+      <ol>
+        <li>Set the radio to USB (or USB-D / DATA) with a filter of about 3 kHz, and press <b>Start listening</b>.</li>
+        <li>Pick the <b>Mode</b> the other station uses: <b>Feld Hell</b> (245 Hz wide, 2.5 characters a second) is the usual one. <b>Slow Hell</b> is 30 Hz wide and 8 times slower, for weak signals; <b>Hell X5</b> and <b>X9</b> are 5 and 9 times faster and wider. <b>FSK Hell-245</b>, <b>FSK Hell-105</b> and <b>Hell 80</b> shift between two tones instead of switching one on and off.</li>
+        <li>On the waterfall a Feld Hell signal is a band of broken dots and dashes, the pixels of its letters. <b>Click its middle.</b> The shaded band is the receive filter; the <b>Frequency</b> is its middle, the carrier (or the middle of the two FSK tones), as fldigi shows it. Hell needs no exact tuning: a little off, the letters still paint.</li>
+      </ol>
+      <p>The received pane paints what it hears a column at a time, from left to right, a line at a time, as fldigi does. Each line shows the text <b>twice</b>, one copy above the other. That is how Hell is meant to be read: when the two stations' timing differs a little, the text slants up or down, and one of the two copies still shows each letter whole. Noise paints as grey speckle around the letters. <b>Clear</b> empties the picture.</p>
+      <p><b>Filter</b> is fldigi's receive bandwidth, kept for each mode (Feld Hell starts at 295 Hz); a narrower filter keeps out more noise and nearby signals, too narrow blurs the letters; ↺ puts it back. <b>Reverse</b> (FSK modes) swaps black and white, for a station on LSB. <b>Squelch</b> (off, as in fldigi) paints only while the <b>Level</b> in the filter is over the slider; Hell is meant to be read through the noise, so leave it off unless the band is quiet. The <b>Signal</b> lamp lights while the level is well over the noise heard lately: a signal there.</p>
+      <p><b>Options</b> holds fldigi's other Hell settings. For the picture: <b>Height</b> (pixels a column; taller letters, fewer lines), <b>Width</b> (each column painted up to 4 times; wider letters), <b>AGC</b> (fast for a fading signal), <b>White on black</b> and <b>Scrolling strip</b> (one long line scrolling to the left, fldigi's marquee). For sending: the <b>Font</b> (fldigi's 15; "hell" is Feld Hell's own), <b>TX width</b> (each column sent up to 3 times: wider letters, easier to read through noise, slower), <b>Pulse</b> (how soft each dot's edges are: slow edges keep the signal narrow) and <b>Dots when idle</b>.</p>
+      <h3>Sending</h3>
+      <ol>
+        <li>Type in the TX box, or press <b>CQ</b> or <b>K1ABC de N0XYZ</b> (their call and yours), then <b>Send</b> (or Ctrl+Enter). Hell's fonts have letters (capital and small), figures and the usual punctuation; a new line goes as a space, and anything else is left out (the note under the box says what).</li>
+        <li>The over starts with three dots, as fldigi's does; then your text goes out as you type it, and is painted in the received pane as each character goes out, as the other station will see it. Keep typing: it goes in the same over. A pause sends blank columns (or dots, with <b>Dots when idle</b>); the over ends with three dots 4 seconds after the box runs empty, or as soon as it is empty after <b>End</b>. <b>Stop</b> (or Esc) ends at once and puts what had not gone out back in the box.</li>
+      </ol>
+      <p>The note under the box gives the time the text takes: Feld Hell sends about 2.5 characters a second, so a CQ takes some 15 seconds.</p>
+      <h3>Logging</h3>
+      <p><b>Log QSO</b> logs the call, name, both reports, the time and the frequency (the dial plus the audio frequency, when the dial is known), as ADIF mode HELL, with the submode for the modes other than Feld Hell (SLOWHELL, HELLX5, HELLX9, FSKH245, FSKH105, HELL80).</p>
+      <h3>Tips</h3>
+      <ul>
+        <li>Transmissions wait for a clear channel when "wait while busy" is on in Station setup (the Signal lamp lit in the last few seconds counts as busy), and get the waterfall text before and your callsign in Morse after when those are on.</li>
+        <li>If the letters come out tall and thin or squashed, the other station sends with a different TX width; change <b>Width</b> to suit your eye. If they slant steeply, its sound card's clock is off: the two copies still let you read it.</li>
+      </ul>
+    </section>
+
     <section class="panel wide" id="cw">
-      <h2>12. CW (Morse)</h2>
+      <h2>13. CW (Morse)</h2>
       <p>Morse code, read and sent with the CW decoder and keyer of fldigi, the popular digital-modes program. You read what it prints, type your side of the QSO, and log it.</p>
       <h3>Receiving</h3>
       <ol>
@@ -407,18 +435,18 @@
     </section>
 
     <section class="panel wide" id="log">
-      <h2>13. The station log</h2>
-      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4 (WSPR beacons are kept in the log but not in the ADIF, since there is no QSO), PSK ones as PSK / PSK31 (or PSK63, PSK125), RTTY ones as RTTY, MFSK ones as MFSK with the submode (MFSK16 and so on), Olivia ones as OLIVIA with the submode (OLIVIA 8/250 and so on), Contestia ones as CONTESTI, THOR ones as THOR and DominoEX ones as DOMINO (each with its submode), MT63 ones as MT63, CW ones as CW, with the RST reports, with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
+      <h2>14. The station log</h2>
+      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4 (WSPR beacons are kept in the log but not in the ADIF, since there is no QSO), PSK ones as PSK / PSK31 (or PSK63, PSK125), RTTY ones as RTTY, MFSK ones as MFSK with the submode (MFSK16 and so on), Olivia ones as OLIVIA with the submode (OLIVIA 8/250 and so on), Contestia ones as CONTESTI, THOR ones as THOR and DominoEX ones as DOMINO (each with its submode), MT63 ones as MT63, Hell ones as HELL with the submode (SLOWHELL, HELLX5, HELLX9, FSKH245, FSKH105 or HELL80; Feld Hell has none), CW ones as CW, with the RST reports, with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
       <p>The log, received files and settings live in this browser on this computer. Clearing the browser's site data removes them, so export the log now and then.</p>
     </section>
 
     <section class="panel wide" id="offline">
-      <h2>14. Offline use and installing</h2>
+      <h2>15. Offline use and installing</h2>
       <p>After the first visit the page keeps a copy of itself, so it opens without an internet connection: useful in the field or during an emergency net. Everything works offline except hybrid mode. In Chrome and Edge, <b>Install app</b> in the header puts it on your computer like any other program; in Safari use Share → Add to Dock (or Add to Home Screen).</p>
     </section>
 
     <section class="panel wide" id="trouble">
-      <h2>15. Troubleshooting</h2>
+      <h2>16. Troubleshooting</h2>
       <dl class="faq">
         <dt>The sound card list only says "Default"</dt>
         <dd>The browser shows device names only after you allow the microphone: press Start listening and allow it. If the radio's audio device is missing, check it is plugged in; the list updates by itself.</dd>
