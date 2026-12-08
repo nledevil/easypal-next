@@ -1234,8 +1234,9 @@
   "Modem ready": "モデム準備完了",
   "Uploading {1} to my web page…": "{1} をウェブページにアップロード中…",
   "Web page updated with {1}: {2}.": "ウェブページを {1} で更新しました：{2}。",
+  "Web page updated without {1}: {2}.{3}": "{1} を除いてウェブページを更新しました：{2}。{3}",
   "Web page not updated: {1}": "ウェブページを更新できませんでした：{1}",
   "Uploading my web page…": "ウェブページをアップロード中…",
-  "Uploaded: {1}.": "アップロードしました：{1}。"
+  "Uploaded: {1}.{2}": "アップロードしました：{1}。{2}"
  }
 }

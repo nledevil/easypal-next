@@ -26,10 +26,70 @@ export function pickPictures(records, { keep = 10, skipHybrid = false } = {}) {
 
 const stamp = (t) => new Date(t).toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
 
+// The relay takes requests of up to 4 MB (hybrid-relay.mjs MAX_BODY), and a picture goes in it
+// as base64 in JSON: 4 bytes for every 3, plus the server, login and name. A picture of up to
+// PICTURE_BUDGET bytes (about 2.95 MB) always fits, with 64 KB to spare for the rest.
+export const RELAY_LIMIT = 4 * 1024 * 1024;
+export const base64Length = (bytes) => 4 * Math.ceil(bytes / 3);
+export const PICTURE_BUDGET = Math.floor((RELAY_LIMIT - 64 * 1024) / 4) * 3;
+export const fitsRelay = (bytes, budget = PICTURE_BUDGET) => bytes <= budget;
+
+// The bytes that go up for a record: the PNG preview of a JPEG 2000 picture, else the file.
+const sizeOf = (b) => (b == null ? 0 : b.size ?? b.byteLength ?? b.length ?? 0);
+export const pictureSize = (rec) => sizeOf(rec.preview || rec.data);
+
+// width × height scaled so the long side is at most maxSide (never enlarged), aspect kept.
+export function scaledSize(width, height, maxSide) {
+  const k = Math.min(1, maxSide / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)) };
+}
+
+// The JPEG encodings to try, best first, for a picture too big to go up as it is: its own size
+// (a weather fax stays readable), then the long side capped at 1600, 1200 and 800 px, each at
+// quality 0.85, 0.7 and 0.55.
+export const FIT_SIDES = [1600, 1200, 800];
+export const FIT_QUALITIES = [0.85, 0.7, 0.55];
+export function fitLadder(width, height, { sides = FIT_SIDES, qualities = FIT_QUALITIES } = {}) {
+  const steps = [];
+  const seen = new Set();
+  for (const side of [Math.max(width, height), ...sides]) {
+    const size = scaledSize(width, height, side);
+    const key = `${size.width}x${size.height}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    for (const quality of qualities) steps.push({ ...size, type: 'image/jpeg', quality });
+  }
+  return steps;
+}
+
+const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
+
+// Makes a picture fit the relay. Pure: encode(step) -> Promise<Blob or bytes> does the
+// canvas work (webpage.js). A picture that fits goes up unchanged ({ blob: null }): PNG stays
+// PNG. Otherwise the first step of fitLadder whose JPEG fits; when the best quality at a size
+// is more than twice the budget, the lower qualities there are skipped. Throws, saying why,
+// when even the smallest does not fit.
+export async function fitPicture({ size, width, height }, encode, { budget = PICTURE_BUDGET, ...ladder } = {}) {
+  if (fitsRelay(size, budget)) return { blob: null, step: null };
+  if (!(width > 0 && height > 0)) throw new Error(`${mb(size)}, too big for the relay (${mb(budget)} at most), and it could not be read to make it smaller`);
+  let last = null;
+  let skipSide = null;
+  for (const step of fitLadder(width, height, ladder)) {
+    const side = Math.max(step.width, step.height);
+    if (side === skipSide) continue;
+    const blob = await encode(step);
+    last = { step, size: sizeOf(blob) };
+    if (fitsRelay(last.size, budget)) return { blob, step };
+    if (last.size > 2 * budget) skipSide = side;
+  }
+  throw new Error(`${mb(size)}, and still ${mb(last.size)} at ${last.step.width}×${last.step.height} as JPEG: too big for the relay (${mb(budget)} at most)`);
+}
+
 // The picture's name on the server: "epn-20261208-101500-photo.png", safe for any FTP server and URL.
-// A JPEG 2000 picture goes up as its PNG preview.
-export function webFileName(rec) {
-  const ext = rec.preview ? 'png' : (rec.name.split('.').pop() || 'jpg').toLowerCase().replace('jpeg', 'jpg');
+// A JPEG 2000 picture goes up as its PNG preview, and a picture too big for the relay as a JPEG
+// (fitPicture), so its name follows from its size alone and the page can list pictures already up.
+export function webFileName(rec, size = pictureSize(rec)) {
+  const ext = !fitsRelay(size) ? 'jpg' : rec.preview ? 'png' : (rec.name.split('.').pop() || 'jpg').toLowerCase().replace('jpeg', 'jpg');
   const base = rec.name.replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^[_-]+|[_-]+$/g, '').slice(0, 60) || 'picture';
   return `${WEB_PREFIX}${stamp(rec.time)}-${base}.${ext}`;
 }

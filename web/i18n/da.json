@@ -1234,8 +1234,9 @@
   "Modem ready": "Modem klar",
   "Uploading {1} to my web page…": "Uploader {1} til min webside…",
   "Web page updated with {1}: {2}.": "Websiden opdateret med {1}: {2}.",
+  "Web page updated without {1}: {2}.{3}": "Websiden opdateret uden {1}: {2}.{3}",
   "Web page not updated: {1}": "Websiden ikke opdateret: {1}",
   "Uploading my web page…": "Uploader min webside…",
-  "Uploaded: {1}.": "Uploadet: {1}."
+  "Uploaded: {1}.{2}": "Uploadet: {1}.{2}"
  }
 }

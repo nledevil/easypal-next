@@ -1234,8 +1234,9 @@
   "Modem ready": "Modem gereed",
   "Uploading {1} to my web page…": "{1} uploaden naar mijn webpagina…",
   "Web page updated with {1}: {2}.": "Webpagina bijgewerkt met {1}: {2}.",
+  "Web page updated without {1}: {2}.{3}": "Webpagina bijgewerkt zonder {1}: {2}.{3}",
   "Web page not updated: {1}": "Webpagina niet bijgewerkt: {1}",
   "Uploading my web page…": "Mijn webpagina uploaden…",
-  "Uploaded: {1}.": "Geüpload: {1}."
+  "Uploaded: {1}.{2}": "Geüpload: {1}.{2}"
  }
 }
