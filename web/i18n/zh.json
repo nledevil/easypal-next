@@ -1339,6 +1339,21 @@
   "Transmitting {1}: {2} left ({3}% sent)": "正在发射 {1}：剩余 {2}（已发送 {3}%）",
   "Web page updated without {3}: {1} picture on {2}.": "网页已更新（未含 {3}）：{2} 上共 {1} 张图片。",
   "Web page updated without {3}: {1} pictures on {2}.": "网页已更新（未含 {3}）：{2} 上共 {1} 张图片。",
-  "Not uploaded: {1}.": "未上传：{1}。"
+  "Not uploaded: {1}.": "未上传：{1}。",
+  "Show small thumbnails on the page, each linked to its picture, so the page loads faster": "在页面上显示小缩略图，每个链接到原图，使页面加载更快",
+  "Thumbnails on the page": "页面上的缩略图",
+  "Draw the sender's callsign, the date and time, the mode and the band along the bottom of each picture uploaded (EasyPal's \"Tag FTP received pics uploads\"); the picture then goes up as a JPEG": "在每张上传图片的底部写上发送者呼号、日期时间、模式和波段（EasyPal 的 \"Tag FTP received pics uploads\"）；图片随后以 JPEG 上传",
+  "Tag the pictures with callsign, date, mode and band": "在图片上标注呼号、日期、模式和波段",
+  "After each picture you send in full (EasyPal or SSTV), upload it as TX1.jpg, replacing the one before, so a web page can show what you sent last (EasyPal's \"Auto Force FTP Upload as TX1.jpg\")": "每张图片完整发送后（EasyPal 或 SSTV），将其作为 TX1.jpg 上传并替换上一张，以便网页显示最后发送的图片（EasyPal 的 \"Auto Force FTP Upload as TX1.jpg\"）",
+  "Upload the picture I last sent as TX1.jpg": "将我最后发送的图片上传为 TX1.jpg",
+  "What went up to your web page, newest first, the last 100 (EasyPal's \"Show FTP Upload List\")": "上传到您网页的内容，最新的在前，最近 100 条（EasyPal 的 \"Show FTP Upload List\"）",
+  "Upload list": "上传列表",
+  "Nothing uploaded yet.": "尚未上传任何内容。",
+  "Empty the upload list (nothing on the server is touched)": "清空上传列表（不改动服务器上的任何内容）",
+  "Clear the list": "清空列表",
+  "not uploaded:": "未上传：",
+  "Uploading {1} as TX1.jpg…": "正在将 {1} 上传为 TX1.jpg…",
+  "Uploaded {1} as TX1.jpg to {2}.": "已将 {1} 作为 TX1.jpg 上传到 {2}。",
+  "TX1.jpg not uploaded: {1}": "TX1.jpg 未上传：{1}"
  }
 }

@@ -7,10 +7,12 @@
 //   notify    { server, name, callsign, snr }      -> { ok }    "received" note for the sender
 //   receipts  { server, name }                     -> { receipts: [{ callsign, snr }] }
 //   ping      {}                                   -> { relay: 'easypal-next' }   (is a relay there?)
-//   web       { server, files: [{ name, data }], keep? }   -> { ok, removed }
+//   web       { server, files: [{ name, data }], keep?, list? }   -> { ok, removed, present? }
 //             the station's own web page of received pictures (webpage.js), in <dir> itself:
 //             stores each file, then, given keep (a list of names), deletes every picture of
-//             ours (named "epn-...") that is not in it. Only index.html and "epn-..." names.
+//             ours (named "epn-...") that is not in it; with list, returns the names of ours
+//             that are there (present), so the page lists only pictures really uploaded.
+//             Only index.html, TX1.jpg (the picture last sent) and "epn-..." names.
 //   server: { host, port, user, password, directory }
 //
 // Notes and their format follow EasyPal/QSSTV: a file named
@@ -21,12 +23,13 @@ import { FtpClient } from './ftp-client.mjs';
 export const FILES_DIR = 'HybridFiles1';
 export const NOTIFY_DIR = 'RxOkNotifications1';
 export const WEB_PREFIX = 'epn-';
+export const TX1_NAME = 'TX1.jpg';
 const MAX_BODY = 4 * 1024 * 1024;
 
 const join = (...parts) => parts.filter(Boolean).join('/');
 const safeName = (n) => typeof n === 'string' && n.length > 0 && n.length < 200 && !/[\/\\\r\n]/.test(n);
-// The web page writes only its own files: index.html and its pictures.
-const webName = (n) => n === 'index.html' || (typeof n === 'string' && n.startsWith(WEB_PREFIX) && /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}$/.test(n) && !n.includes('..'));
+// The web page writes only its own files: index.html, TX1.jpg and its pictures (and thumbnails).
+const webName = (n) => n === 'index.html' || n === TX1_NAME || (typeof n === 'string' && n.startsWith(WEB_PREFIX) && /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}$/.test(n) && !n.includes('..'));
 const safeHost = (h) => typeof h === 'string' && /^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(h);
 
 async function withFtp(server, fn) {
@@ -72,22 +75,29 @@ export const actions = {
     return { ok: true };
   },
 
-  async web({ server, files = [], keep }) {
+  async web({ server, files = [], keep, list }) {
     if (!Array.isArray(files) || files.some((f) => !webName(f?.name) || typeof f.data !== 'string')
-      || (keep != null && (!Array.isArray(keep) || keep.some((n) => typeof n !== 'string')))) {
+      || (keep != null && (!Array.isArray(keep) || keep.some((n) => typeof n !== 'string')))
+      || (list != null && typeof list !== 'boolean')) {
       throw Object.assign(new Error('bad request'), { status: 400 });
     }
     const removed = [];
+    let present;
     await withFtp(server, async (ftp) => {
       if (server.directory) await ftp.cd(server.directory, { create: true });
       for (const f of files) await ftp.put(f.name, Buffer.from(f.data, 'base64'));
-      if (keep) {
-        for (const old of await ftp.list()) {
-          if (webName(old) && old !== 'index.html' && !keep.includes(old)) { await ftp.delete(old); removed.push(old); }
+      if (keep || list) {
+        const names = await ftp.list();
+        // Pruning: only our epn- files; index.html and TX1.jpg stay.
+        if (keep) {
+          for (const old of names) {
+            if (webName(old) && old.startsWith(WEB_PREFIX) && !keep.includes(old)) { await ftp.delete(old); removed.push(old); }
+          }
         }
+        if (list) present = names.filter((n) => webName(n) && !removed.includes(n));
       }
     });
-    return { ok: true, removed };
+    return { ok: true, removed, ...(present ? { present } : {}) };
   },
 
   async receipts({ server, name }) {

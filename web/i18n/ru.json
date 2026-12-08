@@ -1339,6 +1339,21 @@
   "Transmitting {1}: {2} left ({3}% sent)": "Передача {1}: осталось {2} (отправлено {3}%)",
   "Web page updated without {3}: {1} picture on {2}.": "Страница обновлена без {3}: {1} {1|one=изображение|few=изображения|many=изображений|other=изображения} на {2}.",
   "Web page updated without {3}: {1} pictures on {2}.": "Страница обновлена без {3}: {1} {1|one=изображение|few=изображения|many=изображений|other=изображения} на {2}.",
-  "Not uploaded: {1}.": "Не загружено: {1}."
+  "Not uploaded: {1}.": "Не загружено: {1}.",
+  "Show small thumbnails on the page, each linked to its picture, so the page loads faster": "Показывать на странице маленькие эскизы, каждый со ссылкой на свою картинку, чтобы страница грузилась быстрее",
+  "Thumbnails on the page": "Эскизы на странице",
+  "Draw the sender's callsign, the date and time, the mode and the band along the bottom of each picture uploaded (EasyPal's \"Tag FTP received pics uploads\"); the picture then goes up as a JPEG": "Писать позывной отправителя, дату и время, вид работы и диапазон внизу каждой загружаемой картинки (\"Tag FTP received pics uploads\" в EasyPal); картинка тогда загружается как JPEG",
+  "Tag the pictures with callsign, date, mode and band": "Подписывать картинки позывным, датой, видом работы и диапазоном",
+  "After each picture you send in full (EasyPal or SSTV), upload it as TX1.jpg, replacing the one before, so a web page can show what you sent last (EasyPal's \"Auto Force FTP Upload as TX1.jpg\")": "После каждой полностью переданной картинки (EasyPal или SSTV) загружать её как TX1.jpg вместо предыдущей, чтобы веб-страница могла показать последнюю переданную (\"Auto Force FTP Upload as TX1.jpg\" в EasyPal)",
+  "Upload the picture I last sent as TX1.jpg": "Загружать последнюю переданную картинку как TX1.jpg",
+  "What went up to your web page, newest first, the last 100 (EasyPal's \"Show FTP Upload List\")": "Что загружено на вашу веб-страницу, сначала новые, последние 100 (\"Show FTP Upload List\" в EasyPal)",
+  "Upload list": "Список загрузок",
+  "Nothing uploaded yet.": "Пока ничего не загружено.",
+  "Empty the upload list (nothing on the server is touched)": "Очистить список загрузок (на сервере ничего не меняется)",
+  "Clear the list": "Очистить список",
+  "not uploaded:": "не загружено:",
+  "Uploading {1} as TX1.jpg…": "Загрузка {1} как TX1.jpg…",
+  "Uploaded {1} as TX1.jpg to {2}.": "{1} загружен как TX1.jpg на {2}.",
+  "TX1.jpg not uploaded: {1}": "TX1.jpg не загружен: {1}"
  }
 }

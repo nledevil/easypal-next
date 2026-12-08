@@ -24,6 +24,11 @@ function txChanged() {
   txListeners.forEach((fn) => fn(!!txRun));
 }
 
+// Called after a picture went out in full, with { picture: Blob (as sent), name }: a mode sets
+// item.picture for sendAudio (EasyPal, SSTV). The station's web page uploads it as TX1.jpg.
+const pictureListeners = new Set();
+export function onPictureSent(fn) { pictureListeners.add(fn); }
+
 export function setTxState(on) {
   setOnAir(on);
   $('tx-state').textContent = on ? 'TX' : 'RX';
@@ -161,6 +166,11 @@ export async function sendAudio(item) {
     if (completed && !item.noLog) {
       log({ dir: 'tx', kind: item.kind || 'file', name: item.logName ?? item.name, mode: item.mode || '', text: item.text,
         seconds: Math.round(item.seconds * 10) / 10, freqHz: currentFrequency() || null });
+    }
+    if (completed && item.picture) {
+      for (const fn of pictureListeners) {
+        try { fn({ picture: item.picture, name: item.logName ?? item.name }); } catch (err) { console.warn(err); }
+      }
     }
   } catch (err) {
     setTxStatus(err.message, err.quiet ? '' : 'bad');

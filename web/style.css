@@ -454,3 +454,7 @@ table.navtex-list tr:hover td, table.navtex-list tr.selected td { background: co
    Latin one's, which pushed the keyboard modes' Send below a 768-px screen; keep the Latin height. */
 html:lang(ja) body, html:lang(zh) body { line-height: 1.2; }
 html:lang(ja) :is(input, select, button, .button), html:lang(zh) :is(input, select, button, .button) { line-height: 1.2; }
+
+/* The station's web page: the upload list (webpage.js) */
+.web-list { margin: 0; padding-left: 22px; max-height: 220px; overflow: auto; font-size: 12px; word-break: break-all; }
+.web-list li.bad { color: var(--bad); }

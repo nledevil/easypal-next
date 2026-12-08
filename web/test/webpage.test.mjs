@@ -5,8 +5,9 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { actions, handleHybrid, WEB_PREFIX as RELAY_PREFIX } from '../hybrid-relay.mjs';
-import { pickPictures, webFileName, buildIndex, escapeHtml, WEB_PREFIX, PICTURE_BUDGET, RELAY_LIMIT, base64Length, fitsRelay, scaledSize, fitLadder, fitPicture, pictureSize } from '../webpage-core.js';
+import { actions, handleHybrid, WEB_PREFIX as RELAY_PREFIX, TX1_NAME as RELAY_TX1 } from '../hybrid-relay.mjs';
+import { pickPictures, webFileName, buildIndex, escapeHtml, WEB_PREFIX, PICTURE_BUDGET, RELAY_LIMIT, base64Length, fitsRelay, scaledSize, fitLadder, fitPicture, pictureSize,
+  publishWebPage, thumbName, tagText, TX1_NAME, addToUploadList, UPLOAD_LIST_MAX } from '../webpage-core.js';
 import { bundleRelay } from '../../scripts/bundle-relay.mjs';
 import { startFtpServer } from './ftp-server.mjs';
 
@@ -24,27 +25,24 @@ const modelEncoder = (kind) => async ({ width, height, quality }) => {
   return Buffer.alloc(Math.round(width * height * BPP[kind][quality]), 0x41);
 };
 
-// What webpage.js does, without the browser: each picture (made smaller when it is too big for
-// the relay, failing alone when it can't be), then index.html with keep, leaving out failures.
-async function publish(server, records, { keep, skipHybrid, callsign = 'K1ABC', only = null, via = (body) => actions.web(body) } = {}) {
-  const files = pickPictures(records, { keep, skipHybrid }).map((rec) => ({ rec, file: webFileName(rec) }));
-  const failed = [];
+// What webpage.js does, through the same publishWebPage (webpage-core.js), without the browser:
+// prepare stands in for the canvas (fitPicture with the modelled encoder; a thumbnail is a few
+// bytes naming its picture), web is the relay's action called directly or over HTTP (via).
+async function publish(server, records, { keep, skipHybrid, callsign = 'K1ABC', only = null, indexOnly = false, thumbs = false, tag = false, lastSent = false, via = (body) => actions.web(body) } = {}) {
   const sent = {};
-  for (const { rec, file } of files) {
-    if (only && rec.id !== only.id) continue;
-    try {
+  const r = await publishWebPage({
+    records, keep, skipHybrid, thumbs, tag, lastSent, callsign, only, indexOnly, now: Date.UTC(2026, 11, 8, 12),
+    prepare: async (rec) => {
       const raw = Buffer.from(rec.preview || rec.data);
-      const { blob } = await fitPicture({ size: raw.length, width: rec.width, height: rec.height }, modelEncoder(rec.kind));
-      sent[file] = (blob || raw).length;
-      await via({ server, files: [{ name: file, data: (blob || raw).toString('base64') }] });
-    } catch (err) {
-      failed.push({ file, name: rec.name, why: err.message });
-    }
-  }
-  const listed = files.filter((f) => !failed.some((x) => x.file === f.file));
-  const html = buildIndex({ callsign, updated: Date.UTC(2026, 11, 8, 12), pictures: listed.map(({ rec, file }) => ({ file, name: rec.name, callsign: rec.callsign, time: rec.time, mode: rec.mode, freqHz: rec.freqHz })) });
-  const r = await via({ server, files: [{ name: 'index.html', data: b64(html) }], keep: listed.map((f) => f.file) });
-  return { ...r, files, html, failed, sent };
+      const { blob } = await fitPicture({ size: raw.length, width: rec.width, height: rec.height }, modelEncoder(rec.kind), { force: tag });
+      const data = blob || raw;
+      sent[webFileName(rec, pictureSize(rec), { tag })] = data.length;
+      return { data: data.toString('base64'), thumb: thumbs ? b64(`thumb of ${rec.name}`) : null };
+    },
+    web: (body) => via({ server, ...body }),
+  });
+  const files = pickPictures(records, { keep, skipHybrid }).map((rec) => ({ rec, file: webFileName(rec, pictureSize(rec), { tag }) }));
+  return { ...r, files, sent };
 }
 
 console.log('Names and choices');
@@ -88,8 +86,8 @@ check(!html.includes('notes.txt') && !html.includes('test.jp2'), 'index.html: no
 const more = [...recs, { id: 6, name: 'newest.png', callsign: 'W1AW', time: t0 + 5000, data: 'png6' }];
 r = await publish(server, more, { keep: 2, only: more[5] });
 const left = [...ftp.files.keys()].filter((k) => k.startsWith('public_html/sstv/')).map((k) => k.slice('public_html/sstv/'.length)).sort();
-check(r.removed.length === 2 && left.filter((n) => n.startsWith('epn-')).length === 2 && at(webFileName(more[5]))?.toString() === 'png6',
-  `pruned to 2 pictures (removed ${r.removed.length})`);
+check(r.removed === 2 && left.filter((n) => n.startsWith('epn-')).length === 2 && at(webFileName(more[5]))?.toString() === 'png6',
+  `pruned to 2 pictures (removed ${r.removed})`);
 check(left.includes('about.html') && left.includes('photo.jpg') && left.includes('index.html'), 'the station\'s own files are left alone');
 
 // Hybrid exclusion end to end, from an empty directory.
@@ -191,6 +189,10 @@ console.log('Relay checks');
 check(await rejects(actions.web({ server, files: [{ name: '../etc/passwd', data: '' }] })), 'refuses a path');
 check(await rejects(actions.web({ server, files: [{ name: 'other.html', data: '' }] })), 'refuses names that are not index.html or epn-…');
 check(await rejects(actions.web({ server, files: [], keep: 'all' })), 'refuses a bad keep list');
+check(await rejects(actions.web({ server, files: [], list: 'yes' })), 'refuses a bad list flag');
+for (const bad of ['tx1.jpg', 'TX2.jpg', 'TX1.jpg.php', 'TX1.jpeg', '../TX1.jpg', 'sub/TX1.jpg', 'TX1.jpg/..', ' TX1.jpg', 'index.htm', 'epn-../x.jpg', 'epn-a/b.jpg', '.htaccess']) {
+  check(await rejects(actions.web({ server, files: [{ name: bad, data: '' }] })), `still refuses ${JSON.stringify(bad)}`);
+}
 check(await rejects(actions.web({ server: { ...server, password: 'wrong' }, files: [] })), 'wrong password: error');
 
 // Over HTTP, with the same origin checks as the other actions.
@@ -208,6 +210,86 @@ check(await rejects(actions.web({ server: { ...server, password: 'wrong' }, file
   http.close();
 }
 await ftp.close();
+
+console.log('The index from what is on the server (the reload bug)');
+{
+  const ftp3 = await startFtpServer({ user: 'web', password: 'site' });
+  const srv = { host: '127.0.0.1', port: ftp3.port, user: 'web', password: 'site', directory: 'www' };
+  const up = (n) => ftp3.files.get(`www/${n}`);
+  const index = () => up('index.html')?.toString() || '';
+  const A = { id: 31, name: 'a.png', callsign: 'W1AW', time: t0, data: 'pngA' };
+  const H = { id: 32, name: 'hopeless.png', callsign: 'W1AW', time: t0 + 1000, data: Buffer.alloc(9e6, 3), width: 3000, height: 3000, kind: 'hopeless' };
+  const B = { id: 33, name: 'before.png', callsign: 'N0XYZ', time: t0 + 2000, data: 'pngB' };
+  const C = { id: 34, name: 'c.png', callsign: 'K1ABC', time: t0 + 3000, data: 'pngC' };
+  // Session 1: A goes up, H fails (too big, can't be made to fit).
+  r = await publish(srv, [A, H], { keep: 10 });
+  check(r.failed.length === 1 && !up(webFileName(H)) && !index().includes('hopeless') && index().includes(webFileName(A)), 'session 1: H failed and is not listed, A is');
+  // B arrives while uploads are off: never uploaded. Then a reload (nothing kept from session 1)
+  // and C arrives with uploads on: only C goes up.
+  r = await publish(srv, [A, H, B, C], { keep: 10, only: C });
+  const idx = index();
+  check(up(webFileName(C)) && idx.includes(webFileName(C)) && idx.includes(webFileName(A)), 'after a reload: C uploaded and listed, A (already up) still listed');
+  check(!idx.includes('hopeless') && !idx.includes(webFileName(H)), 'after a reload: the picture that failed before is not listed');
+  check(!up(webFileName(B)) && !idx.includes(webFileName(B)), 'a picture received before uploads were on, never uploaded, is not listed');
+  check(r.count === 2 && r.listed.join() === [webFileName(C), webFileName(A)].join(), `the count is what is listed (${r.count})`);
+  // Upload now then puts B up too; H still fails alone.
+  r = await publish(srv, [A, H, B, C], { keep: 10 });
+  check(index().includes(webFileName(B)) && !index().includes('hopeless') && r.count === 3, 'Upload now: B listed, H still not');
+  // A file of ours that vanished from the server (deleted by hand) is no longer listed.
+  ftp3.files.delete(`www/${webFileName(A)}`);
+  r = await publish(srv, [A, B, C], { keep: 10, indexOnly: true });
+  check(!index().includes(webFileName(A)) && index().includes(webFileName(C)) && r.uploaded.length === 0, 'index only: nothing uploaded, a picture gone from the server is not listed');
+  check((await actions.web({ server: srv, files: [], list: true })).present.every((n) => n === 'index.html' || n.startsWith('epn-')), 'the listing gives only our own names');
+
+  console.log('Thumbnails');
+  for (const k of [...ftp3.files.keys()]) ftp3.files.delete(k);
+  ftp3.files.set('www/about.html', Buffer.from('mine'));
+  r = await publish(srv, [A, B, C], { keep: 10, thumbs: true });
+  const tA = thumbName(webFileName(A));
+  check(tA === webFileName(A).replace(/\.png$/, '.thumb.jpg') && [A, B, C].every((x) => up(thumbName(webFileName(x)))?.toString() === `thumb of ${x.name}`), `a thumbnail for each picture (${tA})`);
+  check([A, B, C].every((x) => index().includes(`<a href="${webFileName(x)}"><img src="${thumbName(webFileName(x))}"`)), 'the index shows each thumbnail, linked to its picture');
+  r = await publish(srv, [B, C], { keep: 10, thumbs: true });
+  check(!up(webFileName(A)) && !up(tA) && up(thumbName(webFileName(B))) && up('about.html'), 'pruning takes a picture\'s thumbnail with it, and leaves the station\'s own files');
+  r = await publish(srv, [B, C], { keep: 10 });
+  check(!up(thumbName(webFileName(B))) && index().includes(`<a href="${webFileName(B)}"><img src="${webFileName(B)}"`), 'thumbnails turned off: they are deleted and the pictures shown');
+  // A thumbnail that did not go up: the picture itself is shown.
+  r = await publish(srv, [C], { keep: 10, thumbs: true, via: (body) => (body.files?.[0]?.name.endsWith('.thumb.jpg') ? Promise.reject(new Error('550 no')) : actions.web(body)) });
+  check(r.count === 1 && index().includes(`<img src="${webFileName(C)}"`), 'a thumbnail that failed: the picture itself is shown');
+
+  console.log('Tagged pictures');
+  check(tagText({ callsign: 'N0XYZ', time: t0, mode: 'HamDRM', freqHz: 14233000 }) === 'de N0XYZ · 2026-12-08 10:15 UTC · HamDRM · 20m 14.233 MHz', 'the tag: callsign, date, mode, band');
+  check(tagText({ time: t0, mode: 'x\ny' }) === '2026-12-08 10:15 UTC · x y', 'the tag leaves out what is unknown, and has no control characters');
+  check(webFileName({ name: 'small.png', time: t0, data: 'x' }, 1, { tag: true }).endsWith('-small.jpg'), 'a tagged picture is named .jpg');
+  encodes.length = 0;
+  const T = { id: 41, name: 'tagme.png', callsign: 'W1AW', time: t0, data: 'small png', width: 320, height: 240, kind: 'grey' };
+  r = await publish(srv, [T], { keep: 10, tag: true });
+  check(encodes.length === 1 && encodes[0].width === 320 && encodes[0].quality === 0.85 && up(webFileName(T, 9, { tag: true }))?.length === Math.round(320 * 240 * 1.2) && r.count === 1,
+    'tagged: even a small picture is drawn again (at its own size, as JPEG) and listed');
+
+  console.log('TX1.jpg');
+  check(TX1_NAME === RELAY_TX1, 'the page and the relay agree on TX1.jpg');
+  await actions.web({ server: srv, files: [{ name: 'TX1.jpg', data: b64('first sent') }] });
+  await actions.web({ server: srv, files: [{ name: 'TX1.jpg', data: b64('second sent') }] });
+  check(up('TX1.jpg')?.toString() === 'second sent' && [...ftp3.files.keys()].filter((k) => /tx1/i.test(k)).length === 1, 'TX1.jpg is replaced on each send, one file');
+  r = await publish(srv, [C], { keep: 1, lastSent: true });
+  check(up('TX1.jpg') && /<h2>Last sent<\/h2>\n<figure class="last"><a href="TX1\.jpg\?\d+"><img src="TX1\.jpg\?\d+"/.test(index()), 'never pruned, and the index shows it as "Last sent" (with a query against stale copies)');
+  r = await publish(srv, [C], { keep: 1 });
+  check(!index().includes('TX1.jpg') && up('TX1.jpg'), 'with the option off, the index does not show it');
+  ftp3.files.delete('www/TX1.jpg');
+  r = await publish(srv, [C], { keep: 1, lastSent: true });
+  check(!index().includes('TX1.jpg'), 'and not when it is not on the server');
+  await ftp3.close();
+}
+
+console.log('The upload list');
+{
+  let list = [];
+  for (let i = 0; i < 120; i++) list = addToUploadList(list, [{ time: i, file: `epn-${i}.png`, ok: true }]);
+  check(list.length === UPLOAD_LIST_MAX && list[0].time === 119 && list.at(-1).time === 20, 'the newest 100, newest first');
+  list = addToUploadList(list, [{ time: 200, file: 'a' }, { time: 201, file: 'b' }]);
+  check(list[0].file === 'b' && list[1].file === 'a' && list.length === 100, 'several at once: the last one first');
+  check(addToUploadList(null, [{ file: 'x' }]).length === 1, 'from nothing (or a broken saved list)');
+}
 
 console.log('The downloadable relay (scripts/bundle-relay.mjs)');
 {

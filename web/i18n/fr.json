@@ -1339,6 +1339,21 @@
   "Transmitting {1}: {2} left ({3}% sent)": "Émission de {1} : {2} restant ({3} % envoyé)",
   "Web page updated without {3}: {1} picture on {2}.": "Page web mise à jour sans {3} : {1} image sur {2}.",
   "Web page updated without {3}: {1} pictures on {2}.": "Page web mise à jour sans {3} : {1} images sur {2}.",
-  "Not uploaded: {1}.": "Non envoyé : {1}."
+  "Not uploaded: {1}.": "Non envoyé : {1}.",
+  "Show small thumbnails on the page, each linked to its picture, so the page loads faster": "Afficher de petites vignettes sur la page, chacune liée à son image, pour que la page se charge plus vite",
+  "Thumbnails on the page": "Vignettes sur la page",
+  "Draw the sender's callsign, the date and time, the mode and the band along the bottom of each picture uploaded (EasyPal's \"Tag FTP received pics uploads\"); the picture then goes up as a JPEG": "Inscrire l'indicatif de l'expéditeur, la date et l'heure, le mode et la bande en bas de chaque image envoyée (« Tag FTP received pics uploads » d'EasyPal) ; l'image part alors en JPEG",
+  "Tag the pictures with callsign, date, mode and band": "Marquer les images avec indicatif, date, mode et bande",
+  "After each picture you send in full (EasyPal or SSTV), upload it as TX1.jpg, replacing the one before, so a web page can show what you sent last (EasyPal's \"Auto Force FTP Upload as TX1.jpg\")": "Après chaque image émise en entier (EasyPal ou SSTV), l'envoyer sous le nom TX1.jpg, à la place de la précédente, pour qu'une page web montre la dernière émise (« Auto Force FTP Upload as TX1.jpg » d'EasyPal)",
+  "Upload the picture I last sent as TX1.jpg": "Envoyer ma dernière image émise sous le nom TX1.jpg",
+  "What went up to your web page, newest first, the last 100 (EasyPal's \"Show FTP Upload List\")": "Ce qui a été envoyé sur votre page web, du plus récent au plus ancien, les 100 derniers (« Show FTP Upload List » d'EasyPal)",
+  "Upload list": "Liste des envois",
+  "Nothing uploaded yet.": "Rien n'a encore été envoyé.",
+  "Empty the upload list (nothing on the server is touched)": "Vider la liste des envois (rien n'est touché sur le serveur)",
+  "Clear the list": "Vider la liste",
+  "not uploaded:": "non envoyé :",
+  "Uploading {1} as TX1.jpg…": "Envoi de {1} sous le nom TX1.jpg…",
+  "Uploaded {1} as TX1.jpg to {2}.": "{1} envoyé sous le nom TX1.jpg sur {2}.",
+  "TX1.jpg not uploaded: {1}": "TX1.jpg non envoyé : {1}"
  }
 }
