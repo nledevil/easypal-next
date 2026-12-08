@@ -9,16 +9,18 @@ import './defaults.js';
 import { settings, save, onSettingsChange, refreshBound } from '../../settings.js';
 import { currentFrequency, onFrequency, tuneTo, canTune, catEnabled } from '../../ptt.js';
 import { formatFrequency } from '../../cat.js';
-import { bandOf } from '../../ops.js';
+import { bandOf } from '../../log-format.js';
 import { SAMPLE_RATE, decodeAudioFile, isListening, setWaterfallMarks, markWaterfallRow } from '../../audio.js';
 import { sendAudio, sendTune, transmitting, stopTransmitting, onTxChange } from '../../transmit.js';
-import { log, onLogChange } from '../../log.js';
+import { onLogChange } from '../../log.js';
 import { $, setStatus, showHeaderState, openSetup } from '../../ui.js';
 import { encodePcm, sameText } from './signal.js';
 import { PROTOCOLS, DIALS, txHzFor, slotOf as slotOfP, slotStart as slotStartP, isEven, txSlot, utcLabel, clockError } from './slots.js';
-import { parse, answer, step, sent, messages, newQso, fmtReport, sameCall, bareCall, grid4, validGrid } from './qso.js';
+import { parse, answer, step, sent, messages, newQso, fmtReport, sameCall, bareCall, validGrid } from './qso.js';
 import { addWorked, workedStatus, workedTitle } from './worked.js';
 import { emptyConversation, addDecode, addSent, followQso } from './conversation.js';
+import { draftFromQso } from './logentry.js';
+import { confirmLog, logDraft } from './log-dialog.js';
 
 const MAX_ROWS = 400;
 const REPEAT_LIMIT = 10;   // the same message this many times with no answer: stop (FT8 5 minutes, FT4 2.5)
@@ -383,16 +385,18 @@ async function transmitIn(slot) {
   }
 }
 
-// ADIF files FT8 as a mode of its own and FT4 as a submode of MFSK, as WSJT-X does.
+// A QSO that ended goes to the log (logentry.js has the entry), or first to the Log QSO dialog
+// with "Confirm before logging" on (log-dialog.js). The Log QSO button logs the QSO in the box by
+// hand, always through the dialog, and marks it logged so its RR73 or 73 doesn't log it again.
 function logQso(q) {
-  log({
-    dir: 'qso', kind: proto.id, ...(proto.id === 'ft4' ? { adifMode: 'MFSK', adifSubmode: 'FT4' } : { adifMode: 'FT8' }), callsign: q.dx, grid: grid4(q.dxGrid),
-    rstSent: fmtReport(q.rptSent ?? 0), rstRcvd: fmtReport(q.rptRcvd ?? 0), timeOn: q.timeOn,
-    name: `${grid4(q.dxGrid) || 'no grid'}, sent ${fmtReport(q.rptSent ?? 0)}, received ${fmtReport(q.rptRcvd ?? 0)}`,
-    freqHz: currentFrequency() || null,
-  });
-  setStatus('ft8-status', `Logged the QSO with ${q.dx}.`, 'ok');
+  const draft = draftFromQso(q, { kind: proto.id, freqHz: currentFrequency() });
+  if (settings.ft8LogPrompt) confirmLog(draft); else logDraft(draft);
 }
+$('ft8-log').onclick = () => {
+  if (!qso?.dx) { setStatus('ft8-status', 'No QSO to log: put the station in the DX call box first.', 'bad'); return; }
+  qso = { ...qso, logged: true };
+  confirmLog(draftFromQso(qso, { kind: proto.id, freqHz: currentFrequency() }));
+};
 
 // ---------------------------------------------------------------- the clock
 function showClockCheck() {

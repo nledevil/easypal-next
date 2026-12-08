@@ -45,7 +45,7 @@ console.log('FT8 QSO in ADIF');
   check(loggable(e), 'an FT8 QSO is loggable');
   const adif = toAdif([e], { myCall: 'N0XYZ', myGrid: 'EN61' });
   for (const f of ['<CALL:5>K1ABC', '<GRIDSQUARE:4>FN42', '<MODE:3>FT8', '<RST_SENT:3>-12', '<RST_RCVD:3>+03', '<QSO_DATE:8>20261206',
-    '<TIME_ON:6>180015', '<TIME_OFF:6>180145', '<BAND:3>20m', '<STATION_CALLSIGN:5>N0XYZ', '<MY_GRIDSQUARE:4>EN61']) {
+    '<TIME_ON:6>180015', '<QSO_DATE_OFF:8>20261206', '<TIME_OFF:6>180145', '<BAND:3>20m', '<STATION_CALLSIGN:5>N0XYZ', '<MY_GRIDSQUARE:4>EN61']) {
     check(adif.includes(f), f);
   }
   const ft4 = toAdif([{ ...e, kind: 'ft4', adifMode: 'MFSK', adifSubmode: 'FT4', freqHz: 14080000 }], { myCall: 'N0XYZ' });

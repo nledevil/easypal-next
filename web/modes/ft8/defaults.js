@@ -6,5 +6,6 @@ addDefaults({
   ft8Depth: 3,            // decoder effort: 1 fast, 2, 3 deep (WSJT-X's Fast / Normal / Deep)
   ft8CqOnly: false,       // band activity shows only CQs and calls to us
   ft8AutoSeq: true,       // move through the QSO by itself, as WSJT-X's "Auto Seq"
+  ft8LogPrompt: false,    // open the Log QSO dialog before logging, as WSJT-X's "Prompt me to log QSO"
   ft8ClockOffset: 0,      // seconds added to this computer's clock (a correction, if it is off)
 });

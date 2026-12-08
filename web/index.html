@@ -110,6 +110,8 @@
             <button title="Stop transmitting now, and turn TX off" id="ft8-halt" class="secondary">Halt TX</button>
             <button id="ft8-tune" class="secondary needs-tx" title="A steady 1500 Hz tone, to set the TX level">Tune</button>
           </div>
+          <div class="row"><button id="ft8-log" class="secondary" title="Log the QSO with the station in the DX call box now: opens the Log QSO dialog to check it first">Log QSO</button>
+            <label class="inline" title="When a QSO ends, open the Log QSO dialog to check and correct it before it goes in the log (WSJT-X's &quot;Prompt me to log QSO&quot;). Off: QSOs are logged as they end."><input type="checkbox" data-setting="ft8LogPrompt"> Confirm before logging</label></div>
           <p id="ft8-tx-status" class="status"></p>
           <p id="ft8-tx-note" class="hint"></p>
         </div>
@@ -366,6 +368,30 @@
         <span id="hybrid-status" class="status"></span>
       </div>
       </div>
+  </dialog>
+
+  <dialog id="log-qso" class="setup log-qso" aria-labelledby="log-qso-title">
+    <form method="dialog" id="log-qso-form" novalidate>
+      <div class="row setup-head"><h2 id="log-qso-title">Log QSO</h2><span id="log-qso-more" class="hint grow"></span></div>
+      <p class="hint">Correct anything that is wrong, then OK to log it. Times are UTC.</p>
+      <div class="grid">
+        <label title="Their callsign (required)">Call <input id="log-call" maxlength="13" autocapitalize="characters" spellcheck="false" autocomplete="off"></label>
+        <label title="Their grid square, 4 or 6 characters, or blank">Grid <input id="log-grid" maxlength="6" autocapitalize="characters" spellcheck="false" autocomplete="off"></label>
+        <label title="When the QSO started (UTC): their first reply, or when you answered them">Time on (UTC) <input id="log-time-on" maxlength="19" spellcheck="false" autocomplete="off" placeholder="2026-12-07 18:00:15"></label>
+        <label title="When the QSO ended (UTC): when RR73 or 73 went out">Time off (UTC) <input id="log-time-off" maxlength="19" spellcheck="false" autocomplete="off" placeholder="2026-12-07 18:01:45"></label>
+        <label title="The dial frequency in MHz, from radio control or the band list; blank if not known">Frequency (MHz) <span class="inline-input"><input id="log-freq" maxlength="12" spellcheck="false" autocomplete="off" inputmode="decimal"> <span id="log-band" class="hint"></span></span></label>
+        <label title="FT8, or FT4 (filed in ADIF as MFSK, submode FT4)">Mode <input id="log-mode" readonly tabindex="-1"></label>
+        <label title="The report you sent them, in dB (-24, +03)">Report sent <input id="log-rst-sent" maxlength="3" class="small" spellcheck="false" autocomplete="off"></label>
+        <label title="The report they sent you, in dB (-24, +03)">Report received <input id="log-rst-rcvd" maxlength="3" class="small" spellcheck="false" autocomplete="off"></label>
+        <label title="Their name, if they gave it (ADIF NAME)">Name <input id="log-name" maxlength="40" autocomplete="off"></label>
+        <label title="Anything to remember about this QSO (ADIF COMMENT)">Comment <input id="log-comment" maxlength="200" autocomplete="off"></label>
+      </div>
+      <p id="log-qso-error" class="status bad" role="alert"></p>
+      <div class="row"><span class="grow"></span>
+        <button value="ok" id="log-qso-ok" title="Put this QSO in the station log">OK</button>
+        <button type="button" id="log-qso-cancel" class="secondary" title="Close without logging this QSO">Cancel</button>
+      </div>
+    </form>
   </dialog>
 
   <footer>EasyPal Next by Ryan Schultz, W9UEY · version <span id="app-version" data-commit="">development</span> · GPL-3.0 · in memory of EasyPal's author, Erik Sundstrup VK4AES · modem from QSSTV (ON4QZ) and HamDRM (HB9TLK) · <a href="guide.html">User guide</a> · <a href="about.html">About, credits and source code</a></footer>

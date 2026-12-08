@@ -33,7 +33,7 @@ export function toAdif(entries, { myCall = '', myGrid = '', program = 'EasyPal N
     adifField('PROGRAMVERSION', version) + '<EOH>\n';
   const recs = entries.filter((e) => loggable(e, myCall)).map((e) => {
     const d = new Date(e.time).toISOString();
-    if (e.dir === 'qso') return adifQso(e, d, myCall, myGrid);
+    if (e.dir === 'qso') return adifQso(e, myCall, myGrid);
     const what = { picture: 'received picture', file: 'received file', hybrid: 'received hybrid picture', bsr: 'BSR for', receipt: 'received our picture', message: 'text message' }[e.kind];
     return adifField('CALL', e.callsign.toUpperCase()) +
       adifField('QSO_DATE', d.slice(0, 10).replace(/-/g, '')) + adifField('TIME_ON', d.slice(11, 19).replace(/:/g, '')) +
@@ -47,15 +47,19 @@ export function toAdif(entries, { myCall = '', myGrid = '', program = 'EasyPal N
 }
 
 // A QSO with reports both ways, as WSJT-X logs it: MODE FT8 (FT4: MODE MFSK, SUBMODE FT4),
-// RST_SENT/RCVD in dB, the grids.
-function adifQso(e, d, myCall, myGrid) {
+// RST_SENT/RCVD in dB, the grids, the date and time on and off (e.time is the time off), and the
+// name and comment from the Log QSO dialog.
+function adifQso(e, myCall, myGrid) {
+  const date = (t) => new Date(t).toISOString().slice(0, 10).replace(/-/g, '');
   const time = (t) => new Date(t).toISOString().slice(11, 19).replace(/:/g, '');
+  const on = e.timeOn || e.time;
   return adifField('CALL', e.callsign.toUpperCase()) +
     (e.grid ? adifField('GRIDSQUARE', e.grid) : '') +
     adifField('MODE', e.adifMode || e.kind.toUpperCase()) + (e.adifSubmode ? adifField('SUBMODE', e.adifSubmode) : '') +
     (e.rstSent ? adifField('RST_SENT', e.rstSent) : '') + (e.rstRcvd ? adifField('RST_RCVD', e.rstRcvd) : '') +
-    adifField('QSO_DATE', d.slice(0, 10).replace(/-/g, '')) + adifField('TIME_ON', time(e.timeOn || e.time)) + adifField('TIME_OFF', time(e.time)) +
+    adifField('QSO_DATE', date(on)) + adifField('TIME_ON', time(on)) + adifField('QSO_DATE_OFF', date(e.time)) + adifField('TIME_OFF', time(e.time)) +
     (e.freqHz ? adifField('FREQ', (e.freqHz / 1e6).toFixed(6)) + adifField('BAND', bandOf(e.freqHz)) : '') +
+    (e.opName ? adifField('NAME', e.opName) : '') + (e.note ? adifField('COMMENT', e.note) : '') +
     adifField('STATION_CALLSIGN', myCall.toUpperCase()) + (myGrid ? adifField('MY_GRIDSQUARE', myGrid) : '') + '<EOR>\n';
 }
 
