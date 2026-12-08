@@ -287,10 +287,11 @@ static void afc9(float complex *c3a, int npts, float fsample, float *a, float *s
 }
 
 /* ---------------------------------------------------------------- symspec2, interleave9, softsym */
+static float ss2[9 * 85];   /* ss2(0:8,85): the last candidate's symbol spectra, kept for jt9_snr */
 static void symspec2(float complex *c5, int nz3, int nsps8, int nspsd, float fsample, float *snrdb, float *schk,
                      signed char *soft)
 {
-    static float ss2[9 * 85], ss3[8 * 69];   /* ss2(0:8,85), ss3(0:7,69) */
+    static float ss3[8 * 69];   /* ss3(0:7,69) */
 #define SS2(i, j) ss2[((j) - 1) * 9 + (i)]
 #define SS3(i, j) ss3[((j) - 1) * 8 + (i)]
     float aa[4] = { 0, -1500.0f / nsps8, 0, 0 };
@@ -384,6 +385,49 @@ static void softsym(const float *id2, int npts8, int nsps8, int *newdat, float f
     twkfreq(c3, c5, NZ3, fsample, a);
     symspec2(c5, NZ3, nsps8, nspsd, fsample, snrdb, schk, scrambled);
     interleave9(scrambled, -1, soft);
+}
+
+/* ---------------------------------------------------------------- the S/N report (ours, not WSJT-X's)
+ * symspec2's snrdb, db(sig - 1) - 61.3 with sig the average of each data symbol's strongest tone,
+ * reads 2-4 dB below the true S/N, and so does WSJT-X's, which is the same arithmetic. downsam9
+ * scales the audio so that the noise in a 1 Hz slice is 1, which makes a bin of ss2 (a symbol's
+ * power at one tone) hold N = 16 * 1512 / 54 / q * NFFT1 / npts of noise (q = 0.96, the 40th
+ * percentile downsam9 takes for the mean), 495 for 52 s of audio. sig is not divided by that (the
+ * "- 1" assumes it is), so it carries the noise in the strongest of 8 bins, about 2.7 N, which sets
+ * a floor near -30 dB under the readings; and a tone of S/N x in 2500 Hz adds 1440 x N to it
+ * (Es/N0 = 2500 Ts x, Ts = 0.576 s), i.e. db 58.4 + x for 52 s, not 61.3 + x: 2.9 dB low on top.
+ * So once a message has decoded, its S/N is measured the way WSJT-X's FT8 decoder measures its
+ * own, from the decoded tones: S/N = (P - N) / N / 1440, P the average power at the sent tones.
+ * softsym runs again at the decoded frequency first: the candidate that decoded can be a few Hz
+ * off (the search starts below the signal), and then peakdt9's timing is off too, which smears the
+ * tones into each other. N is the average of the 8 tones not sent, or, if that is more, the N
+ * above: 1-3% of a strong signal still leaks into the other tones (the 27.8 Hz band c2 keeps
+ * ends at the top tone), which made -10 dB read about -12 and 0 dB about -7. The measured N stays for
+ * audio with less noise than downsam9 assumes (a minute that started in silence). The decode
+ * itself is WSJT-X's: only the report changes. */
+static float jt9_snr(const float *id2, int npts8, int nsps8, int *newdat, float freq, const char *msg)
+{
+    static signed char soft[207];
+    float syncpk, snrdb, xdt, f, drift, schk;
+    softsym(id2, npts8, nsps8, newdat, freq, &syncpk, &snrdb, &xdt, &f, &drift, &schk, soft);
+    int itone[85];
+    char sent[28];
+    jt9_gen(msg, itone, sent);
+    float sig = 0, noise = 0;
+    for (int j = 0; j < 85; j++)
+        for (int i = 0; i <= 8; i++) {
+            if (i == itone[j]) sig += ss2[j * 9 + i]; else noise += ss2[j * 9 + i];
+        }
+    sig /= 85.0f;
+    noise /= 85.0f * 8.0f;
+    int npts = 8 * npts8 < NFFT1 ? 8 * npts8 : NFFT1;
+    float n0 = 472.6f * NFFT1 / npts;   /* measured on noise alone: 494.7 for npts = 624000 */
+    if (noise > n0) noise = n0;
+    float esn0 = noise > 0 ? (sig - noise) / noise : 0;
+    /* + 0.5 dB: what the symbol sums miss of the signal (timing on a 1/16-symbol grid, the leftover
+     * frequency error), the average shortfall measured from 0 to -26 dB */
+    float db = jt_db(esn0 > 1e-3f ? esn0 : 1e-3f) - jt_db(1440.0f) + 0.5f;
+    return db < -30.0f ? -30.0f : db;
 }
 
 /* ---------------------------------------------------------------- jt9fano */
@@ -526,7 +570,7 @@ int jt9_decode(const float *id2, int npts, const jt65_options *o, jt_decode *out
                 if (msg[0]) {
                     if (nout < maxout) {
                         jt_decode *d = &out[nout++];
-                        d->snr = (int)lroundf(snrdb); d->dt = xdt; d->freq = freq; d->drift = (int)lroundf(drift / df3);
+                        d->snr = (int)lroundf(jt9_snr(id2, npts8, nsps8, &newdat, freq, msg)); d->dt = xdt; d->freq = freq; d->drift = (int)lroundf(drift / df3);
                         d->sync = sync; d->flip = 1;
                         strcpy(d->msg, msg);
                     }
