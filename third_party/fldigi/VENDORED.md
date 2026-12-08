@@ -56,3 +56,15 @@ Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/olivia/
 modem base class and one-line stand-ins for the other headers; `fldigi_shim.h`, `fldigi_shim.cpp`).
 One fix to `pj_mfsk.h`, an out-of-bounds read in the receiver's S/N, is a patch there
 (`pj_mfsk-noise-wrap.patch`) that `build.sh` applies to its staging copy.
+
+## MT63 (modem/modes/mt63/)
+
+- `src/mt63/mt63.cxx`, `src/include/mt63.h`: fldigi's MT63 modem (the start tones, the 8-bit escape, the squelch, the s/n and f/o readings, the flush)
+- `src/mt63/mt63base.cxx`, `src/include/mt63base.h`: Pawel Jalocha's MT63 transmitter, receiver, encoder and decoder
+- `src/mt63/dsp.cxx`, `src/include/dsp.h`: the DSP they run on (FFT, filters, the level monitor)
+- `src/mt63/symbol.dat`, `src/mt63/mt63intl.dat`: the symbol shape and interleave patterns `mt63base.cxx` includes (its `alias_*.dat` filter shapes are commented out there, so they are not vendored)
+- `src/include/globals.h` (the mode numbers)
+- `COPYING`
+
+Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/mt63/` (`fldigi/`: the
+modem base class and one-line stand-ins for the other headers; `fldigi_shim.h`, `fldigi_shim.cpp`).
