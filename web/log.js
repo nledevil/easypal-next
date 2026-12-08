@@ -19,7 +19,7 @@ export function log(entry) {
 
 const LOG_WHAT = {
   rx: {},
-  tx: { tune: 'Tune', id: 'CW ID', wftext: 'Waterfall text' },
+  tx: { tune: 'Tune', id: 'CW ID', wftext: 'Waterfall text', wfpic: 'Waterfall picture' },
 };
 // labels: { dir: { kind: 'words' } }, dir being rx, tx or another (FT8's 'qso').
 export function addLogLabels(labels) {

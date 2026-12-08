@@ -87,6 +87,22 @@ button.secondary:disabled { opacity: .45; }
 .inline-input input[type=range] { flex: 1; }
 .preview { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); text-align: center; }
 .preview img { max-width: 100%; max-height: 240px; display: block; margin: 0 auto; }
+/* Effects on the TX picture: a button over the preview's corner (no extra line), and its dialog. */
+#tx-preview { position: relative; }
+.fx-open { position: absolute; right: 6px; bottom: 6px; padding: 3px 10px; font-size: 13px; background: var(--panel); }
+.fx-open.on { background: var(--accent); color: #fff; }
+dialog.fx-dialog { width: min(720px, calc(100vw - 24px)); }
+#fx-form { display: flex; flex-direction: column; gap: 10px; }
+.fx-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.fx-show canvas { width: 100%; height: auto; max-height: 300px; object-fit: contain; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; display: block; }
+.fx-show p { margin: 4px 0 0; }
+.fx-controls { display: flex; flex-direction: column; gap: 6px; }
+.fx-controls output { width: 36px; text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+.fx-checks { gap: 6px 12px; }
+.fx-crop input.small { width: 52px; }
+/* The picture in the waterfall: what it will look like, stretched as a waterfall shows it. */
+.wfpic-show canvas { width: 160px; height: 64px; image-rendering: pixelated; background: #000; border: 1px solid var(--line); border-radius: 4px; flex-shrink: 0; }
+#wfpic-line { color: var(--muted); }
 .summary { font-size: 13px; margin: 0; min-height: 1.2em; }
 .pill.bad { background: transparent; }
 #tx-state.bad { color: #fff; background: var(--bad); border-color: var(--bad); font-weight: 600; }
@@ -230,6 +246,8 @@ label.inline > select, label.inline > input[type=file] { min-width: 0; flex-shri
   main { padding: 10px 8px; gap: 10px; }
   .panel { padding: 12px; }
   .grid { grid-template-columns: 1fr; }
+  .fx-body { grid-template-columns: 1fr; }
+  .fx-show canvas { max-height: 180px; }
   .form-grid { grid-template-columns: 1fr 1fr; }
   .form-grid .span3, .form-grid .span4 { grid-column: 1 / -1; }
   canvas#waterfall { height: 150px; }

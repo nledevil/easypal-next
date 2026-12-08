@@ -29,9 +29,10 @@ const START = [
 ];
 
 const EASYPAL = [
-  { sel: '#tx-file', title: 'Send a picture or file', text: 'Pick a picture: it is scaled and compressed to the target size below, and the preview shows what goes out. Any other file is sent as it is. Once you have sent some, "Sent lately" below it has them, to send again in one click.' },
+  { sel: '#tx-file', title: 'Send a picture or file', text: 'Pick a picture: it is scaled and compressed to the target size below, and the preview shows what goes out. "Effects…" on the preview adjusts brightness, contrast and colour, or turns, flips or crops it, for this picture only. Any other file is sent as it is. Once you have sent some, "Sent lately" below it has them, to send again in one click.' },
   { sel: '#transmit', title: 'Transmit', text: 'Keys the radio and sends, showing the time left. Download WAV saves the audio instead. Before the first transmission, press Tune and set the TX level (Station setup) so the radio shows little or no ALC.' },
   { sel: '#tx-settings', title: 'How it is sent', text: 'This line shows the settings; click it to change them. Mode B, 16-QAM, 2.5 kHz suits most HF paths. Mode A and 64-QAM are faster on a clean channel; mode E and 4-QAM get through bad ones. Error correction (RS1–RS4) adds airtime but rebuilds lost segments. Setups 1–3 keep three sets of these, to switch in one click.' },
+  { sel: '#wfpic-panel', title: 'Picture in the waterfall', text: 'WF pic draws a small picture, in shades of grey, on the waterfall of every station tuned to you: the picture to transmit, or another file. Choose its width, lines and time here, and tick the box to draw it before each picture you send.' },
   { sel: '#received-panel', title: 'Received', text: 'Pictures and files you receive, kept in this browser. A picture fills in while it arrives. "send again" under one puts it in the Transmit panel, to pass it on. If parts were lost, "Ask for missing parts (BSR)" under Receive asks the sender for just those.' },
   { sel: '#messages-panel', title: 'Messages', text: 'Short text messages, sent in the mode set under Transmit. EasyPal and QSSTV stations show them as text.' },
   { sel: '#forms-panel', title: 'Forms', text: 'EasyPal\'s forms (Default, ICS 213, MARS), for traffic nets and emergency work. Open the panel to fill one in.' },

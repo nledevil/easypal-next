@@ -20,6 +20,9 @@ import { showMessageSend } from './messages.js';
 import { viewForm, formSummary, showFormSend } from './forms-panel.js';
 import { fileFromReceived, useForTx, rememberSent, loadRecent } from './resend.js';
 import { initSetups } from './setups-panel.js';
+import { initEffects, txEffects } from './effects-panel.js';
+import { initWfPicture, showWfPicture, wfPictureBefore, wfPictureExtra, WF_PIC_GAP } from './wf-picture.js';
+import { joinPcm } from '../../ops.js';
 import { lampStates, showLamps } from './rx-lights.js';
 
 const TRANSMIT_TITLE = $('transmit').title;   // the page's tooltip, put back once a callsign is set
@@ -186,12 +189,13 @@ async function prepareTx() {
   if (!file || !state.ready) {
     $('tx-summary').textContent = file ? 'Waiting for the modem…' : '';
     $('tx-preview').hidden = true;
+    showWfPicture();
     return;
   }
   $('tx-summary').textContent = 'Preparing…';
   try {
     const pic = await preparePicture(file, {
-      format: settings.picFormat, maxSide: settings.picMaxSide, targetKb: settings.picTargetKb, overlay: overlay(),
+      format: settings.picFormat, maxSide: settings.picMaxSide, targetKb: settings.picTargetKb, overlay: overlay(), effects: txEffects(),
     }, encodeJp2);
     const hybrid = settings.txHybrid;
     if (hybrid && !hybridConfigured()) {
@@ -214,13 +218,14 @@ async function prepareTx() {
     if (img.src) URL.revokeObjectURL(img.src);
     if (pic.previewBlob) { img.src = URL.createObjectURL(pic.previewBlob); $('tx-preview').hidden = false; }
     else { img.removeAttribute('src'); $('tx-preview').hidden = true; }
+    $('fx-open').hidden = !pic.width;   // effects: pictures that are scaled and compressed, not files sent as they are
     const dims = pic.width ? `${pic.width}×${pic.height}, ` : '';
     $('tx-summary').innerHTML = '';
     const rs = opts.reedSolomon ? `, RS${opts.reedSolomon}` : '';
     $('tx-summary').append(`${name}: ${dims}${(pic.bytes.length / 1024).toFixed(1)} KB ${hybrid ? `by FTP to ${hybridServer().host}, ` : ''}→ `,
       Object.assign(document.createElement('b'), { textContent: fmtTime(prepared.seconds) + ' on air' }),
       hybrid ? ' for the announcement (mode E, 4-QAM)' : ` in ${modeName(opts)}${rs}`,
-      idExtras(opts.callsign));
+      wfPictureExtra(prepared), idExtras(opts.callsign));
     if (prepared.seconds > 300) {
       $('tx-summary').append(Object.assign(document.createElement('span'), {
         className: 'warn',
@@ -235,6 +240,7 @@ async function prepareTx() {
     if (seq === prepareSeq) $('tx-summary').textContent = 'Could not prepare: ' + err.message;
   }
   updateTxButtons();
+  if (seq === prepareSeq) showWfPicture();
 }
 
 // Text to draw on the picture, from the template, or null.
@@ -272,7 +278,19 @@ async function transmitPrepared() {
     if (await transmitHybrid(p)) rememberSent(p.source);
     return;
   }
-  if (await sendAudio(p)) {
+  // The picture in the waterfall first, if that is on (not for hybrid: that goes by FTP).
+  let item = p;
+  try {
+    const before = await wfPictureBefore(p);
+    if (before) {
+      const pcm = joinPcm([before, p.pcm], WF_PIC_GAP);
+      item = { ...p, pcm, seconds: pcm.length / SAMPLE_RATE };
+    }
+  } catch (err) {
+    setStatus('tx-status', `Could not draw the picture in the waterfall: ${err.message}`, 'bad');
+    return;
+  }
+  if (await sendAudio(item)) {
     rememberSent(p.source);
     // Keep it, so a BSR for it can be answered with a FIX.
     addSent({ transportId: p.transportId, name: p.name, bytes: p.bytes, opts: p.opts, time: Date.now() })
@@ -366,7 +384,7 @@ setInterval(() => {
 // ---------------------------------------------------------------- settings and frequency
 const SIGNAL_SETTINGS = ['picFormat', 'picMaxSide', 'picTargetKb', 'mode', 'qam', 'bandwidth', 'interleave', 'reedSolomon', 'callsign',
   'txHybrid', 'hybridCount', 'hybridVia', 'hybridLast', 'hybridHost', 'hybridUser', 'hybridPassword', 'hybridDir',
-  'cwId', 'cwWpm', 'wfId', 'wfText', 'overlayOn', 'overlayText', 'overlayPosition', 'overlayColor', 'overlayStyle', 'overlaySize'];
+  'cwId', 'cwWpm', 'wfId', 'wfText', 'wfPicBefore', 'wfPicWidth', 'wfPicLines', 'wfPicSeconds', 'overlayOn', 'overlayText', 'overlayPosition', 'overlayColor', 'overlayStyle', 'overlaySize'];
 onSettingsChange((changes) => {
   if ('callsign' in changes) updateTxButtons();
   if (SIGNAL_SETTINGS.some((k) => k in changes)) prepareTxSoon();
@@ -404,6 +422,8 @@ export default {
   init() {
     $('overlay-options').hidden = !settings.overlayOn;
     initSetups();
+    initEffects({ onChange: prepareTxSoon, overlay });
+    initWfPicture(() => (prepared?.width ? prepared.previewBlob : null));
     updateTxButtons();
   },
   attachInput(port) { worker.postMessage({ type: 'rxPort' }, [port]); },

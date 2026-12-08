@@ -1,6 +1,7 @@
 // Prepares a picture for transmission: scale it down and compress it to a target size.
 // EasyPal's own format is JPEG 2000, which looks much better than JPEG at the small sizes
 // that suit HF (a 640x480 picture at 8-15 KB). Other files are sent unchanged.
+import { cropRect, applyColour, orient, isPlain } from './picture-effects.js';
 
 const PICTURE = /^image\/(jpeg|png|gif|bmp|webp|avif)$/;
 
@@ -106,7 +107,39 @@ function isLight(hex) {
   return 0.299 * r + 0.587 * gr + 0.114 * b > 140;
 }
 
-// opts: { format: 'jp2'|'jpeg'|'raw', maxSide (0 = keep), targetKb, overlay? (see drawOverlay) }
+// The picture as it will be sent, on a canvas: cropped, scaled so its longer side is at most
+// maxSide (0: keep), effects and colour adjustment applied (picture-effects.js), then the text.
+// Also draws the effects dialog's live preview (with a small maxSide).
+//   source: an ImageBitmap (or anything drawImage takes, with width and height)
+//   opts: { maxSide, effects?, overlay? }   -> OffscreenCanvas
+export function renderPicture(source, { maxSide = 0, effects = null, overlay = null } = {}) {
+  const src = effects ? cropRect(source.width, source.height, effects.crop) : { x: 0, y: 0, width: source.width, height: source.height };
+  const scale = maxSide > 0 ? Math.min(1, maxSide / Math.max(src.width, src.height)) : 1;
+  let width = Math.max(1, Math.round(src.width * scale));
+  let height = Math.max(1, Math.round(src.height * scale));
+  let canvas = new OffscreenCanvas(width, height);
+  let g = canvas.getContext('2d');
+  g.fillStyle = '#fff';   // transparent PNGs: flatten onto white
+  g.fillRect(0, 0, width, height);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(source, src.x, src.y, src.width, src.height, 0, 0, width, height);
+  if (effects && !isPlain(effects)) {
+    const img = g.getImageData(0, 0, width, height);
+    applyColour(img.data, effects);
+    const o = orient(img.data, width, height, effects);
+    if (o.width !== width) {
+      ({ width, height } = o);
+      canvas = new OffscreenCanvas(width, height);
+      g = canvas.getContext('2d');
+    }
+    g.putImageData(new ImageData(o.data, width, height), 0, 0);
+  }
+  drawOverlay(g, width, height, overlay);
+  return canvas;
+}
+
+// opts: { format: 'jp2'|'jpeg'|'raw', maxSide (0 = keep), targetKb, overlay? (see drawOverlay),
+//         effects? (picture-effects.js; null: none) }
 // encodeJp2(rgba, w, h, maxBytes) -> Promise<Uint8Array>
 // Returns { bytes: Uint8Array, name, width, height, previewBlob }
 export async function preparePicture(file, opts, encodeJp2) {
@@ -117,17 +150,10 @@ export async function preparePicture(file, opts, encodeJp2) {
   }
 
   const bmp = await createImageBitmap(file);
-  const scale = opts.maxSide > 0 ? Math.min(1, opts.maxSide / Math.max(bmp.width, bmp.height)) : 1;
-  const width = Math.max(1, Math.round(bmp.width * scale));
-  const height = Math.max(1, Math.round(bmp.height * scale));
-  const canvas = new OffscreenCanvas(width, height);
-  const g = canvas.getContext('2d');
-  g.fillStyle = '#fff';   // transparent PNGs: flatten onto white
-  g.fillRect(0, 0, width, height);
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(bmp, 0, 0, width, height);
+  const canvas = renderPicture(bmp, opts);
   bmp.close();
-  drawOverlay(g, width, height, opts.overlay);
+  const { width, height } = canvas;
+  const g = canvas.getContext('2d');
   const maxBytes = Math.max(1, opts.targetKb) * 1024;
 
   if (opts.format === 'jp2') {

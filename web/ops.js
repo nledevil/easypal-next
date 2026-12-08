@@ -221,7 +221,9 @@ export function spectrumFloorDb(spectrumDb, hzPerBin, loHz = 300, hiHz = 2700, p
 // are moments in time. Waterfalls put the newest line on top, so the bottom row goes out first
 // and the picture reads upright once it has scrolled in.
 //   bitmap: { width, height, data: Float32Array (row-major, 0..1) }
-export function waterfallPcm(bitmap, { loHz = 600, hiHz = 2400, rowSeconds = 0.12, sampleRate = SAMPLE_RATE, rms = DRM_RMS } = {}) {
+//   noClip: scale down further if need be so no peak is clipped (a picture: many columns at
+//   different levels can peak higher than Schroeder phases allow for; clipping would splatter).
+export function waterfallPcm(bitmap, { loHz = 600, hiHz = 2400, rowSeconds = 0.12, sampleRate = SAMPLE_RATE, rms = DRM_RMS, noClip = false } = {}) {
   const { width, height, data } = bitmap;
   const n = Math.round(rowSeconds * sampleRate);
   const fade = Math.round(Math.min(0.02, rowSeconds / 4) * sampleRate);   // crossfade between rows
@@ -241,15 +243,20 @@ export function waterfallPcm(bitmap, { loHz = 600, hiHz = 2400, rowSeconds = 0.1
       const ap = level(prev, x), an = level(next, x);
       if (!a && !ap && !an) continue;
       const w = (2 * Math.PI * freq[x]) / sampleRate;
+      // The tone's phase runs on from sample 0 (so it is continuous across rows), stepped with a
+      // rotating phasor instead of a sine per sample.
+      const t0 = r * n, cw = Math.cos(w), sw = Math.sin(w);
+      let sn = Math.sin(w * t0 + phase0[x]), cs = Math.cos(w * t0 + phase0[x]);
       for (let i = 0; i < n; i++) {
         // Amplitude eases from the previous row's level into this one's over `fade` samples,
         // so a pixel switching on or off makes no click.
         let amp = a;
         if (i < fade) amp = ap + (a - ap) * (0.5 - 0.5 * Math.cos((Math.PI * i) / fade));
         else if (i >= n - fade && next < 0) amp = a * (0.5 + 0.5 * Math.cos((Math.PI * (i - (n - fade))) / fade));
-        if (!amp) continue;
-        const t = r * n + i;
-        out[t] += amp * Math.sin(w * t + phase0[x]);
+        out[t0 + i] += amp * sn;
+        const s2 = sn * cw + cs * sw;
+        cs = cs * cw - sn * sw;
+        sn = s2;
       }
     }
   }
@@ -257,8 +264,68 @@ export function waterfallPcm(bitmap, { loHz = 600, hiHz = 2400, rowSeconds = 0.1
   let sum = 0;
   for (const v of out) sum += v * v;
   const now = Math.sqrt(sum / out.length) || 1;
-  const k = rms / now;
+  let k = rms / now;
+  if (noClip) {
+    let peak = 0;
+    for (const v of out) if (Math.abs(v) > peak) peak = Math.abs(v);
+    if (peak * k > 1) k = 1 / peak;
+  }
   const pcm = new Int16Array(out.length);
   for (let i = 0; i < out.length; i++) pcm[i] = Math.max(-32767, Math.min(32767, Math.round(out[i] * k * 32767)));
   return pcm;
+}
+
+// ---------------------------------------------------------------- a picture in the waterfall
+// EasyPal's "Show Pic in Waterfall": a small picture drawn on the waterfall with waterfallPcm,
+// grey levels from its brightness. Waterfalls show levels in dB, so brightness maps to dB: white
+// is full level, each step darker is a fixed number of dB down (rangeDb across the scale), and
+// black is off.
+
+// RGBA (opaque) -> a cols x rows grid of brightness 0..1, each cell the average of the pixels it
+// covers (at least the nearest one). -> { width: cols, height: rows, data: Float32Array }
+export function pictureGrid(rgba, width, height, cols, rows) {
+  const data = new Float32Array(cols * rows);
+  for (let r = 0; r < rows; r++) {
+    const y0 = Math.floor((r * height) / rows), y1 = Math.max(y0 + 1, Math.floor(((r + 1) * height) / rows));
+    for (let c = 0; c < cols; c++) {
+      const x0 = Math.floor((c * width) / cols), x1 = Math.max(x0 + 1, Math.floor(((c + 1) * width) / cols));
+      let sum = 0;
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = (y * width + x) * 4;
+          sum += 0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2];
+        }
+      }
+      data[r * cols + c] = sum / ((y1 - y0) * (x1 - x0) * 255);
+    }
+  }
+  return { width: cols, height: rows, data };
+}
+
+// Brightness 0..1 -> amplitude: 1 at white, rangeDb down just above black, 0 for black.
+export const WF_PIC_RANGE_DB = 30;
+export function wfLevel(b, rangeDb = WF_PIC_RANGE_DB) {
+  return b < 1 / 32 ? 0 : 10 ** (((Math.min(1, b) - 1) * rangeDb) / 20);
+}
+
+// Where the picture goes: widthHz centred on centreHz, a column each 20 Hz or so (8 to 126
+// columns), lines rows over seconds. -> { cols, loHz, hiHz, rowSeconds }
+// Why 20 Hz: a waterfall whose bins are wider than the spacing (ours: an 8192-point Blackman
+// window at 48 kHz, a main lobe about 35 Hz wide) mixes neighbouring columns, and they beat at
+// the spacing: 10 Hz columns draw dark stripes every 0.1 s through the picture. At 20 Hz they
+// stay apart on ours; fldigi and WSJT-X, with bins of 1-3 Hz, show each column as its own line.
+export const WF_PIC_COL_HZ = 20;
+export function wfPicturePlan({ widthHz = 1000, lines = 32, seconds = 3, centreHz = 1500 } = {}) {
+  const w = Math.max(100, Math.min(2800, widthHz));
+  const cols = Math.max(8, Math.min(126, Math.round(w / WF_PIC_COL_HZ) + 1));
+  const lo = Math.max(100, centreHz - w / 2);
+  return { cols, loHz: lo, hiHz: lo + w, rowSeconds: seconds / lines };
+}
+
+// The whole thing: RGBA picture -> Int16 audio at the HamDRM average level, no peak clipped.
+export function waterfallPicturePcm(rgba, width, height, { widthHz, lines, seconds, centreHz, rangeDb } = {}) {
+  const plan = wfPicturePlan({ widthHz, lines, seconds, centreHz });
+  const grid = pictureGrid(rgba, width, height, plan.cols, Math.max(1, Math.round(lines || 32)));
+  grid.data = grid.data.map((b) => wfLevel(b, rangeDb));
+  return waterfallPcm(grid, { loHz: plan.loHz, hiHz: plan.hiHz, rowSeconds: plan.rowSeconds, noClip: true });
 }

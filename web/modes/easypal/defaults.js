@@ -23,6 +23,11 @@ addDefaults({
   overlayColor: '#ffffff',
   overlayStyle: 'band',        // band (dark strip behind the text) | outline
   overlaySize: 8,              // text height, % of the picture height
+  // A picture in the waterfall (EasyPal's "Show Pic in Waterfall" and "Send in WFall as picture").
+  wfPicWidth: 1000,       // Hz, centred on 1500 Hz
+  wfPicLines: 32,
+  wfPicSeconds: 3,        // 3 s fits EasyPal Next's own waterfall; fldigi and WSJT-X scroll slower
+  wfPicBefore: false,     // draw the TX picture in the waterfall before sending it
   picFormat: 'jp2',       // jp2 | jpeg | raw
   picMaxSide: 640,
   picTargetKb: 15,

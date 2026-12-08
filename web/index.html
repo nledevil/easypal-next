@@ -296,7 +296,7 @@
       <h2>Transmit</h2>
       <label title="A picture (scaled and compressed to fit) or any file (sent as it is)">Picture or file <input id="tx-file" type="file"></label>
       <div id="tx-recent" class="recent" hidden><span class="hint">Sent lately:</span></div>
-      <div id="tx-preview" class="preview" hidden><img alt="Picture as it will be sent"></div>
+      <div id="tx-preview" class="preview" hidden><img alt="Picture as it will be sent"><button type="button" id="fx-open" class="secondary small fx-open" title="Brightness, contrast, colour, greyscale, invert, rotate, flip and crop (EasyPal&#x27;s Color Adjust and Effects), applied before the picture is compressed">Effects…</button></div>
       <p id="tx-summary" class="summary"></p>
       <div class="row">
         <button title="Key the radio and send the picture or file in the mode set below" id="transmit" disabled>Transmit</button>
@@ -306,6 +306,7 @@
           <button id="tune" class="secondary needs-tx" title="A steady 1500 Hz tone at the average power of a picture, to set the TX level">Tune</button>
           <button id="cw-id" class="secondary needs-tx" title="Send DE and your callsign in Morse">ID</button>
           <button id="wf-send" class="secondary needs-tx" title="Draw the waterfall text on every waterfall tuned to you">WF text</button>
+          <button id="wfpic-send" class="secondary needs-tx" title="Draw a picture on every waterfall tuned to you (EasyPal&#x27;s Show Pic in Waterfall); choose it under &quot;Picture in the waterfall&quot;">WF pic</button>
         </span>
       </div>
       <div class="row">
@@ -384,6 +385,31 @@
         </label>
         <label title="Text colour">Colour <input type="color" data-setting="overlayColor"></label>
       </div>
+      <details id="wfpic-panel" class="more">
+        <summary>Picture in the waterfall <span id="wfpic-line"></span></summary>
+        <div class="grid">
+          <label title="The picture drawn by WF pic: the one under Transmit, as it will be sent (effects and text included), or another picture file">Picture
+            <select id="wfpic-source"><option value="tx">the picture to transmit</option><option value="file">a picture file…</option></select>
+          </label>
+          <label id="wfpic-file-row" title="A picture to draw in the waterfall" hidden>File <input id="wfpic-file" type="file" accept="image/*"></label>
+          <label title="How wide the picture is in the waterfall, centred on 1500 Hz: a column each 20 Hz">Width
+            <select data-setting="wfPicWidth" data-number>
+              <option value="300">300 Hz</option><option value="500">500 Hz</option><option value="800">800 Hz</option><option value="1000">1000 Hz</option>
+              <option value="1500">1500 Hz</option><option value="2000">2000 Hz</option><option value="2500">2500 Hz</option>
+            </select>
+          </label>
+          <label title="How many lines the picture is cut into, top to bottom">Lines
+            <select data-setting="wfPicLines" data-number><option value="24">24</option><option value="32">32</option><option value="48">48</option><option value="64">64</option></select>
+          </label>
+          <label title="How long it takes. Waterfalls scroll at different speeds: 3 s fits EasyPal Next&#x27;s waterfall; fldigi and WSJT-X scroll slower, so the picture looks less squashed there at 10 or 20 s">Time
+            <select data-setting="wfPicSeconds" data-number>
+              <option value="3">3 s (EasyPal Next)</option><option value="6">6 s</option><option value="10">10 s (fldigi)</option><option value="20">20 s (WSJT-X)</option>
+            </select>
+          </label>
+        </div>
+        <div class="row wfpic-show"><canvas id="wfpic-preview" width="51" height="32" aria-label="The picture as it will be drawn in the waterfall"></canvas><span id="wfpic-summary" class="hint grow"></span></div>
+        <label title="Draw the picture in the waterfall, then send it as a HamDRM picture half a second later (not hybrid)" class="inline"><input type="checkbox" data-setting="wfPicBefore"> Draw the picture in the waterfall before sending it</label>
+      </details>
       <label title="Upload the picture to an FTP server and send only a short announcement; stations fetch it from the server. Set the server in Station setup." class="inline"><input type="checkbox" id="tx-hybrid" data-setting="txHybrid"> Hybrid: upload the picture to the FTP server and send only where to fetch it</label>
       <label title="Use your own server, or the one the last hybrid picture you received came from (EasyPal&#x27;s &quot;TX with received server&quot;)" id="hybrid-via-row" class="inline indent" hidden>Upload to
         <select id="hybrid-via" data-setting="hybridVia">
@@ -537,6 +563,44 @@
         <span id="hybrid-status" class="status"></span>
       </div>
       </div>
+  </dialog>
+
+  <dialog id="fx-dialog" class="setup fx-dialog" aria-labelledby="fx-title">
+    <form method="dialog" id="fx-form">
+      <div class="row setup-head"><h2 id="fx-title">Picture effects</h2><span class="hint grow">Applied to the picture under Transmit before it is compressed, for this picture only</span></div>
+      <div class="fx-body">
+        <div class="fx-show"><canvas id="fx-preview" width="320" height="240" aria-label="The picture with these effects"></canvas><p id="fx-note" class="hint"></p></div>
+        <div class="fx-controls">
+          <label title="Lighter or darker">Brightness <span class="inline-input"><input type="range" min="-100" max="100" step="1" data-fx="brightness"><output data-fx-out="brightness"></output></span></label>
+          <label title="More or less difference between light and dark">Contrast <span class="inline-input"><input type="range" min="-100" max="100" step="1" data-fx="contrast"><output data-fx-out="contrast"></output></span></label>
+          <label title="Stronger or paler colours">Saturation <span class="inline-input"><input type="range" min="-100" max="100" step="1" data-fx="saturation"><output data-fx-out="saturation"></output></span></label>
+          <label title="Above 1 lightens the mid-tones, below 1 darkens them; black and white stay">Gamma <span class="inline-input"><input type="range" min="0.3" max="3" step="0.05" data-fx="gamma"><output data-fx-out="gamma"></output></span></label>
+          <label title="Colour balance: more or less red">Red <span class="inline-input"><input type="range" min="-100" max="100" step="1" data-fx="red"><output data-fx-out="red"></output></span></label>
+          <label title="Colour balance: more or less green">Green <span class="inline-input"><input type="range" min="-100" max="100" step="1" data-fx="green"><output data-fx-out="green"></output></span></label>
+          <label title="Colour balance: more or less blue">Blue <span class="inline-input"><input type="range" min="-100" max="100" step="1" data-fx="blue"><output data-fx-out="blue"></output></span></label>
+          <div class="row fx-checks">
+            <label class="inline" title="Black and white"><input type="checkbox" data-fx="grey"> Greyscale</label>
+            <label class="inline" title="A negative"><input type="checkbox" data-fx="invert"> Invert</label>
+            <label class="inline" title="Mirror left to right"><input type="checkbox" data-fx="flipH"> Mirror</label>
+            <label class="inline" title="Upside down"><input type="checkbox" data-fx="flipV"> Flip</label>
+          </div>
+          <div class="row fx-checks">
+            <span class="hint">Turn</span>
+            <button type="button" class="secondary small" id="fx-left" title="Turn a quarter to the left">⟲ Left</button>
+            <button type="button" class="secondary small" id="fx-right" title="Turn a quarter to the right">⟳ Right</button>
+          </div>
+          <div class="row fx-checks fx-crop" title="Take this much off each side, in % of the picture">
+            <span class="hint">Crop %</span>
+            <label class="inline">Left <input type="number" min="0" max="45" step="1" class="small" data-fx="crop.left"></label>
+            <label class="inline">Top <input type="number" min="0" max="45" step="1" class="small" data-fx="crop.top"></label>
+            <label class="inline">Right <input type="number" min="0" max="45" step="1" class="small" data-fx="crop.right"></label>
+            <label class="inline">Bottom <input type="number" min="0" max="45" step="1" class="small" data-fx="crop.bottom"></label>
+          </div>
+        </div>
+      </div>
+      <div class="row"><button type="button" id="fx-reset" class="secondary" title="Back to the picture as it was">Reset</button><span class="grow"></span>
+        <button value="ok" id="fx-done" title="Close; the picture under Transmit has these effects">Done</button></div>
+    </form>
   </dialog>
 
   <dialog id="log-qso" class="setup log-qso" aria-labelledby="log-qso-title">

@@ -9,12 +9,12 @@ const FILES = [
   './', 'index.html', 'about.html', 'guide.html', 'style.css', 'manifest.webmanifest',
   // the shell
   'app.js', 'ui.js', 'tour.js', 'audio.js', 'transmit.js', 'log.js', 'gallery.js', 'station.js', 'capture-worklet.js',
-  'cat.js', 'forms.js', 'log-format.js', 'ops.js', 'picture.js', 'ptt.js', 'settings.js', 'store.js',
+  'cat.js', 'forms.js', 'log-format.js', 'ops.js', 'picture.js', 'picture-effects.js', 'ptt.js', 'settings.js', 'store.js',
   // the EasyPal mode
   'modes/easypal/index.js', 'modes/easypal/defaults.js', 'modes/easypal/modem.js', 'modes/easypal/hybrid.js',
   'modes/easypal/bsr.js', 'modes/easypal/fix-mode.js', 'modes/easypal/hybrid-format.js', 'modes/easypal/resend.js',
   'modes/easypal/messages.js', 'modes/easypal/messages-format.js', 'modes/easypal/forms-panel.js',
-  'modes/easypal/setups.js', 'modes/easypal/setups-panel.js',
+  'modes/easypal/setups.js', 'modes/easypal/setups-panel.js', 'modes/easypal/effects-panel.js', 'modes/easypal/wf-picture.js',
   'modes/easypal/hamdrm-worker.js', 'modes/easypal/rx-recorder.js', 'modes/easypal/rx-lights.js', 'wasm/hamdrm.mjs', 'wasm/hamdrm.wasm',
   'modes/ft8/index.js', 'modes/ft8/defaults.js', 'modes/ft8/slots.js', 'modes/ft8/qso.js', 'modes/ft8/signal.js', 'modes/ft8/worked.js', 'modes/ft8/conversation.js',
   'modes/ft8/logentry.js', 'modes/ft8/log-dialog.js', 'modes/ft8/freetext.js', 'modes/ft8/ft8-worker.js', 'modes/ft8/vendor/ft8ts.js',
