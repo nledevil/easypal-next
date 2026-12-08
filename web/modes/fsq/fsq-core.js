@@ -15,6 +15,7 @@
 // particular just prints. fldigi's parser (fsq.cxx's parse_rx_text) runs in the wasm; this file
 // decides what to do with what it says.
 import { modeOf } from './fsq-modes.js';
+import { PictureFeed } from '../keyboard/pictures-core.js';
 
 export * from './fsq-modes.js';
 
@@ -27,6 +28,7 @@ export class FsqModem {
     this.m = m;
     this.r = new m.Fsq();
     this.cfg = { submode: 'fsq-4.5', squelch: true, squelchLevel: 20, myCall: '', myQth: '', lowercase: false, freqLock: true };
+    this.pics = new PictureFeed(this.r);
     this.configure({});
   }
 
@@ -60,11 +62,32 @@ export class FsqModem {
 
   // 48 kHz audio in; out: the text decoded (FSQ: everything heard, as fldigi's monitor pane),
   // what fldigi's FSQCALL parser said meanwhile (events: dir, heard, reply, delayed; see
-  // fsq_core.h), the '#' messages it saved (files: [{ name, text }]), and the receiver's state.
+  // fsq_core.h), the '#' messages it saved (files: [{ name, text }]), the receiver's state, and
+  // pic: what came of a picture being received (PictureFeed's update,
+  // ../keyboard/pictures-core.js), or null.
   push(samples) {
     const text = this.r.push(samples);
-    return { text, events: this.r.events(), files: this.r.files(), ...this.stats() };
+    return { text, events: this.r.events(), files: this.r.files(), ...this.stats(), pic: this.pics.update() };
   }
+
+  // A picture over, as fldigi's Xmt button sends it: rgb (three bytes a pixel) at one of fldigi's
+  // sizes for the mode (pictureSizes()), colour or grey, on hz; FSQ's is for `to` (a call, or
+  // allcall). avatar (IFKP): our 59 x 74 avatar after "pic%A". pictureStart returns its length
+  // at 48 kHz (0: not a size or colour fldigi sends in the mode); picturePull(max) its next piece,
+  // Int16Array at 48 kHz, empty at the end; pictureEnd drops it.
+  pictureStart({ rgb, w, h, color = true, hz = 1500, to = 'allcall', avatar = false }) {
+    if (avatar) return w === 59 && h === 74 ? this.r.avatarStart(rgb, hz) : 0;
+    return this.r.pictureStart(rgb, w, h, !!color, hz, String(to || 'allcall'));
+  }
+  picturePull(max) { return toPcm(this.r.picturePull(max)); }
+  pictureEnd() { this.r.pictureEnd(); }
+
+  // fldigi's heard list (FSQ's, or IFKP's), as its '$' answer lists it: ["k1abc,12:34,-5 db", …],
+  // newest first. clearHeard() empties both; setClock(seconds since 1970) fixes the clock fldigi
+  // reads (0: the real one), for tests.
+  heardList(ifkp = false) { return Array.from(this.r.heard(!!ifkp)); }
+  clearHeard() { this.r.clearHeard(); }
+  setClock(seconds) { this.r.setClock(seconds || 0); }
 
   // Forget what was heard (after our own transmission).
   reset() { this.r.reset(); }

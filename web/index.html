@@ -330,6 +330,7 @@
         <span class="meter" title="Signal metric, 0 to 100: fldigi's measure of the signal over the noise, which the squelch compares">Signal <meter id="fsq-level" class="fsq-level" min="0" max="100" low="30" high="50" optimum="100" value="0"></meter></span>
         <span class="meter" title="Signal to noise, fldigi's estimate">s/n <b id="fsq-snr">–</b> dB</span>
         <label class="inline" id="fsq-auto-label" title="FSQCALL: answer a station that asks your S/N (?) or your QTH (@, your grid square), and acknowledge a message it sends you to save (#), by yourself, as fldigi does. Off (the default), you see what fldigi would answer and nothing is sent. Other queries are never answered by the page."><input type="checkbox" data-setting="fsqAutoReply"> Answer ? @ #</label>
+        <label class="inline" id="fsq-heard-answer-label" title="FSQCALL: answer a station that asks who you have heard ($) with your heard list (each station, the time last heard and its S/N), by yourself, as fldigi does. Off (the default), you see what fldigi would answer and nothing is sent."><input type="checkbox" data-setting="fsqAnswerHeard" aria-label="Answer $ (heard list)"> $</label>
         <label class="inline" id="fsq-lower-label" title="Send your call in lower case and answer to it only in lower case (fldigi's option, off by default). FSQ matches calls exactly: stations must address you as you send your call."><input type="checkbox" data-setting="fsqLowercase"> Lower-case call</label>
       </div>
       <div id="fsq-side" class="fsq-side" hidden>
@@ -339,7 +340,9 @@
         <div id="fsq-ask" class="row"><span class="hint">Ask the Call box:</span>
           <button type="button" class="secondary small-btn" data-trigger="?" title="Put &quot;call?&quot; in the TX box: asks the station for your S/N">S/N ?</button>
           <button type="button" class="secondary small-btn" data-trigger="@" title="Put &quot;call@&quot; in the TX box: asks the station where it is">QTH @</button>
-          <button type="button" class="secondary small-btn" data-trigger="#" title="Put &quot;call#&quot; in the TX box: what you type after it is saved to a file at the station (fldigi: call#[name] text saves as name.txt)">Save #</button></div>
+          <button type="button" class="secondary small-btn" data-trigger="#" title="Put &quot;call#&quot; in the TX box: what you type after it is saved to a file at the station (fldigi: call#[name] text saves as name.txt)">Save #</button>
+          <button type="button" class="secondary small-btn" data-trigger="$" title="Put &quot;call$&quot; in the TX box: asks the station who it has heard">Heard $</button></div>
+        <div id="fsq-sounder-row" class="row"><label class="inline" title="fldigi's FSQ sounder: a short over now and then (your call, nothing else) so that other stations hear you and put you in their heard lists. It waits for a clear channel; Stop turns it off. Off each time the page opens.">Sounder <select id="fsq-sounder"><option value="0">off</option><option value="60">every minute</option><option value="600">every 10 minutes</option><option value="1800">every 30 minutes</option><option value="3600">every hour</option></select></label> <span id="fsq-sounder-note" class="hint"></span></div>
         <p id="fsq-files" class="hint fsq-files" hidden>Saved messages (#): <span id="fsq-file-list"></span></p>
       </div>
     </section>

@@ -81,6 +81,40 @@ public:
 	std::vector<float> txAdd(const std::string &bytes, size_t minSamples, bool finish, std::vector<long> *starts);
 	void txEnd();
 
+	// ------------------------------------------------------------ pictures (fldigi's FSQ and IFKP pictures)
+	// Received: FSQ, a '%' message for us or allcall ("k1abc% L"; S, L, V, P, M colour at fldigi's
+	// sizes 160x120, 320x240, 640x480, 240x300, 120x150; F, p, m grey 640x480, 240x300, 120x150);
+	// IFKP, "pic%" and a letter in the text (T, S, L, V, P, M colour, 59x74 to 640x480; the lower
+	// case and F grey; A the other station's avatar, 59x74 colour) puts fldigi's receiver into
+	// picture mode for the picture that follows, into its picture window (the shim's buffer).
+	// serial: pictures started; active: being received; done: received to its end; cut: the
+	// receiver was reset first; rows: rows with any pixel set (the last may be partly set).
+	// pictureRows(from): the RGB bytes of rows from..rows-1.
+	struct Picture { int serial; bool active, done, cut, color, avatar; int w, h, rows; };
+	Picture picture() const;
+	std::string pictureRows(int from) const;
+	// Sending, as fldigi's Xmt buttons do: FSQ sends the over "to% X" (to: the call it is for, or
+	// allcall) at 3 baud whatever the speed (fsq.cxx: "must use 3 baud symlen for image xfrs"),
+	// then the picture; IFKP sends " pic%X", a null, its sync tone and the picture. rgb: w x h
+	// pixels, three bytes each; color or grey. Returns the over's length at 48 kHz, 0 if fldigi
+	// doesn't offer that size and colour in the mode (FSQ: no 59x74, and 160x120 and 320x240 in
+	// colour only). picturePull: its next piece at 48 kHz, at most max samples; empty at the end.
+	size_t pictureStart(const uint8_t *rgb, int w, int h, bool color, double hz, const std::string &to = "allcall");
+	// IFKP: our avatar (59x74 colour) after "pic%A", as fldigi's avatar box sends it; 0 in FSQ.
+	size_t avatarStart(const uint8_t *rgb, double hz);
+	std::vector<float> picturePull(size_t max);
+	void pictureEnd();
+
+	// ------------------------------------------------------------ fldigi's heard lists
+	// FSQ's and IFKP's, as fldigi's main window keeps them (fl_digi.cxx's add_to_heard_list): each
+	// station once, newest first, "call,HH:MM,-5 db" (UTC). fsq.cxx's '$' answer is "call Heard:"
+	// and FSQ's list as heard_list() gives it. clearHeard(): fldigi's clear_heard_list(), both.
+	std::vector<std::string> heard(bool ifkp) const;
+	void clearHeard();
+	// The clock fldigi's heard list and file names read: 0 for the real one, or a fixed time
+	// (seconds since 1970, UTC), for tests.
+	void setClock(double unixSeconds);
+
 	struct Tx;
 private:
 	FsqConfig cfg_;
@@ -90,6 +124,11 @@ private:
 	std::vector<double> buf_;
 	std::unique_ptr<Tx> tx_;
 	std::vector<shim::Event> events_;
+	std::unique_ptr<Tx> picTx_;        // a picture being sent
+	std::vector<float> picOut_;        // its over at the modem's rate
+	size_t picPos_ = 0;                // put out so far
+	bool picTail_ = false;             // the resampler's tail put out
+	size_t imageOver(const uint8_t *rgb, int w, int h, bool color, bool avatar, double hz, const std::string &to);
 	void applySettings();
 	void makeReceiver(double hz);
 };

@@ -10,9 +10,15 @@
 //   speeds           MFSK's speeds (pictures-core.js MFSK_SPEEDS), or none
 //   airtime({ w, h, color, spp })   seconds on the air
 //   hz()             the audio frequency to send on; tuning() the RSID's (as the panel's)
-//   avatars          THOR: fldigi's avatars (59 x 74, "pic%A"): ours set and sent from the Picture
-//                    row (a button, as fldigi's avatar box on a right click), theirs kept by call
-//                    (pictures-core.js AvatarStore) and shown beside the Call box, as fldigi does
+//   avatars          THOR, IFKP: fldigi's avatars (59 x 74, "pic%A"): ours set and sent from the
+//                    Picture row (a button, as fldigi's avatar box on a right click), theirs kept by
+//                    call (pictures-core.js AvatarStore) and shown beside the Call box, as fldigi
+//                    does; avatarOk(), if given, whether the submode has them (FSQ's tab: IFKP only)
+//   sizes()          the sizes fldigi sends in the submode, [{ w, h, colour, grey }] (default: all
+//                    of PICTURE_SIZES, either way)
+//   to()             FSQ: the call a picture is for (sent in its header), shown in the note
+//   sender()         the call a picture came from, if the mode knows it (FSQ: the over's header);
+//                    else the call after "de" in the text heard, else the Call box's
 // Returns { heard(text), show(pic), refresh(), stop() }: the text heard (for the sender's call), a
 // picture's new rows from the worker (PictureFeed), the submode changed, and the mode left.
 import { currentFrequency } from '../../ptt.js';
@@ -85,7 +91,7 @@ export function keyboardPictures(kb, spec) {
     rx.saved = true;
     const r = rx;
     if (!pic.rows) { setText(r.caption, [...what(pic, r.avatar), ': cut short before any of it came']); return; }
-    const call = senderCall(heardText, kb.callIn());
+    const call = spec.sender?.() || senderCall(heardText, kb.callIn());
     // Phrases, one text node each (setText), as several are optional.
     const part = pic.done ? '' : `, cut short at ${pic.rows} of ${pic.h} lines`;   // also the log's note
     const head = captionHead(pic, r.avatar, call);
@@ -122,8 +128,25 @@ export function keyboardPictures(kb, spec) {
   const preview = row.querySelector('canvas');
   const note = row.querySelector('.hint');
   const [sendBtn, closeBtn] = row.querySelectorAll('button');
-  for (const s of PICTURE_SIZES) sizeSel.add(new Option(sizeLabel(s), `${s.w}x${s.h}`));
-  sizeSel.value = '120x150';
+  // The sizes the submode sends (filled again when it changes), and which colours each has.
+  const sizes = () => spec.sizes?.() || PICTURE_SIZES.map((p) => ({ ...p, colour: true, grey: true }));
+  let sizesKey = '';
+  function fillSizes() {
+    const list = sizes();
+    const key = list.map((p) => `${p.w}x${p.h}`).join();
+    if (key !== sizesKey) {
+      sizesKey = key;
+      const was = sizeSel.value || '120x150';
+      sizeSel.textContent = '';
+      for (const p of list) sizeSel.add(new Option(sizeLabel(p), `${p.w}x${p.h}`));
+      sizeSel.value = list.some((p) => `${p.w}x${p.h}` === was) ? was : list.some((p) => p.w === 120 && p.h === 150) ? '120x150' : `${list[0].w}x${list[0].h}`;
+    }
+    const p = list.find((q) => `${q.w}x${q.h}` === sizeSel.value) || list[0];
+    colorSel.options[0].disabled = !p.colour;
+    colorSel.options[1].disabled = !p.grey;
+    if (colorSel.selectedOptions[0]?.disabled) colorSel.value = p.colour ? '1' : '0';
+  }
+  fillSizes();
   for (const s of spec.speeds || []) speedSel.add(new Option(s.label, s.spp));
   speedSel.hidden = !spec.speeds;
   let bitmap = null, sourceName = '';
@@ -154,6 +177,8 @@ export function keyboardPictures(kb, spec) {
     ctx.putImageData(img, 0, 0);
   }
   function refresh() {
+    fillSizes();
+    draw();
     const can = spec.canSend();
     const c = choice();
     if (!can) note.textContent = spec.whyNot();
@@ -162,6 +187,8 @@ export function keyboardPictures(kb, spec) {
       const s = spec.airtime(c);
       const size = sizeLabel(c), secs = fmtTime(Math.round(s));
       note.textContent = c.color ? `${size}: about ${secs} in ${spec.label()}` : `${size} grey: about ${secs} in ${spec.label()}`;
+      const to = spec.to?.();
+      if (to) note.textContent += to === 'allcall' ? ' To allcall (put a call in the Call box to send it to one station).' : ` To ${to}.`;
     }
     showState();
   }
@@ -184,10 +211,11 @@ export function keyboardPictures(kb, spec) {
       kb.setTxStatus(`${f.name}: not a picture this browser can read.`, 'bad');
     }
   }
-  open.onclick = () => { row.hidden = !row.hidden; if (mine) mine.row.hidden = row.hidden; if (!row.hidden) refresh(); };
+  const avatarOk = () => !spec.avatarOk || spec.avatarOk();
+  open.onclick = () => { row.hidden = !row.hidden; if (mine) mine.row.hidden = row.hidden || !avatarOk(); if (!row.hidden) refresh(); };
   closeBtn.onclick = () => { row.hidden = true; if (mine) mine.row.hidden = true; };
   file.onchange = () => { if (file.files[0]) useFile(file.files[0]); };
-  for (const s of [sizeSel, colorSel, speedSel]) s.onchange = () => { draw(); refresh(); };
+  for (const s of [sizeSel, colorSel, speedSel]) s.onchange = () => refresh();
   sendBtn.onclick = () => sendPicture();
   onTxChange(showState);
 
@@ -271,7 +299,7 @@ export function keyboardPictures(kb, spec) {
       <input type="file" accept="image/*" aria-label="My avatar" title="A picture of you or your station: cropped to fldigi's avatar size, 59×74, and kept in this browser">
       <button type="button" class="secondary" title="Forget your avatar">Clear</button>
       <span class="hint grow"></span>
-      <button type="button" class="needs-tx" title="Send your avatar now, as fldigi does from its avatar box: THOR stations show it beside your call">Send avatar</button>`;
+      <button type="button" class="needs-tx" title="Send your avatar now, as fldigi does from its avatar box: the other station's fldigi shows it beside your call">Send avatar</button>`;
     const [clear, send] = r.querySelectorAll('button');
     mine = { row: r, canvas: r.querySelector('canvas'), note: r.querySelector('.hint'), send, file: r.querySelector('input') };
     mine.file.onchange = async () => {
@@ -294,6 +322,8 @@ export function keyboardPictures(kb, spec) {
   }
   function showMine() {
     if (!mine) return;
+    if (!avatarOk()) { mine.row.hidden = true; return; }
+    if (!row.hidden) mine.row.hidden = false;
     const ctx = mine.canvas.getContext('2d');
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, AVATAR_SIZE.w, AVATAR_SIZE.h);
@@ -340,7 +370,7 @@ export function keyboardPictures(kb, spec) {
     showState();
     let ok = false, total = 0;
     try {
-      total = await kb.worker.request({ type: 'picTx', rgb, w: c.w, h: c.h, color: c.color, spp: c.spp, hz: spec.hz(), avatar: !!c.avatar }, [rgb.buffer]);
+      total = await kb.worker.request({ type: 'picTx', rgb, w: c.w, h: c.h, color: c.color, spp: c.spp, hz: spec.hz(), avatar: !!c.avatar, to: spec.to?.() }, [rgb.buffer]);
       if (!total) throw new Error(`${mode} does not send a ${sizeLabel(c)} picture.`);
       const pull = async () => (await kb.worker.request({ type: 'picPull', max: PIECE })).pcm;
       let first = await pull();

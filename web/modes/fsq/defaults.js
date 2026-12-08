@@ -10,4 +10,5 @@ addDefaults({
   ifkpSquelchLevel: 25,     // IFKP's: its noise reads up to about 25
   fsqLowercase: false,      // FSQ: send and answer to our call in lower case (fldigi's option, off by default)
   fsqAutoReply: false,      // FSQ: answer '?' (S/N) and '@' (QTH: the grid) and ack '#' by ourselves
+  fsqAnswerHeard: false,    // FSQ: answer '$' (who have you heard?) with fldigi's heard list by ourselves
 });

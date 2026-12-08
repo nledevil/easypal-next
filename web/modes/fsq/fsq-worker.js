@@ -13,13 +13,20 @@
 //   {type:'txStart', id, hz}                 -> result: true; a streamed transmission starts
 //   {type:'txAdd', id, text, minSamples, finish}   -> result: {pcm, starts}, its next piece
 //   {type:'txEnd'}                           the streamed transmission is over (or was stopped)
+//   {type:'picTx', id, rgb, w, h, color, hz, to, avatar}   -> result: the length (48 kHz) of a
+//                                            picture over (fldigi's; FSQ's for `to`), 0 if fldigi
+//                                            doesn't send that size and colour in the mode
+//   {type:'picPull', id, max}                -> result: {pcm: Int16Array}, its next piece (empty: the end)
+//   {type:'picEnd'}                          drop it
+//   {type:'heardClear'}                      empty fldigi's heard lists (what '$' answers with)
 //   {type:'rx', samples}                     audio from a recording, decoded as live audio is
 //   {type:'push', id, samples}               -> result: as the 'rx' message below (a test signal)
 // Messages out:
 //   {type:'rx', text, metric, snr, open, freq, heard, directed, files}   after each block heard:
 //       text decoded (may be ''); heard: [{call, snr}] stations heard; directed: [{from, trigger,
 //       text, reply, delayed, forUs}] FSQCALL messages for us (or allcall), with what fldigi would
-//       answer and whether the over named our call; files: [{name, text}] '#' messages saved
+//       answer and whether the over named our call; files: [{name, text}] '#' messages saved;
+//       pic: a picture's new rows (../keyboard/pictures-core.js PictureFeed) or null
 //   {type:'result', id, result} | {type:'error', id, message}
 //   {type:'failed', message}                 the modem did not load
 import createFsq from '../../wasm/fsq.mjs';
@@ -38,7 +45,7 @@ function heard(samples) {
   const r = modem.push(samples);
   heardText = (heardText + r.text).slice(-600);
   const { heard: calls, directed } = gather(r.events, heardText, fsqCall(modem.cfg.myCall, modem.cfg.lowercase));
-  const out = { type: 'rx', text: r.text, metric: r.metric, snr: r.snr, open: r.open, freq: r.freq, heard: calls, directed, files: r.files };
+  const out = { type: 'rx', text: r.text, metric: r.metric, snr: r.snr, open: r.open, freq: r.freq, heard: calls, directed, files: r.files, pic: r.pic };
   postMessage(out);
   return out;
 }
@@ -88,6 +95,20 @@ function handle(e) {
       }
       case 'txEnd':
         modem.txEnd();
+        break;
+      case 'picTx':
+        postMessage({ type: 'result', id: m.id, result: modem.pictureStart({ rgb: m.rgb, w: m.w, h: m.h, color: m.color, hz: m.hz, to: m.to, avatar: m.avatar }) });
+        break;
+      case 'picPull': {
+        const pcm = modem.picturePull(m.max);
+        postMessage({ type: 'result', id: m.id, result: { pcm } }, [pcm.buffer]);
+        break;
+      }
+      case 'picEnd':
+        modem.pictureEnd();
+        break;
+      case 'heardClear':
+        modem.clearHeard();
         break;
       case 'rx':
         heard(m.samples);

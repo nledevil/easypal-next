@@ -16,6 +16,19 @@ std::vector<double> txOut;
 size_t txBase = 0;
 std::vector<size_t> txTaken;
 
+double fakeClock = 0;
+std::vector<std::string> fsqHeard, ifkpHeard;
+time_t now() { return fakeClock > 0 ? (time_t)fakeClock : time(nullptr); }
+std::string utcTime(const char *fmt)
+{
+	char b[32];
+	time_t t = now();
+	struct tm tm;
+	gmtime_r(&t, &tm);
+	strftime(b, sizeof(b), fmt, &tm);
+	return b;
+}
+
 std::string latin1(int ch)
 {
 	ch &= 0xFF;
@@ -49,13 +62,13 @@ FTextTX *fsq_tx_text = &txBox;
 
 // ---------------------------------------------------------------- time
 void MilliSleep(long) {}
-unsigned long secs() { return (unsigned long)time(nullptr); }
+unsigned long secs() { return (unsigned long)shim::now(); }
 static const char *utc(const char *fmt)
 {
 	static char buf[4][32];
 	static int n = 0;
 	char *b = buf[n++ & 3];
-	time_t t = time(nullptr);
+	time_t t = shim::now();
 	struct tm tm;
 	gmtime_r(&t, &tm);
 	strftime(b, 32, fmt, &tm);
@@ -128,8 +141,35 @@ void write_fsq_que(std::string s)
 	else if (s.compare(0, delayed.size(), delayed) == 0) shim::events.push_back({ "delayed", s.substr(delayed.size()), "" });
 }
 void fsq_que_clear() {}
-void add_to_heard_list(std::string call, std::string db) { shim::events.push_back({ "heard", call, db }); }
-std::string heard_list() { return ""; }
+// fldigi's heard lists (fl_digi.cxx's add_to_heard_list and heard_list), FSQ's and IFKP's: each
+// station once, newest first, "call,HH:MM,s/n" with the UTC time (fldigi's log "time off" field,
+// which follows the clock). FSQ's starts with "allcall" in fldigi, which heard_list() leaves out;
+// here it is left out of the list itself. The page is told of each station too ("heard").
+void add_to_heard_list(std::string call, std::string db)
+{
+	shim::events.push_back({ "heard", call, db });
+	std::vector<std::string> &list = active_modem && active_modem->get_mode() == MODE_IFKP ? shim::ifkpHeard : shim::fsqHeard;
+	const std::string t = shim::utcTime("%H%M");
+	std::string line = call;
+	line.append(",").append(t.substr(0, 2)).append(":").append(t.substr(2, 2)).append(",").append(db);
+	for (size_t i = 0; i < list.size(); i++)
+		if (list[i].substr(0, list[i].find(',')) == call) { list.erase(list.begin() + (long)i); break; }
+	list.insert(list.begin(), line);
+}
+// What fsq.cxx's '$' answer lists: FSQ's heard list, a line each, a space after each comma.
+std::string heard_list()
+{
+	std::string heard;
+	for (const std::string &l : shim::fsqHeard) heard.append(l).append("\n");
+	if (!heard.empty()) heard.erase(heard.length() - 1);
+	size_t p = heard.find(",");
+	while (p != std::string::npos) {
+		heard.insert(p + 1, " ");
+		p = heard.find(",", p + 2);
+	}
+	return heard;
+}
+// fldigi ages the list only if asked (fsq_heard_aging, "never" by default).
 void age_heard_list() {}
 void enableSELCAL() {}
 void close_fsqMonitor() {}
@@ -174,4 +214,37 @@ void modem::display_metric(double m)
 void modem::ModulateXmtr(double *buffer, int len)
 {
 	shim::txOut.insert(shim::txOut.end(), buffer, buffer + len);
+}
+
+// ---------------------------------------------------------------- picture.h
+static picture rxPicture;
+picture *shimRxPicture() { return &rxPicture; }
+
+void picture::size(int W, int H)
+{
+	width = W;
+	height = H;
+	serial++;
+	active = true;
+	done = cut = false;
+	clear();
+}
+
+void picture::clear()
+{
+	rgb.assign((size_t)width * height * 3, 0);
+	extent = 0;
+}
+
+void picture::pixel(unsigned char data, int pos)
+{
+	if (pos < 0 || (size_t)pos >= rgb.size()) return;
+	rgb[(size_t)pos] = data;
+	if (pos + 1 > extent) extent = pos + 1;
+}
+
+void picture::finish()
+{
+	if (active) done = true;
+	active = false;
 }
