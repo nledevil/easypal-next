@@ -9,6 +9,7 @@ import './defaults.js';
 import { settings, save, onSettingsChange, refreshBound } from '../../settings.js';
 import { SAMPLE_RATE, setWaterfallMarks } from '../../audio.js';
 import { $ } from '../../ui.js';
+import { plural } from '../../i18n.js';
 import { keyboardMode } from '../keyboard/panel.js';
 import { qsoProblem } from '../keyboard/text.js';
 import { parseSubmode, modeName, timing, airtime, sendable, prepare, cqText, callDeText, qsoEntry } from './olivia-core.js';
@@ -39,8 +40,9 @@ const kb = keyboardMode({
       const { text: t, dropped } = sendable(text, c.mode);
       if (!t.trim()) return '';
       const secs = airtime(t, c);
-      return `${t.length} characters, about ${secs < 90 ? `${Math.round(secs)} s` : `${Math.round(secs / 60)} min`} at ${timing(c).cps.toFixed(1)} a second` +
-        (dropped.length ? `. Contestia can't send ${dropped.map((ch) => (ch === ' ' ? 'space' : ch)).join(' ')}: left out.` : '');
+      const dur = secs < 90 ? `${Math.round(secs)} s` : `${Math.round(secs / 60)} min`;
+      return [plural(t.length, '{1} character, about {2} at {3} a second.', '{1} characters, about {2} at {3} a second.', [t.length, dur, timing(c).cps.toFixed(1)]),
+        dropped.length && ` Contestia can't send ${dropped.map((ch) => (ch === ' ' ? 'space' : ch)).join(' ')}: left out.`];
     },
     // It waits for a clear channel ("wait while busy") and gets the CW ID and waterfall text.
     item: () => ({ name: `${modeName(cfg())} at ${settings.oliviaFreq} Hz`, mode: modeName(cfg()) }),

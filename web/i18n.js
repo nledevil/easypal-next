@@ -7,13 +7,17 @@
 // aria-label for the dictionary's, and remember the English, so going back to English is exact.
 // Received text, logs and decodes (CONTENT below) are never translated, and neither are
 // callsigns, grids, mode names or frequencies, which no dictionary has. Strings that never reach
-// the page (confirm(), prompt()) go through t().
+// the page (confirm(), prompt(), the window's title) go through t(). A line put together from
+// several sentences is set as one text node each (setText in ui.js), so each is found on its own.
 //
 // Dictionaries: i18n/<code>.json, fetched when picked (and kept offline by sw.js). "User-defined"
 // is a file the user loads, kept in this browser; "Export template" saves every English string
 // to fill in. The choice is the setting `language`: '' follows the browser.
 import { settings, save } from './settings.js';
-import { LANGUAGES, ATTRS, browserLanguage, compile, dictStrings, translate, createTranslator, normalize, isTranslatable } from './i18n-core.js';
+import { LANGUAGES, ATTRS, browserLanguage, compile, dictStrings, translate, createTranslator, normalize, isTranslatable, plural } from './i18n-core.js';
+
+// plural(n, '{1} file', '{1} files'): the English form for a count, translated where it is shown.
+export { plural };
 
 const USER_KEY = 'easypal-next.i18n.user';
 // The band's and the user's words: text in these is left as it is (tooltips are still translated).
@@ -76,7 +80,7 @@ export async function setLanguage(code) {
   current = code;
   userMeta = code === 'user' ? json?._meta || null : null;
   observe(false);
-  tr.setDictionary(json ? compile(dictStrings(json)) : null);
+  tr.setDictionary(json ? compile(dictStrings(json), code === 'user' ? userMeta?.code : code) : null);
   tr.translateTree(document.body);   // with no dictionary: puts the English back
   if (json) observe(true);
   document.documentElement.lang = code === 'user' ? (userMeta?.code || 'und') : code;

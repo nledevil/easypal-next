@@ -6,7 +6,7 @@ import { addLog, allLog, clearLog } from './store.js';
 import { toAdif, toCsv } from './log-format.js';
 import { printLog } from './print.js';
 import { $, fmtTime } from './ui.js';
-import { t } from './i18n.js';
+import { t, plural } from './i18n.js';
 
 export let logEntries = [];
 const logListeners = new Set();
@@ -57,7 +57,7 @@ function renderLog() {
     cell(r.freq);
   }
   const n = logEntries.length;
-  $('log-count').textContent = n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : '';
+  $('log-count').textContent = n ? plural(n, '{1} entry', '{1} entries') : '';
   $('log-clear').disabled = !n;
   $('log-print').disabled = !n;
   // Export links, rebuilt with the log (it is small).

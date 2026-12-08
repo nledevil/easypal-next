@@ -7,12 +7,15 @@
 //   node scripts/i18n-extract.mjs --json          { strings: [...], languages: { de: { missing, stale } } }
 //
 // Strings come from web/index.html (text, title, placeholder, aria-label, alt, <option> text, the
-// templates) and from the scripts: t('…'), setStatus(id, '…'), setTxStatus('…'), .textContent /
+// templates) and from the scripts: t('…'), setStatus(id, '…'), setText(el, '…' or [sentences]),
+// plural(n, 'one form', 'other form'), setTxStatus('…'), .textContent /
 // .title / .placeholder = '…', object properties title/text/label/textContent/placeholder/
 // waterfallHelp/waterfallHint: '…', confirm/alert/prompt('…'), new Option('…'), and HTML built
 // in innerHTML / insertAdjacentHTML templates. `${...}` in a template becomes a numbered place,
 // {1}, {2}, which the page matches against anything (i18n-core.js). It is a heuristic: a string
-// made up some other way (joined with +) is not found, and is then simply shown in English.
+// made up some other way (joined with +, or kept in a variable first) is not found, and is then
+// simply shown in English; so lines made of several sentences are given to setStatus / setText as
+// an array of whole sentences, each found here and shown in its own text node.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -167,10 +170,30 @@ export function extractJs(raw, add) {
   for (const [re, endAt] of SINKS) {
     for (const m of matches(re)) for (const s of literalsIn(src, m.index + m[0].length, endAt)) add(s, true);
   }
-  // setStatus(id, text): the text, the second argument.
-  for (const m of matches(/\bsetStatus\(\s*/g)) {
-    const comma = skipExpr(src, m.index + m[0].length, ',');
-    if (src[comma] === ',') for (const s of literalsIn(src, comma + 1, ',')) add(s, true);
+  // setStatus(id, text) and setText(el, text): the text, the second argument (a string or an array).
+  // plural(n, one, other, values): both forms.
+  for (const [re, from, count] of [[/\b(?:setStatus|setText)\(\s*/g, 1, 1], [/\bplural\(\s*/g, 1, 2]]) {
+    for (const m of matches(re)) {
+      let at = m.index + m[0].length;
+      for (let skip = 0; skip < from; skip++) {
+        const comma = skipExpr(src, at, ',');
+        if (src[comma] !== ',') { at = -1; break; }
+        at = comma + 1;
+      }
+      for (let k = 0; at >= 0 && k < count; k++) {
+        const end = skipExpr(src, at, ',');
+        for (const s of literalsIn(src, at, ',')) add(s, true);
+        if (src[end] !== ',') break;
+        at = end + 1;
+      }
+    }
+  }
+  // A list of sentences returned for setText (a keyboard mode's note(), a tour step's text()),
+  // not one joined up there.
+  for (const m of matches(/\breturn\s+(?:!?[\w.]+(?:\(\))?\s*\?\s*''\s*:\s*)?(?=\[)/g)) {
+    const at = m.index + m[0].length, close = skipExpr(src, at + 1, ']');
+    if (/^\s*(?:\.\w+\([^()]*\)\s*)*\.join\(/.test(src.slice(close + 1, close + 80))) continue;
+    for (const s of literalsIn(src, at, ',')) add(s, true);
   }
   for (const m of matches(HTML_SINKS)) {
     for (const s of literalsIn(src, m.index + m[0].length, ',')) extractHtml(s, (x) => add(x, false));

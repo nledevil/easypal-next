@@ -13,7 +13,8 @@ import { sendAudio, transmitting, stopTransmitting, onTxChange, idExtras } from 
 import { log } from '../../log.js';
 import { addToGallery, addGalleryLink, IMAGE_TYPES } from '../../gallery.js';
 import { printPicture } from '../../print.js';
-import { $, setStatus, fmtTime, flash, showHeaderState } from '../../ui.js';
+import { $, setStatus, setText, fmtTime, flash, showHeaderState } from '../../ui.js';
+import { plural } from '../../i18n.js';
 import { worker, handlers, state, request, encode, encodeJp2, nextFile, snrNow, txOptions, stamp, modeName } from './modem.js';
 import { hybridConfigured, hybridServer, fileSafe, transmitHybrid, fetchHybrid, initHybrid } from './hybrid.js';
 import { onBsrReceived, showIncomplete } from './bsr.js';
@@ -109,17 +110,11 @@ function showProgress(p) {
   $('rx-now-name').textContent = p.name || 'Receiving…';
   $('rx-now-call').textContent = p.callsign || '?';
   const bar = $('rx-now-bar');
-  let text;
-  if (p.total > 0) {
-    bar.value = Math.min(1, p.received / p.total);
-    text = `${p.received} of ${p.total} segments (${Math.floor((100 * p.received) / p.total)}%)`;
-  } else {
-    bar.removeAttribute('value');   // size not known yet
-    text = `${p.received} segment${p.received === 1 ? '' : 's'}`;
-  }
+  if (p.total > 0) bar.value = Math.min(1, p.received / p.total);
+  else bar.removeAttribute('value');   // size not known yet
   // Reed-Solomon coded files (.rs1-.rs4) carry spare data, so they can finish before 100%.
-  if (/\.rs[1-4]$/i.test(p.name)) text += ' · error-corrected, can finish early';
-  $('rx-now-count').textContent = text;
+  setText($('rx-now-count'), [p.total > 0 ? `${p.received} of ${p.total} segments (${Math.floor((100 * p.received) / p.total)}%)`
+    : plural(p.received, '{1} segment', '{1} segments'), /\.rs[1-4]$/i.test(p.name) && ' · error-corrected, can finish early']);
   if (p.preview) {
     const img = $('rx-now-img');
     if (img.src) URL.revokeObjectURL(img.src);
@@ -237,10 +232,11 @@ async function prepareTx() {
     const dims = pic.width ? `${pic.width}×${pic.height}, ` : '';
     $('tx-summary').innerHTML = '';
     const rs = opts.reedSolomon ? `, RS${opts.reedSolomon}` : '';
-    $('tx-summary').append(`${name}: ${dims}${(pic.bytes.length / 1024).toFixed(1)} KB ${hybrid ? `by FTP to ${hybridServer().host}, ` : ''}→ `,
-      Object.assign(document.createElement('b'), { textContent: fmtTime(prepared.seconds) + ' on air' }),
-      hybrid ? ' for the announcement (mode E, 4-QAM)' : ` in ${modeName(opts)}${rs}`,
-      wfPictureExtra(prepared), idExtras(opts.callsign));
+    // Phrases, one text node each, so each is found in the dictionaries.
+    setText($('tx-summary'), [`${name}: ${dims}${(pic.bytes.length / 1024).toFixed(1)} KB `, hybrid && `by FTP to ${hybridServer().host}, `, '→ ']);
+    const tail = document.createElement('span');
+    setText(tail, [hybrid ? ' on air for the announcement (mode E, 4-QAM)' : ` on air in ${modeName(opts)}${rs}`, ...wfPictureExtra(prepared), ...idExtras(opts.callsign)]);
+    $('tx-summary').append(Object.assign(document.createElement('b'), { textContent: fmtTime(prepared.seconds) }), tail);
     if (prepared.seconds > 300) {
       $('tx-summary').append(Object.assign(document.createElement('span'), {
         className: 'warn',
@@ -252,7 +248,7 @@ async function prepareTx() {
     dl.href = URL.createObjectURL(wavBlob(pcm));
     dl.download = name.replace(/\.[^.]*$/, '') + '.wav';
   } catch (err) {
-    if (seq === prepareSeq) $('tx-summary').textContent = 'Could not prepare: ' + err.message;
+    if (seq === prepareSeq) $('tx-summary').textContent = `Could not prepare: ${err.message}`;
   }
   updateTxButtons();
   if (seq === prepareSeq) showWfPicture();

@@ -11,6 +11,7 @@ import './defaults.js';
 import { settings, save, onSettingsChange, refreshBound } from '../../settings.js';
 import { SAMPLE_RATE, setWaterfallMarks } from '../../audio.js';
 import { $ } from '../../ui.js';
+import { plural } from '../../i18n.js';
 import { keyboardMode } from '../keyboard/panel.js';
 import { qsoProblem } from '../keyboard/text.js';
 import { parseSubmode, modeName, timing, band, clampFreq, clampToneSeconds, airtime, sendable, prepare, cqText, callDeText, qsoEntry } from './mt63-core.js';
@@ -44,8 +45,9 @@ const kb = keyboardMode({
       const { text: t, dropped } = sendable(text, c.eightBit);
       if (!t.trim()) return '';
       const secs = airtime(t, c);
-      return `${t.length} characters, about ${secs < 90 ? `${Math.round(secs)} s` : `${Math.round(secs / 60)} min`} at ${timing(c).cps} a second` +
-        (dropped.length ? `. Without 8-bit characters, ${dropped.join(' ')} can't be sent: left out.` : '');
+      const dur = secs < 90 ? `${Math.round(secs)} s` : `${Math.round(secs / 60)} min`;
+      return [plural(t.length, '{1} character, about {2} at {3} a second.', '{1} characters, about {2} at {3} a second.', [t.length, dur, timing(c).cps]),
+        dropped.length && ` Without 8-bit characters, ${dropped.join(' ')} can't be sent: left out.`];
     },
     // It waits for a clear channel ("wait while busy") and gets the CW ID and waterfall text.
     item: () => ({ name: `${modeName(cfg())} at ${freq()} Hz`, mode: modeName(cfg()) }),

@@ -49,14 +49,14 @@ export async function onBsrReceived(b) {
   try {
     await prepare();
     fixBtn.onclick = async () => {
-      try { await prepare(); } catch (err) { hint.textContent = 'Could not prepare the FIX: ' + err.message; return; }
+      try { await prepare(); } catch (err) { hint.textContent = `Could not prepare the FIX: ${err.message}`; return; }
       const item = { pcm: fix.pcm, seconds: fix.pcm.length / SAMPLE_RATE, name: `FIX for ${sent.name}`, logName: sent.name, kind: 'fix', mode: modeName(fix.opts) };
       if (await sendAudio(item)) card.remove();
     };
     // A file our repeater sent: it answers by itself.
     if (repeaterFix(sent, b.callsign, fixBtn.onclick)) card.firstElementChild.append(' The repeater sends the FIX by itself.');
   } catch (err) {
-    hint.textContent = 'Could not prepare the FIX: ' + err.message;
+    hint.textContent = `Could not prepare the FIX: ${err.message}`;
     fixBtn.disabled = true;
   }
   $('fix-requests').prepend(card);
@@ -98,7 +98,7 @@ export async function showIncomplete() {
           hint.textContent = 'BSR sent. A FIX from the sender will complete the file.';
         }
       } catch (err) {
-        hint.textContent = 'Could not make the BSR: ' + err.message;
+        hint.textContent = `Could not make the BSR: ${err.message}`;
       }
     };
     list.append(row);

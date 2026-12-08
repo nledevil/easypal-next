@@ -6,6 +6,13 @@
 // space, to the translation. Strings made with numbers or names in them have keys with numbered
 // places, "{1}", "{2}" (as the extractor writes them from `${...}`), which match anything:
 // "Decoded {1} files" translates "Decoded 3 files". Nothing is marked in index.html.
+//
+// Plurals: the English has one string per form, picked by plural() ("{1} file" / "{1} files"),
+// and the dictionary translates both. A translation may pick its own form by a number with
+// {1|one=файл|few=файла|many=файлов|other=файла}: the categories are Intl.PluralRules' for the
+// dictionary's language (one, two, few, many, other, zero), so Russian and Polish write their three or
+// four forms, German or French none (each English form has its own translation), Japanese and Chinese
+// none (both keys get the same translation).
 
 // The languages EasyPal offered, by ISO 639-1 code, named in their own language. English is the
 // source and has no file. 'user' is a dictionary the user loads (kept in this browser).
@@ -56,8 +63,9 @@ export function isTranslatable(s, strict = false) {
   return true;
 }
 
-// The numbered places in a key or translation, sorted: a translation must have the key's.
-export const places = (s) => (String(s).match(/\{\d+\}/g) || []).sort();
+// The numbered places in a key or translation, sorted: a translation must have the key's
+// ({1|one=…} counts as {1}).
+export const places = (s) => (String(s).match(/\{\d+(?=[|}])/g) || []).map((p) => p + '}').sort();
 
 // A dictionary file: { "_meta": {...}, "strings": { english: translation } }, or a bare object of
 // strings (a user's own file may be either). Returns the strings with empty translations left out.
@@ -74,9 +82,43 @@ export function dictStrings(json) {
 
 const escapeRe = (s) => s.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
 
+// The English form for a count: plural(n, '{1} file', '{1} files'), with n in {1}, or other values
+// for the places: plural(n, '{2}: {1} file', '{2}: {1} files', [n, name]). English has one and other.
+export function plural(n, one, other, values = [n]) {
+  return translate(null, Number(n) === 1 ? one : other, values);
+}
+
+function pluralRules(lang) {
+  try { return new Intl.PluralRules(lang || 'en'); } catch { return new Intl.PluralRules('en'); }
+}
+
+// Fill a translation's places: {2} with its value, {1|one=…|few=…|other=…} with the form for the
+// number in place 1 (other, else the first, if the language has no such category).
+const PLACE = /\{(\d+)(?:\|([^{}]*))?\}/g;
+function fill(s, valueOf, rules) {
+  return s.replace(PLACE, (p, i, forms) => {
+    const v = valueOf(Number(i));
+    if (forms === undefined) return v ?? p;
+    if (/^\{\d+\}$/.test(v ?? '')) return `${v.slice(0, -1)}|${forms}}`;   // a key's own place (t() looks up its key): keep the choice
+    const opts = {};
+    let first;
+    for (const f of forms.split('|')) {
+      const eq = f.indexOf('=');
+      if (eq < 0) continue;
+      const cat = f.slice(0, eq).trim();
+      opts[cat] = f.slice(eq + 1);
+      if (first === undefined) first = opts[cat];
+    }
+    const num = Number(String(v ?? '').replace(/[\s\u00a0\u202f,']/g, ''));
+    const cat = Number.isFinite(num) && v != null && v !== '' ? (rules || pluralRules('en')).select(num) : 'other';
+    return opts[cat] ?? opts.other ?? first ?? '';
+  });
+}
+
 // Ready for lookups: exact keys in a Map, keys with places as patterns, bucketed by the first few
-// letters before the first place (so a text tries a handful, not all of them).
-export function compile(strings) {
+// letters before the first place (so a text tries a handful, not all of them). lang: the
+// dictionary's language, for its plural forms.
+export function compile(strings, lang = 'en') {
   const exact = new Map(), buckets = new Map(), loose = [];
   for (const [k, v] of Object.entries(strings || {})) {
     if (!/\{\d+\}/.test(k)) { exact.set(k, v); continue; }
@@ -99,7 +141,7 @@ export function compile(strings) {
   const byLength = (a, b) => b.re.source.length - a.re.source.length;
   for (const list of buckets.values()) list.sort(byLength);
   loose.sort(byLength);
-  return { exact, buckets, loose };
+  return { exact, buckets, loose, rules: pluralRules(lang) };
 }
 
 // The translation of an English text (normalized), or null.
@@ -112,7 +154,7 @@ export function lookup(dict, text) {
     if (!m) continue;
     const values = {};
     e.names.forEach((name, i) => { values[name] = m[i + 1]; });
-    return e.to.replace(/\{\d+\}/g, (p) => values[p] ?? p);
+    return fill(e.to, (i) => values[`{${i}}`], dict.rules);
   }
   return null;
 }
@@ -120,9 +162,8 @@ export function lookup(dict, text) {
 // Translate a string made in a script: t('Send') or t('Sent {1} of {2}', [3, 7]) (the values fill
 // the places in order). With no dictionary, or none for this string, the English.
 export function translate(dict, english, values) {
-  let s = lookup(dict, normalize(english)) ?? english;
-  if (values) s = s.replace(/\{(\d+)\}/g, (p, i) => (values[i - 1] ?? p));
-  return s;
+  const s = lookup(dict, normalize(english)) ?? english;
+  return values ? fill(s, (i) => values[i - 1], dict?.rules) : s;
 }
 
 // ------------------------------------------------------------ the DOM walk

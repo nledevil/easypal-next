@@ -8,6 +8,7 @@ import './defaults.js';
 import { settings, save, onSettingsChange, refreshBound } from '../../settings.js';
 import { SAMPLE_RATE, setWaterfallMarks } from '../../audio.js';
 import { $ } from '../../ui.js';
+import { plural } from '../../i18n.js';
 import { keyboardMode } from '../keyboard/panel.js';
 import { sendableText, airtime, cleanRx, cqText, callDeText, qsoEntry, qsoProblem } from './text.js';
 
@@ -33,8 +34,8 @@ const kb = keyboardMode({
     note(text) {
       const { text: t, dropped } = sendableText(text);
       const secs = airtime(t, { baud: settings.rttyBaud, usos: settings.rttyUsos });
-      return !t.trim() ? '' :
-        `${t.length} characters, about ${Math.round(secs)} s` + (dropped.length ? `. Baudot can't send ${dropped.map((c) => (c === ' ' ? 'space' : c)).join(' ')}: left out.` : '');
+      return !t.trim() ? '' : [plural(t.length, '{1} character, about {2} s.', '{1} characters, about {2} s.', [t.length, Math.round(secs)]),
+        dropped.length && ` Baudot can't send ${dropped.map((c) => (c === ' ' ? 'space' : c)).join(' ')}: left out.`];
     },
     // It waits for a clear channel ("wait while busy") and gets the CW ID and waterfall text.
     item: () => ({ name: `RTTY at ${settings.rttyFreq} Hz`, mode: `RTTY ${settings.rttyBaud} Bd, ${settings.rttyShift} Hz` }),

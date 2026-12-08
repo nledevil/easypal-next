@@ -3,6 +3,7 @@
 // second QSO that ends while it is open waits in a queue and is shown next. The values and checks
 // are in logentry.js.
 import { $, setStatus } from '../../ui.js';
+import { plural } from '../../i18n.js';
 import { log } from '../../log.js';
 import { draftFields, applyEdits, bandText, logEntry } from './logentry.js';
 
@@ -30,7 +31,7 @@ export function confirmLog(draft) {
 
 function showWaiting() {
   const n = queue.length - 1;
-  $('log-qso-more').textContent = n ? `${n} more QSO${n === 1 ? '' : 's'} waiting after this one` : '';
+  $('log-qso-more').textContent = n ? plural(n, '{1} more QSO waiting after this one', '{1} more QSOs waiting after this one') : '';
 }
 
 function show() {

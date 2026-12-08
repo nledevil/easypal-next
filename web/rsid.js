@@ -98,24 +98,23 @@ onTxChange((on) => {
   if ($('rsid-go')) $('rsid-go').disabled = on;
 });
 
-const where = (h) => (h.hz == null ? '' : ` at ${h.hz} Hz`);
-
 function heard(h) {
   if (!isListening()) return;
   const m = h.mode && modes.find((x) => x.id === h.mode);
   const time = new Date().toISOString().slice(11, 16);
   if (!m) {
-    show({ text: `RSID: ${h.label}${where(h)}: a mode EasyPal Next doesn't have.`, title: `fldigi's RSID ${h.name}, heard ${time} UTC` });
+    show({ text: (h.hz == null ? `RSID: ${h.label}: a mode EasyPal Next doesn't have.` : `RSID: ${h.label} at ${h.hz} Hz: a mode EasyPal Next doesn't have.`), title: `fldigi's RSID ${h.name}, heard ${time} UTC` });
     return;
   }
   if (settings.rsidAuto && !transmitting()) {
     switchTo(m, h);
-    show({ text: `RSID: ${h.label}${where(h)}: switched to it.`, title: `Heard ${time} UTC; switched by itself, as set in Station setup` });
+    show({ text: (h.hz == null ? `RSID: ${h.label}: switched to it.` : `RSID: ${h.label} at ${h.hz} Hz: switched to it.`), title: `Heard ${time} UTC; switched by itself, as set in Station setup` });
     return;
   }
   const here = m === active && sameTuning(m, h);
   show({
-    text: `RSID: ${h.label}${where(h)}${here ? ': where you are.' : ''}`,
+    // Whole sentences, each in the dictionaries.
+    text: (!here ? (h.hz == null ? `RSID: ${h.label}` : `RSID: ${h.label} at ${h.hz} Hz`) : h.hz == null ? `RSID: ${h.label}: where you are.` : `RSID: ${h.label} at ${h.hz} Hz: where you are.`),
     title: `fldigi's RSID ${h.name}, heard ${time} UTC`,
     button: here ? null : {
       label: m === active && sameTuning(m, { ...h, hz: null }) ? 'Tune' : 'Switch',   // the submode as it is: only the frequency moves

@@ -6,7 +6,7 @@ import { formatFrequency } from './cat.js';
 import { addReceived, allReceived, deleteReceived, clearReceived } from './store.js';
 import { printPicture } from './print.js';
 import { $ } from './ui.js';
-import { t } from './i18n.js';
+import { t, plural } from './i18n.js';
 
 export const IMAGE_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp' };
 
@@ -70,7 +70,7 @@ function showInGallery(rec) {
 
 function updateGalleryCount() {
   const n = $('gallery').querySelectorAll('figure').length;
-  $('gallery-count').textContent = n ? `${n} file${n === 1 ? '' : 's'}, kept in this browser` : '';
+  $('gallery-count').textContent = n ? plural(n, '{1} file, kept in this browser', '{1} files, kept in this browser') : '';
   $('gallery-clear').disabled = n === 0;
   if (!n && !$('gallery').querySelector('.hint')) $('gallery').innerHTML = '<p class="hint">Nothing received yet.</p>';
 }

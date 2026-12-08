@@ -17,7 +17,7 @@ import { log } from '../../log.js';
 import { addToGallery, addGalleryLink, IMAGE_TYPES } from '../../gallery.js';
 import { expandTemplate, drawOverlay } from '../../picture.js';
 import { printCanvas } from '../../print.js';
-import { $, setStatus, fmtTime, flash, showHeaderState } from '../../ui.js';
+import { $, setStatus, setText, fmtTime, flash, showHeaderState } from '../../ui.js';
 import { startWorker } from '../keyboard/panel.js';
 import { qsoProblem } from '../keyboard/text.js';
 import { fileFromReceived } from '../easypal/resend.js';
@@ -220,8 +220,9 @@ function showTxSummary() {
   const el = $('sstv-tx-summary');
   if (!m) { el.textContent = 'Pick a mode.'; return; }
   const secs = airtime(m.short, call);
-  el.textContent = `${source ? source.name : 'No picture picked'} · ${modeLabel(m.short)}, ${m.width}x${m.height}, ${fmtTime(secs)} on the air` +
-    `${call ? `, FSK ID ${call}` : ''}${settings.cwId ? ', then the CW ID' : ''}.`;
+  // Phrases, each in the dictionaries, in one line (setText); the picture's name as it is.
+  setText(el, [source ? source.name : 'No picture picked', ` · ${modeLabel(m.short)}, ${m.width}x${m.height}, ${fmtTime(secs)} on the air`,
+    call && `, FSK ID ${call}`, settings.cwId && ', then the CW ID', '.']);
   updateTxButtons();
 }
 

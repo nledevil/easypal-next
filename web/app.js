@@ -52,6 +52,7 @@ import { initWebPage } from './webpage.js';
 import { initTour, setTourMode } from './tour.js';
 import { initRsid, setRsidMode } from './rsid.js';
 import { $, setStatus, showHeaderState } from './ui.js';
+import { t, onLanguageChange } from './i18n.js';
 import easypal from './modes/easypal/index.js';
 import sstv from './modes/sstv/index.js';
 import { ft8, ft4, jt65, jt9 } from './modes/ft8/index.js';
@@ -71,6 +72,10 @@ const MODES = [easypal, sstv, ft8, ft4, jt65, jt9, wspr, psk, rtty, mfsk, olivia
 for (const m of MODES) addLogLabels(m.logLabels);
 let mode = null;
 
+// The window's title: not in the page, so translated here (only "Fax & NAVTEX" has a word in it).
+const showTitle = () => { if (mode) document.title = t('EasyPal Next · {1}', [t(mode.name)]); };
+onLanguageChange(showTitle);
+
 function activate(m) {
   if (m === mode) return;
   mode?.deactivate?.();
@@ -85,7 +90,7 @@ function activate(m) {
   $('mode-sub').textContent = m.title;
   $('mode-sub').parentElement.title = `EasyPal Next: ${m.title}`;   // the whole of it, when the header shortens it
   document.body.dataset.activeMode = m.id;   // for the stylesheet (not data-mode: that hides an element)
-  document.title = `EasyPal Next · ${m.name}`;
+  showTitle();
   showHeaderState({ active: m.id });
   m.activate?.();
   fitHeader();   // its pill and subtitle differ

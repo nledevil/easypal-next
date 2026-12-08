@@ -45,7 +45,7 @@ async function sendMessage() {
       showMessageSend();
     }
   } catch (err) {
-    setStatus('tx-status', 'Could not send the message: ' + err.message, 'bad');
+    setStatus('tx-status', `Could not send the message: ${err.message}`, 'bad');
   }
 }
 

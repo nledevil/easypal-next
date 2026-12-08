@@ -24,7 +24,7 @@
 //     open()                 -> a transmission: { encode(text, { finish }), close?() }, as
 //                               TxFeeder (stream.js) uses it; called on Send
 //     prepare(text)          the text as it will go out (RTTY: capitals, Baudot only); default as typed
-//     note(boxText)          the hint under the TX box (what can't be sent, the airtime)
+//     note(boxText)          the hint under the TX box (what can't be sent, the airtime): a string, or sentences for setText
 //     item()                 sendAudio()'s fields: { name, mode, noWait } (noId: the panel adds the IDs)
 //     withId                 add the shell's waterfall text before and CW ID after, when they are on
 //     idleHoldMs             the box empty this long ends the transmission (3000)
@@ -60,7 +60,7 @@ import { SAMPLE_RATE, decodeAudioFile, isListening } from '../../audio.js';
 import { sendAudio, sendTune, transmitting, stopTransmitting, onTxChange, waterfallTextPcm } from '../../transmit.js';
 import { morsePcm, joinPcm } from '../../ops.js';
 import { log } from '../../log.js';
-import { $, setStatus as setStatusOf, showHeaderState, openSetup } from '../../ui.js';
+import { $, setStatus as setStatusOf, showHeaderState, openSetup, setText } from '../../ui.js';
 import { rsidAhead } from '../../rsid.js';
 import { withRsid } from '../../rsid-core.js';
 import { splitCalls, takePiece, insertAt, qsoProblem } from './text.js';
@@ -396,7 +396,7 @@ export function keyboardMode(spec) {
     if (e.key === 'Escape' && transmitting()) { e.preventDefault(); stop(); }
   });
   box.addEventListener('input', showTxNote);
-  function showTxNote() { part('tx-note').textContent = txSpec.note(box.value); }
+  function showTxNote() { setText(part('tx-note'), txSpec.note(box.value)); }
 
   function showTxState() {
     const on = transmitting();

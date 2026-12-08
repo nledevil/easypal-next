@@ -158,7 +158,7 @@ export async function sendAudio(item) {
   } catch (err) {
     setTxStatus(err.message, err.quiet ? '' : 'bad');
   } finally {
-    try { await setPtt(false); } catch (err) { setTxStatus('Could not release PTT: ' + err.message, 'bad'); }
+    try { await setPtt(false); } catch (err) { setTxStatus(`Could not release PTT: ${err.message}`, 'bad'); }
     setTxState(false);
     txRun = null;
     txChanged();
@@ -199,12 +199,13 @@ $('wf-send').onclick = () => {
 export function showWfSeconds() { $('wf-seconds').textContent = `(${fmtTime(waterfallTextPcm().length / SAMPLE_RATE)})`; }
 
 
-// Seconds the CW ID and waterfall text add to a transmission, for a mode's airtime summary.
+// Seconds the CW ID and waterfall text add to a transmission, for a mode's airtime summary: phrases
+// for setText or append() (one text node each, so each is found in the dictionaries).
 export function idExtras(callsign) {
   return [
     settings.cwId ? `, then ${fmtTime(0.5 + morsePcm(`DE ${callsign}`, { wpm: settings.cwWpm }).length / SAMPLE_RATE)} of CW ID` : '',
     settings.wfId ? `, after ${fmtTime(0.5 + waterfallTextPcm().length / SAMPLE_RATE)} of waterfall text` : '',
-  ].join('');
+  ];
 }
 
 onSettingsChange((changes) => {

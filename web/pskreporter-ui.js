@@ -9,6 +9,7 @@
 import { settings, addDefaults, onSettingsChange } from './settings.js';
 import { isListening } from './audio.js';
 import { $, setStatus } from './ui.js';
+import { plural } from './i18n.js';
 import { PskReporter, PSKR_HOST, PSKR_PORT, CallSpotter, spotsFromFt8, reportProblem, mapUrl } from './pskreporter.js';
 
 addDefaults({
@@ -71,12 +72,13 @@ function show() {
   if (!settings.pskrEnabled) { setStatus('pskr-state', 'Off.'); return; }
   const s = reporter.state();
   const why = reportProblem({ call: settings.callsign, grid: settings.grid, canSend: s.canSend });
-  const heard = s.pending ? ` ${s.pending} station${s.pending === 1 ? '' : 's'} waiting.` : '';
+  // Whole sentences, each in the dictionaries (setStatus shows them as one line).
+  const heard = s.pending && plural(s.pending, ' {1} station waiting.', ' {1} stations waiting.');
   if (why && s.canSend) { setStatus('pskr-state', `Not reporting: ${why}.`, 'bad'); return; }
-  if (why) { setStatus('pskr-state', `${why}: a web page can't send it, so spots are only collected here.${heard}`, 'bad'); return; }
-  if (s.failures) { setStatus('pskr-state', `Not sent (${s.error}); trying again at ${hm(s.retryAt)} UTC.${heard}`, 'bad'); return; }
-  const last = s.sent ? `Sent ${s.sent} spot${s.sent === 1 ? '' : 's'}, last at ${hm(s.lastSentAt)} UTC. ` : '';
-  setStatus('pskr-state', `${last}Next batch at ${hm(s.nextFlush)} UTC.${heard}`, s.sent ? 'ok' : '');
+  if (why) { setStatus('pskr-state', [`${why}: a web page can't send it, so spots are only collected here.`, heard], 'bad'); return; }
+  if (s.failures) { setStatus('pskr-state', [`Not sent (${s.error}); trying again at ${hm(s.retryAt)} UTC.`, heard], 'bad'); return; }
+  setStatus('pskr-state', [s.sent && plural(s.sent, 'Sent {1} spot, last at {2} UTC. ', 'Sent {1} spots, last at {2} UTC. ', [s.sent, hm(s.lastSentAt)]),
+    `Next batch at ${hm(s.nextFlush)} UTC.`, heard], s.sent ? 'ok' : '');
 }
 
 onSettingsChange((c) => {

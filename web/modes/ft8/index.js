@@ -15,6 +15,7 @@ import { SAMPLE_RATE, decodeAudioFile, isListening, setWaterfallMarks, markWater
 import { sendAudio, sendTune, transmitting, stopTransmitting, onTxChange } from '../../transmit.js';
 import { onLogChange } from '../../log.js';
 import { $, setStatus, showHeaderState, openSetup } from '../../ui.js';
+import { plural } from '../../i18n.js';
 import { encodePcm, sameText } from './signal.js';
 import { jtPcm } from './jt.js';
 import { PROTOCOLS, DIALS, txHzFor, slotOf as slotOfP, slotStart as slotStartP, isEven, txSlot, utcLabel, clockError } from './slots.js';
@@ -481,7 +482,10 @@ function showClockCheck() {
   const fix = $('ft8-fix-clock');
   if (err == null) { $('ft8-dt').textContent = ''; fix.disabled = true; return; }
   const off = Math.abs(err) >= 0.5;
-  $('ft8-dt').textContent = `The stations heard last are at DT ${err >= 0 ? '+' : ''}${err.toFixed(1)} s on the median${off ? `: this clock looks ${Math.abs(err).toFixed(1)} s ${err > 0 ? 'fast' : 'slow'}.` : ', so this clock is right.'}`;
+  const dt = `${err >= 0 ? '+' : ''}${err.toFixed(1)}`, by = Math.abs(err).toFixed(1);
+  $('ft8-dt').textContent = (!off ? `The stations heard last are at DT ${dt} s on the median, so this clock is right.`
+    : err > 0 ? `The stations heard last are at DT ${dt} s on the median: this clock looks ${by} s fast.`
+      : `The stations heard last are at DT ${dt} s on the median: this clock looks ${by} s slow.`);
   fix.disabled = !off;
   fix.onclick = () => {
     save({ ft8ClockOffset: Math.round((settings.ft8ClockOffset - err) * 10) / 10 });
@@ -508,7 +512,9 @@ function clockTick() {
   $('ft8-idle').hidden = !idle;
   $('ft8-slot').value = into;
   const mine = txEnabled && isEven(s) === txEven;
-  $('ft8-slot').title = `${into.toFixed(1)} s into the ${isEven(s) ? '1st' : '2nd'} period${mine ? ' (ours)' : ''}`;
+  const sec = into.toFixed(1);   // whole sentences, each in the dictionaries
+  $('ft8-slot').title = (isEven(s) ? (mine ? `${sec} s into the 1st period (ours)` : `${sec} s into the 1st period`)
+    : (mine ? `${sec} s into the 2nd period (ours)` : `${sec} s into the 2nd period`));
 }
 setInterval(clockTick, 200);
 setInterval(txTick, 100);
@@ -527,7 +533,7 @@ $('ft8-file').onchange = async (e) => {
       for (const d of list.sort((a, b) => a.freq - b.freq)) addRow({ slot: `file${offset}`, d, label });
       n += list.length;
     }
-    setStatus('ft8-status', `${file.name}: ${n} decoded in ${pieces.length} period${pieces.length === 1 ? '' : 's'}.`, n ? 'ok' : '');
+    setStatus('ft8-status', plural(pieces.length, '{2}: {3} decoded in {1} period.', '{2}: {3} decoded in {1} periods.', [pieces.length, file.name, n]), n ? 'ok' : '');
   } catch (err) {
     setStatus('ft8-status', `${file.name}: ${err.message}`, 'bad');
   }

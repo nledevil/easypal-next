@@ -388,7 +388,7 @@ table.ft8-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, t
 
 /* ---------------------------------------------------------------- WSPR */
 .wspr-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr); gap: 16px; }
-@media (max-width: 900px) { .wspr-cols { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .wspr-cols { grid-template-columns: minmax(0, 1fr); }   /* the decode table scrolls rather than widening the page (translated headers) */ }
 #wspr-slot { width: 120px; }
 body[data-active-mode=wspr] canvas#waterfall { height: 150px; }
 #wspr-panel.idle #wspr-slot, #wspr-panel.idle #wspr-clock { opacity: 0.4; }
