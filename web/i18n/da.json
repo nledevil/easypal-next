@@ -1224,6 +1224,7 @@
   "End the tour (Esc)": "Afslut rundvisningen (Esc)",
   "PTT on…": "PTT til…",
   "Transmitting {1}: {2} left": "Sender {1}: {2} tilbage",
+  "Transmitting {1}: {2} left ({3}% sent)": "Sender {1}: {2} tilbage ({3}% sendt)",
   "Sent {1} ({2}).": "Sendte {1} ({2}).",
   "Stopped.": "Stoppet.",
   "Could not release PTT:": "Kunne ikke slippe PTT:",

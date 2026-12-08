@@ -1224,6 +1224,7 @@
   "End the tour (Esc)": "Terminar el recorrido (Esc)",
   "PTT on…": "PTT activado…",
   "Transmitting {1}: {2} left": "Transmitiendo {1}: quedan {2}",
+  "Transmitting {1}: {2} left ({3}% sent)": "Transmitiendo {1}: quedan {2} ({3}% enviado)",
   "Sent {1} ({2}).": "Enviado {1} ({2}).",
   "Stopped.": "Detenido.",
   "Could not release PTT:": "No se pudo liberar el PTT:",

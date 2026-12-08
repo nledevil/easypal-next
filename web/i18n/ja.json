@@ -1224,6 +1224,7 @@
   "End the tour (Esc)": "ツアーを終了（Esc）",
   "PTT on…": "PTT オン…",
   "Transmitting {1}: {2} left": "{1} を送信中：残り {2}",
+  "Transmitting {1}: {2} left ({3}% sent)": "{1} を送信中：残り {2}（{3}% 送信済み）",
   "Sent {1} ({2}).": "{1} を送信しました（{2}）。",
   "Stopped.": "停止しました。",
   "Could not release PTT:": "PTT を解除できませんでした：",

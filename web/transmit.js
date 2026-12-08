@@ -79,6 +79,9 @@ async function waitForClearChannel(run) {
 // when less than a second of it is left; it returns the next Int16 audio to play straight after
 // (an empty one: nothing yet, ask again), or null when there is no more. The CW ID and waterfall
 // text are not added to such a transmission.
+// total: optional, with more: the whole transmission's seconds when it is known up front (a
+// picture handed over a piece at a time), so the status counts down all of it, not the piece
+// queued, and says how much has gone.
 // Returns true if it went out in full.
 export async function sendAudio(item) {
   if (txRun) return false;
@@ -127,10 +130,14 @@ export async function sendAudio(item) {
         endAt = at + pcm.length / SAMPLE_RATE;
       };
       play(item.pcm);
+      const startAt = endAt - item.pcm.length / SAMPLE_RATE;
       let seconds = item.seconds;
       const tick = setInterval(() => {
-        const left = Math.max(0, endAt - ac.currentTime);
-        setTxStatus(`Transmitting ${item.name}: ${fmtTime(left)} left`);
+        const queued = Math.max(0, endAt - ac.currentTime);
+        if (!item.total) { setTxStatus(`Transmitting ${item.name}: ${fmtTime(queued)} left`); return; }
+        const gone = Math.max(0, ac.currentTime - startAt);
+        const left = Math.max(queued, item.total - gone);
+        setTxStatus(`Transmitting ${item.name}: ${fmtTime(left)} left (${Math.min(100, Math.floor(100 * gone / (gone + left || 1)))}% sent)`);
       }, 500);
       if (item.more) {
         while (!run.stopped) {

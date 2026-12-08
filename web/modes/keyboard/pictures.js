@@ -209,15 +209,20 @@ export function keyboardPictures(kb, spec) {
       if (!total) throw new Error(`${mode} does not send a ${sizeLabel(c)} picture.`);
       const pull = async () => (await kb.worker.request({ type: 'picPull', max: PIECE })).pcm;
       let first = await pull();
+      const piece = first.length;
       if (settings.wfId) first = joinPcm([waterfallTextPcm(), first], ID_GAP);
       first = withRsid(await rsidAhead(id, spec.tuning?.()), { pcm: first }).pcm;
+      const cwId = settings.cwId ? joinPcm([new Int16Array(Math.round(ID_GAP * SAMPLE_RATE)), morsePcm(`DE ${settings.callsign}`, { wpm: settings.cwWpm })], 0) : null;
+      // The whole over's length, for the TX status: what comes before the picture (RSID,
+      // waterfall text), the picture over, and the CW ID after it.
+      const seconds = (first.length - piece + total + (cwId?.length || 0)) / SAMPLE_RATE;
       let ended = false;
       const more = async () => {
         if (ended) return null;
         const p = await pull();
         if (p.length) return p;
         ended = true;
-        return settings.cwId ? joinPcm([new Int16Array(Math.round(ID_GAP * SAMPLE_RATE)), morsePcm(`DE ${settings.callsign}`, { wpm: settings.cwWpm })], 0) : null;
+        return cwId;
       };
       // What goes out, in the received pane (fldigi shows it in its transmit window).
       const fig = document.createElement('figure');
@@ -230,7 +235,7 @@ export function keyboardPictures(kb, spec) {
       fig.append(shown, caption);
       kb.addBlock(fig);
       const name = `picture ${sizeLabel(c)}${c.color ? '' : ' grey'} in ${mode}`;
-      ok = await sendAudio({ name, mode, pcm: first, seconds: first.length / SAMPLE_RATE, kind: id, more, noId: true, noLog: true });
+      ok = await sendAudio({ name, mode, pcm: first, seconds: first.length / SAMPLE_RATE, total: seconds, kind: id, more, noId: true, noLog: true });
       caption.textContent = `${ok ? 'Sent' : 'Stopped sending'} ${sizeLabel(c)}${c.color ? '' : ' grey'} in ${mode}${sourceName ? ` (${sourceName})` : ''}`;
       if (ok) log({ dir: 'tx', kind: id, name: sourceName || name, mode, text: name, seconds: Math.round(total / SAMPLE_RATE * 10) / 10, freqHz: currentFrequency() || null });
     } catch (err) {

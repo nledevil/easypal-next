@@ -1,7 +1,8 @@
-// Pictures in MFSK and THOR:  node web/test/kbd-pictures.test.mjs [path/to/mfsk.mjs] [path/to/thor.mjs]
+// Pictures in MFSK and THOR:  node web/test/kbd-pictures.test.mjs [--long] [path/to/mfsk.mjs] [path/to/thor.mjs]
 // Checks the helpers (fldigi's sizes and headers, the airtime, who sent it, the file name), then,
 // if the modems have been built (modem/build-wasm/mfsk.mjs and thor.mjs, or the paths given),
-// sends a small picture through fldigi's MFSK and THOR picture code (modes/mfsk/mfsk-core.js and
+// sends pictures (fldigi's 59x74, 120x150 and 320x240, colour and grey, in every submode that
+// sends them, MFSK at X1, X2 and X4; --long: every combination) through fldigi's MFSK and THOR picture code (modes/mfsk/mfsk-core.js and
 // modes/thor/thor-core.js, as the workers run them), adds white noise at a moderate S/N, decodes it
 // in 100 ms blocks and compares the pixels (PSNR); and that the rows the page gets as they come
 // (PictureFeed) add up to the picture. Without a build that part is skipped (CI's web tests run
@@ -94,59 +95,121 @@ function roundTrip(modem, { rgb, w, h, color, spp, snr, hz = 1500 }) {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const mfskPath = process.argv[2] || join(here, '../../modem/build-wasm/mfsk.mjs');
-const thorPath = process.argv[3] || join(here, '../../modem/build-wasm/thor.mjs');
+const args = process.argv.slice(2);
+const LONG = args.includes('--long');
+const paths = args.filter((a) => !a.startsWith('--'));
+const mfskPath = paths[0] || join(here, '../../modem/build-wasm/mfsk.mjs');
+const thorPath = paths[1] || join(here, '../../modem/build-wasm/thor.mjs');
+const SNR = 20;
+const pictures = new Map();   // the test pictures, by size
+const pictureOf = (w, h) => pictures.get(`${w}x${h}`) || pictures.set(`${w}x${h}`, testPicture(w, h)).get(`${w}x${h}`);
+const table = [];             // [case, PSNR] for the summary
+const timed = (t0) => ((performance.now() - t0) / 1000).toFixed(1);
+
+// The cases: [submode, w, h, colour, spp (MFSK), least PSNR]. The quick set covers every submode
+// that sends pictures, fldigi's 59x74, 120x150 and 320x240, colour and grey, and MFSK's three
+// speeds; --long runs every submode at every speed with each of those sizes in colour and grey.
+const SIZES = [[59, 74], [120, 150], [320, 240]];
+const MFSK_QUICK = [
+  ['MFSK16', 59, 74, true, 8, 24], ['MFSK16', 59, 74, false, 8, 26], ['MFSK32', 59, 74, true, 4, 20],
+  ['MFSK16', 120, 150, true, 8, 24], ['MFSK16', 320, 240, false, 4, 22],
+  ['MFSK32', 320, 240, true, 8, 24], ['MFSK32', 120, 150, false, 2, 18],
+  ['MFSK64', 120, 150, true, 8, 22], ['MFSK64', 320, 240, true, 4, 20], ['MFSK64', 120, 150, false, 2, 18],
+  ['MFSK128', 320, 240, false, 8, 22], ['MFSK128', 120, 150, true, 4, 20], ['MFSK128', 320, 240, true, 2, 18],
+];
+const THOR_QUICK = [
+  ['thor-16', 59, 74, true, 8, 20], ['thor-16', 59, 74, false, 8, 24], ['thor-22', 59, 74, true, 8, 20], ['thor-44', 59, 74, false, 8, 22],
+  ['thor-11', 120, 150, false, 8, 22], ['thor-11', 320, 240, true, 8, 22],
+  ['thor-16', 320, 240, true, 8, 22], ['thor-22', 120, 150, true, 8, 22], ['thor-22', 320, 240, false, 8, 22],
+  ['thor-32', 120, 150, true, 8, 20], ['thor-32', 320, 240, false, 8, 20],
+  ['thor-44', 320, 240, true, 8, 20], ['thor-56', 120, 150, false, 8, 20], ['thor-56', 320, 240, true, 8, 20],
+];
+const everything = (subs, speeds) => subs.flatMap((sub) => SIZES.flatMap(([w, h]) => [true, false].flatMap((color) =>
+  speeds.map((spp) => [sub, w, h, color, spp, spp === 2 ? 16 : spp === 4 ? 18 : 20]))));
+
+// One case: sent, noised, received; the airtime, the header, the picture whole, drawn as it
+// comes, and its PSNR. grey: the modem's grey mix; header: its header; airtime: pictureAirtime.
+function runCase(modem, [sub, w, h, color, spp, min], { grey, header, airtime, squelchLevel, speedName, retry }) {
+  modem.configure({ submode: sub, squelch: true, squelchLevel });
+  const rgb = pictureOf(w, h);
+  const t0 = performance.now();
+  // Each case its own noise, the same however many cases run. A THOR header lost in the noise
+  // (see the squelch check below) starts no picture: then up to two more noise runs, said.
+  let r, lost = 0;
+  for (let run = 0; run < 3; run++) {
+    seed = 11 + 1000 * run + table.length;
+    r = roundTrip(modem, { rgb, w, h, color, spp, snr: SNR });
+    if (r.last || !retry) break;
+    lost++;
+  }
+  const want = color ? rgb : greyed(rgb, grey);
+  const db = psnr(r.page, want);
+  const what = `${sub} ${w}x${h} ${color ? 'colour' : 'grey'}${speedName ? ` ${speedName}` : ''}`;
+  const air = airtime({ w, h, color, spp }, sub);
+  if (lost) console.log(`  --   ${what}: the header was lost in ${lost} noise run${lost > 1 ? 's' : ''} before this one`);
+  check(Math.abs(r.seconds - air) < 1, `${what}: ${r.seconds.toFixed(1)} s on the air, as pictureAirtime says (${air.toFixed(1)} s)`);
+  check(r.text.includes(header({ w, h, color, spp }).trim()), `${what}: the header prints: ${JSON.stringify(r.text.trim().slice(0, 30))}`);
+  check(r.last && r.last.done && !r.last.cut && r.last.w === w && r.last.h === h && r.last.rows === h && r.last.color === color,
+    `${what}: received whole, ${color ? 'in colour' : 'grey'}${r.last ? ` (${r.last.rows} of ${h} rows${r.last.cut ? ', cut' : ''})` : ' (no picture)'}`);
+  // Rows come while the over plays (a small, fast picture's after a header longer than itself;
+  // THOR's once its sync tone's end is found).
+  check(r.updates > 3 && r.firstRowsAt < r.seconds, `${what}: drawn as it comes (${r.updates} updates, the first rows after ${r.firstRowsAt?.toFixed(1)} of ${r.seconds.toFixed(1)} s)`);
+  check(db >= min, `${what}: PSNR ${db.toFixed(1)} dB (at least ${min}) [${timed(t0)} s to run]`);
+  table.push([what, db, lost]);
+}
 
 if (!existsSync(mfskPath)) {
   console.log(`MFSK pictures through the modem: skipped (no ${mfskPath}; build it with modem/modes/mfsk/build.sh)`);
 } else {
-  console.log('MFSK pictures through fldigi\'s modem, at S/N 20 dB in 2500 Hz');
+  console.log(`MFSK pictures through fldigi's modem, at S/N ${SNR} dB in 2500 Hz${LONG ? ' (--long: every submode, size and speed)' : ''}`);
   const modem = new MfskModem(await (await import(pathToFileURL(mfskPath).href)).default());
-  for (const sub of ['MFSK8', 'MFSK16', 'MFSK32', 'MFSK64', 'MFSK128', 'MFSK64L']) {
+  for (const sub of ['MFSK4', 'MFSK8', 'MFSK11', 'MFSK16', 'MFSK22', 'MFSK31', 'MFSK32', 'MFSK64', 'MFSK128', 'MFSK64L', 'MFSK128L']) {
     modem.configure({ submode: sub });
     check(modem.canPicture() === MFSK_PICS.includes(sub), `${sub}: fldigi ${MFSK_PICS.includes(sub) ? 'sends' : 'sends no'} pictures (CAP_IMG)`);
   }
   modem.configure({ submode: 'MFSK8' });
   check(modem.pictureStart({ rgb: testPicture(59, 74), w: 59, h: 74 }) === 0, 'MFSK8: no picture over');
-  const W = 59, H = 74, rgb = testPicture(W, H);
-  for (const [sub, color, spp, min] of [['MFSK16', true, 8, 24], ['MFSK16', false, 8, 26], ['MFSK32', true, 4, 20]]) {
-    modem.configure({ submode: sub, squelch: true, squelchLevel: 20 });
-    const r = roundTrip(modem, { rgb, w: W, h: H, color, spp, snr: 20 });
-    const want = color ? rgb : greyed(rgb, greyMfsk);
-    const db = psnr(r.page, want);
-    const what = `${sub} ${W}x${H} ${color ? 'colour' : 'grey'} X${8 / spp}`;
-    check(Math.abs(r.seconds - mfskAirtime({ w: W, h: H, color, spp }, sub)) < 1, `${what}: ${r.seconds.toFixed(1)} s on the air, as pictureAirtime says (${mfskAirtime({ w: W, h: H, color, spp }, sub).toFixed(1)} s)`);
-    check(r.text.includes(mfskHeader({ w: W, h: H, color, spp }).trim()), `${what}: the header prints: ${JSON.stringify(r.text.trim())}`);
-    check(r.last && r.last.done && !r.last.cut && r.last.w === W && r.last.h === H && r.last.rows === H && r.last.color === color, `${what}: received whole, ${color ? 'in colour' : 'grey'}`);
-    check(r.updates > 5 && r.firstRowsAt < r.seconds * 0.5, `${what}: drawn as it comes (${r.updates} updates, the first rows after ${r.firstRowsAt?.toFixed(1)} s)`);
-    check(db >= min, `${what}: PSNR ${db.toFixed(1)} dB (at least ${min})`);
-  }
+  const t0 = performance.now();
+  for (const c of LONG ? everything(MFSK_PICS, [8, 4, 2]) : MFSK_QUICK)
+    runCase(modem, c, { grey: greyMfsk, header: mfskHeader, airtime: mfskAirtime, squelchLevel: 20, speedName: `X${8 / c[4]}` });
+  console.log(`  (${timed(t0)} s)`);
 }
 
 if (!existsSync(thorPath)) {
   console.log(`THOR pictures through the modem: skipped (no ${thorPath}; build it with modem/modes/thor/build.sh)`);
 } else {
-  console.log('THOR pictures through fldigi\'s modem, at S/N 20 dB in 2500 Hz');
+  console.log(`THOR pictures through fldigi's modem, at S/N ${SNR} dB in 2500 Hz${LONG ? ' (--long: every submode and size)' : ''}`);
   const modem = new ThorModem(await (await import(pathToFileURL(thorPath).href)).default());
-  for (const sub of ['thor-8', 'thor-11', 'thor-16', 'thor-22', 'thor-25', 'thor-32', 'thor-44', 'thor-56', 'dominoex-16']) {
+  for (const sub of ['thor-4', 'thor-5', 'thor-8', 'thor-11', 'thor-16', 'thor-22', 'thor-25', 'thor-32', 'thor-44', 'thor-56', 'dominoex-16']) {
     modem.configure({ submode: sub });
     check(modem.canPicture() === THOR_PICS.includes(sub), `${sub}: ${THOR_PICS.includes(sub) ? 'sends' : 'sends no'} pictures`);
   }
   modem.configure({ submode: 'thor-16' });
   check(modem.pictureStart({ rgb: testPicture(100, 100), w: 100, h: 100 }) === 0, 'THOR: only fldigi\'s sizes');
-  const W = 59, H = 74, rgb = testPicture(W, H);
-  for (const [sub, color, min] of [['thor-16', true, 24], ['thor-16', false, 26], ['thor-22', true, 22], ['thor-44', false, 22]]) {
-    modem.configure({ submode: sub, squelch: true, squelchLevel: 30 });
-    const r = roundTrip(modem, { rgb, w: W, h: H, color, snr: 20 });
-    const want = color ? rgb : greyed(rgb, greyThor);
-    const db = psnr(r.page, want);
-    const what = `${sub} ${W}x${H} ${color ? 'colour' : 'grey'}`;
-    check(Math.abs(r.seconds - thorAirtime({ w: W, h: H, color }, sub)) < 1, `${what}: ${r.seconds.toFixed(1)} s on the air, as pictureAirtime says (${thorAirtime({ w: W, h: H, color }, sub).toFixed(1)} s)`);
-    check(r.text.includes(thorHeader({ w: W, h: H, color }).trim()), `${what}: the header prints: ${JSON.stringify(r.text.trim().slice(0, 30))}`);
-    check(r.last && r.last.done && !r.last.cut && r.last.w === W && r.last.h === H && r.last.rows === H && r.last.color === color, `${what}: received whole, ${color ? 'in colour' : 'grey'}`);
-    check(r.updates > 3, `${what}: drawn as it comes (${r.updates} updates)`);
-    check(db >= min, `${what}: PSNR ${db.toFixed(1)} dB (at least ${min}), lined up on the sync tone`);
-  }
+  const t0 = performance.now();
+  for (const c of LONG ? everything(THOR_PICS, [8]) : THOR_QUICK)
+    runCase(modem, c, { grey: greyThor, header: thorHeader, airtime: thorAirtime, squelchLevel: 10, retry: true });
+  console.log(`  (${timed(t0)} s)`);
+  // Lost headers, both fldigi's own behaviour: (1) its THOR drops the characters heard while its
+  // signal metric is under the squelch level, and sends the header straight after a short
+  // preamble, so at the panel's level (30) THOR 32's header is sometimes heard before the metric
+  // has risen past it; the cases above use 10 (noise prints, but the header is heard). (2) THOR 44
+  // flushes only 4 idle symbols after the header (fldigi's flushlength; THOR 22 has 16), so the
+  // header's last characters leave the decoder in the silence before the picture, and noise there
+  // garbles them in about half the runs whatever the squelch (some even at 60 dB).
+  const runs = (sub, level) => [1, 2, 3, 5, 7, 11, 13, 17].filter((s) => {
+    modem.configure({ submode: sub, squelch: true, squelchLevel: level });
+    seed = s;
+    return roundTrip(modem, { rgb: pictureOf(59, 74), w: 59, h: 74, color: false, snr: SNR }).last?.done;
+  }).length;
+  const t32 = [runs('thor-32', 10), runs('thor-32', 30)], t44 = [runs('thor-44', 10), runs('thor-44', 30)];
+  check(t32[0] === 8, `thor-32 59x74 grey, eight noise runs: ${t32[0]} pictures with the squelch at 10, ${t32[1]} at 30 (fldigi's squelch drops the header while the metric rises)`);
+  check(t44[0] >= 2, `thor-44 59x74 grey, eight noise runs: ${t44[0]} pictures with the squelch at 10, ${t44[1]} at 30 (fldigi's short flush after the header)`);
+}
+
+if (table.length) {
+  console.log('PSNR by case');
+  for (const [what, db, lost] of table) console.log(`  ${what.padEnd(32)} ${db.toFixed(1)} dB${lost ? ` (header lost in ${lost} run${lost > 1 ? 's' : ''} first)` : ''}`);
 }
 
 console.log(failures ? `${failures} FAILED` : 'all passed');

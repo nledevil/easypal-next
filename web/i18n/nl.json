@@ -1224,6 +1224,7 @@
   "End the tour (Esc)": "Rondleiding beëindigen (Esc)",
   "PTT on…": "PTT aan…",
   "Transmitting {1}: {2} left": "{1} zenden: nog {2}",
+  "Transmitting {1}: {2} left ({3}% sent)": "{1} zenden: nog {2} ({3}% verzonden)",
   "Sent {1} ({2}).": "{1} verzonden ({2}).",
   "Stopped.": "Gestopt.",
   "Could not release PTT:": "Kon PTT niet loslaten:",
