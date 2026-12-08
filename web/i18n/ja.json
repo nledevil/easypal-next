@@ -832,6 +832,7 @@
   "no translations in it": "翻訳が含まれていません",
   "Loaded {1} translations from {2}.": "{2} から {1} 件の翻訳を読み込みました。",
   "Could not use that file: {1}": "そのファイルは使えません：{1}",
+  "Automatic": "自動",
   "Automatic ({1})": "自動（{1}）",
   "User-defined: {1}": "ユーザー定義：{1}",
   "User-defined": "ユーザー定義",

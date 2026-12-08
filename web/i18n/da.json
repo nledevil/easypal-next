@@ -832,6 +832,7 @@
   "no translations in it": "ingen oversættelser i den",
   "Loaded {1} translations from {2}.": "Indlæste {1} oversættelser fra {2}.",
   "Could not use that file: {1}": "Kunne ikke bruge den fil: {1}",
+  "Automatic": "Automatisk",
   "Automatic ({1})": "Automatisk ({1})",
   "User-defined: {1}": "Brugerdefineret: {1}",
   "User-defined": "Brugerdefineret",

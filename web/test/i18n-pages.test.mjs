@@ -3,7 +3,8 @@
 // dictionary in web/i18n/guide: valid, marked as a machine draft, each translation with the English
 // tags (same links, <code> word for word, places), and covering at least 75% of the pages (sections
 // added since stay English until translated; the extractor lists them). Then the translator on the
-// extractor's stand-in DOM: units found, translated, and the English put back exactly.
+// extractor's stand-in DOM: units found, each one with a dictionary entry translated, and the English
+// put back exactly.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -66,8 +67,12 @@ console.log('Translator');
   tr.collect(body);
   check(tr.units.length > 300, `collects the guide's units (${tr.units.length})`);
   for (const code of ['de', 'ja', 'ru']) {
-    const n = tr.apply(dictStrings(JSON.parse(readFileSync(dictFile(code), 'utf8'))));
-    check(n === tr.units.length && body.innerHTML !== before, `${code}: every unit translated (${n})`);
+    // Every unit its dictionary has an entry for is translated; a paragraph added since (no entry
+    // yet) stays English, and the extractor lists it, so the guide can change without breaking this.
+    const strings = dictStrings(JSON.parse(readFileSync(dictFile(code), 'utf8')));
+    const withEntry = tr.units.filter((u) => strings[u.key] != null).length;
+    const n = tr.apply(strings);
+    check(n > 0 && n === withEntry && body.innerHTML !== before, `${code}: every unit with an entry translated (${n}/${withEntry} of ${tr.units.length})`);
   }
   // Links and anchors: every href and id the English has, the translation has.
   const attrs = (h, a) => [...h.matchAll(new RegExp(` ${a}="([^"]*)"`, 'g'))].map((m) => m[1]).sort().join('\n');
