@@ -62,6 +62,8 @@ console.log('The mapping to our modes');
     'none for RTTY at 85 Hz shift, MFSK4, Hell X5, Olivia 16/250 (fldigi has no code)');
   check(rsidFor('thor', { submode: 'dominoex-44', fec: true }) === 'DOMINOEX_44' && rsidFor('sstv', {}) === null && rsidFor('easypal', {}) === null, 'DominoEX 44 with FEC: its one code; nothing for SSTV or EasyPal');
 
+  check(rsidFor('fsq', { submode: 'ifkp-2.0' }) === 'IFKP' && rsidFor('fsq', { submode: 'fsq-3' }) === null && heardRsid({ name: 'IFKP', hz: 1500 }).mode === 'fsq',
+    'IFKP: one code for every speed, heard as the FSQ tab; FSQ has none');
   // The submodes named are ones the modes have.
   const subs = { psk: (s) => s in PSK_SUBMODES, mfsk: (s) => MFSK_SUBMODES.some((x) => x.id === s), thor: isThor, hell: isHell, mt63: (s) => MT63_SUBMODES.includes(s),
     olivia: (s) => oliviaId(parseOlivia(s)) === s, rtty: (s) => { const r = parseRtty(s); return [45.45, 50].includes(r.baud) && [85, 170, 425, 850].includes(r.shift); } };

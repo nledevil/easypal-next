@@ -50,6 +50,9 @@ add('HELL_80', 'hell', 'hell80', 'Hell 80');
 add('FM_HELL_105', 'hell', 'fsk105', 'FSK Hell-105');
 add('FM_HELL_245', 'hell', 'fsk245', 'FSK Hell-245');
 add('CW', 'cw', null, 'CW');
+// fldigi's one IFKP code names no speed (fldigi keeps IFKP's speed as a setting): the FSQ tab keeps
+// the speed it has, or 1.0. FSQ itself has no RSID.
+add('IFKP', 'fsq', 'ifkp', 'IFKP');
 // fldigi has codes for these but not the modes (it reports them by name, with no frequency):
 // the page has them, so it can switch to them.
 add('SSTV', 'sstv', null, 'SSTV');
@@ -66,10 +69,11 @@ export function heardRsid({ name, hz }) {
 
 // The RSID our mode sends (fldigi's name), from the mode id and its tuning() ({ submode, hz, fec }),
 // as fldigi's cRsId::assigned() picks it; null when fldigi has none for it (RTTY at 85, 425 or 850
-// Hz shift, MFSK4, Slow Hell, Hell X5 and X9) or for a mode that isn't a keyboard mode.
+// Hz shift, MFSK4, Slow Hell, Hell X5 and X9, FSQ) or for a mode that isn't a keyboard mode.
 export function rsidFor(mode, tuning = {}) {
   const { submode, fec } = tuning;
   if (mode === 'cw') return 'CW';
+  if (mode === 'fsq') return /^ifkp/.test(submode) ? 'IFKP' : null;
   if (mode === 'thor' && /^dominoex-(4|5|8|11|16|22)$/.test(submode)) return `DOMINOEX_${submode.slice(9)}${fec ? '_FEC' : ''}`;
   for (const [name, k] of KNOWN) {
     if (k.mode === mode && k.submode === submode && !k.fec && mode !== 'sstv' && mode !== 'wefax') return name;

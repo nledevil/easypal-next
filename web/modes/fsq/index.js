@@ -94,6 +94,13 @@ const kb = keyboardMode({
   deactivate() { kb.worker.post({ type: 'stop' }); },
   txActive(on) { if (on && replying) replying.onAir = true; },
   waterfallClick,
+  // RSID (../../rsid.js): only IFKP has one (any speed); an IFKP RSID heard switches to IFKP,
+  // keeping its speed, and tunes there unless IFKP's frequency is locked to 1500 Hz.
+  tuning: () => ({ submode: sub(), hz: freq() }),
+  tuneTo({ submode, hz }) {
+    if (submode === 'ifkp' && !ifkp()) { save({ fsqSubmode: 'ifkp-1.0' }); refreshBound('fsqSubmode'); }
+    if (hz != null && !(ifkp() && settings.ifkpFreqLock)) waterfallClick(hz);
+  },
   // "Wait while busy": FSQ's squelch open (an over under way), or the metric well over the noise
   // for a second, in the last 3 s.
   signalPresent: () => performance.now() - lastSignal < 3000,
