@@ -27,12 +27,13 @@
         <li><a href="#psk">PSK31 and PSK63</a></li>
         <li><a href="#rtty">RTTY</a></li>
         <li><a href="#olivia">Olivia and Contestia</a></li>
+        <li><a href="#thor">THOR and DominoEX</a></li>
         <li><a href="#cw">CW (Morse)</a></li>
         <li><a href="#log">The station log</a></li>
         <li><a href="#offline">Offline use and installing</a></li>
         <li><a href="#trouble">Troubleshooting</a></li>
       </ol>
-      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a>, <a href="./?tour=ft4">FT4</a>, <a href="./?tour=wspr">WSPR</a>, <a href="./?tour=psk">PSK</a>, <a href="./?tour=rtty">RTTY</a>, <a href="./?tour=olivia">Olivia</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
+      <p>Prefer to be shown? Take the guided tour of <a href="./?tour=easypal">EasyPal mode</a>, <a href="./?tour=ft8">FT8</a>, <a href="./?tour=ft4">FT4</a>, <a href="./?tour=wspr">WSPR</a>, <a href="./?tour=psk">PSK</a>, <a href="./?tour=rtty">RTTY</a>, <a href="./?tour=olivia">Olivia</a>, <a href="./?tour=thor">THOR</a> or <a href="./?tour=cw">CW</a>. It is also in the app's Help menu. In the app, hover over any control to see what it does.</p>
     </nav>
 
     <section class="panel wide" id="start">
@@ -62,7 +63,7 @@
     <section class="panel wide" id="screen">
       <h2>2. The screen</h2>
       <ul>
-        <li><b>Mode tabs</b> (EasyPal, FT8, FT4, WSPR, PSK, RTTY, Olivia, CW): one mode has the radio at a time. You can't switch while transmitting.</li>
+        <li><b>Mode tabs</b> (EasyPal, FT8, FT4, WSPR, PSK, RTTY, Olivia, THOR, CW): one mode has the radio at a time. You can't switch while transmitting.</li>
         <li><b>Mode tabs</b> become a drop-down when the window is too narrow for them and the pills on one line, and on a phone.</li>
         <li><b>The header pills:</b> your callsign (red until it is set), the dial frequency and band when CAT reports it (dashed if you picked it by hand, without CAT), RX or TX (red while on the air; <b>Wait</b> while a transmission waits for a clear channel, see <a href="#busy">above</a>), and whether the mode is ready.</li>
         <li><b>Receive:</b> <b>Start listening</b> opens the sound card. Until then nothing is decoded.</li>
@@ -291,8 +292,35 @@
       </ul>
     </section>
 
+    <section class="panel wide" id="thor">
+      <h2>9. THOR and DominoEX</h2>
+      <p>THOR and DominoEX are keyboard modes that ride out the things that upset PSK and RTTY: drift, Doppler and the smeared signals of a long path or NVIS. Each character goes out as a few steps between 18 tones, and the receiver follows the steps rather than the tones themselves, so a signal that wanders a little still prints. They are faster than Olivia and easy to tune. The modems are fldigi's, so they work with fldigi and the other programs that have them.</p>
+      <p><b>THOR</b> adds error correction, like Olivia's in spirit: it copies through static crashes and fades that would drop characters in DominoEX. <b>DominoEX</b>, in the same drop-down, has no error correction (unless both ends turn on <b>FEC</b>), but prints at once, with no delay.</p>
+      <h3>Receiving</h3>
+      <ol>
+        <li>Set the radio to USB (or USB-D / DATA) with a filter of about 3 kHz. THOR and DominoEX are found in the digital segments near Olivia; nets and schedules say where, and which setting they use.</li>
+        <li>Pick the <b>Mode</b>: both stations must use the same one. THOR 16 and THOR 22 are the usual THOR settings; DominoEX 11 and 16 the usual DominoEX ones. The number is roughly the speed: higher is faster and wider. The Micro, 4 and 5 settings are slow and narrow, for the low bands.</li>
+        <li>Press <b>Start listening</b>. A THOR or DominoEX signal is a band of tones stepping about. <b>Click its middle.</b> The shaded band on the waterfall is where you receive and transmit; the signal must be inside it.</li>
+        <li>The text appears in the received pane as it comes. DominoEX often gets the first character or two of an over wrong while it locks on; that is normal.</li>
+      </ol>
+      <p>The <b>Signal</b> bar is the decoder's measure of how well it is copying. With <b>Squelch</b> on, it prints only above the level, so noise doesn't print junk between overs (THOR and DominoEX have a level each). For weak signals, slide it left or untick it. If a strong signal prints nothing, try <b>Reverse</b> (a station on LSB) and check the Mode. The line under the controls shows the other station's <b>idle text</b>: what their program sends while they are not typing, often their callsign.</p>
+      <h3>Sending</h3>
+      <ol>
+        <li>Type in the TX box, or press <b>CQ</b> or <b>K1ABC de N0XYZ</b> (their call and yours), then <b>Send</b> (or Ctrl+Enter).</li>
+        <li>Your text shows in red as it goes out. Keep typing: it goes in the same over. While you are not typing, your callsign goes out as idle text, as in fldigi. After 5 seconds with the box empty the over ends. <b>End</b> finishes as soon as the box is empty; <b>Stop</b> (or Esc) ends at once and puts what had not gone out back in the box.</li>
+      </ol>
+      <p>THOR and DominoEX send any text, accented letters and symbols too. With DominoEX <b>FEC</b> on, only plain text goes out, and a note under the box says what is left out. The note also gives the time the text takes.</p>
+      <h3>Logging</h3>
+      <p><b>Log QSO</b> logs the call, name, both reports, the time and the frequency (the dial plus the audio frequency, when the dial is known), as ADIF mode THOR with the submode (THOR16, THOR22…), or DOMINO with the submode DOMINOEX.</p>
+      <h3>Tips</h3>
+      <ul>
+        <li>THOR and DominoEX send full power all the time: set the level with <b>Tune</b>, and run your radio below its rating if it gets hot.</li>
+        <li>Transmissions wait for a clear channel when "wait while busy" is on in Station setup (a THOR or DominoEX signal heard in the last few seconds counts as busy), and get the waterfall text before and your callsign in Morse after when those are on.</li>
+      </ul>
+    </section>
+
     <section class="panel wide" id="cw">
-      <h2>9. CW (Morse)</h2>
+      <h2>10. CW (Morse)</h2>
       <p>Morse code, read and sent with the CW decoder and keyer of fldigi, the popular digital-modes program. You read what it prints, type your side of the QSO, and log it.</p>
       <h3>Receiving</h3>
       <ol>
@@ -314,18 +342,18 @@
     </section>
 
     <section class="panel wide" id="log">
-      <h2>10. The station log</h2>
+      <h2>11. The station log</h2>
       <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4 (WSPR beacons are kept in the log but not in the ADIF, since there is no QSO), PSK ones as PSK / PSK31 (or PSK63, PSK125), RTTY ones as RTTY, Olivia ones as OLIVIA with the submode (OLIVIA 8/250 and so on), Contestia ones as CONTESTI, CW ones as CW, with the RST reports, with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
       <p>The log, received files and settings live in this browser on this computer. Clearing the browser's site data removes them, so export the log now and then.</p>
     </section>
 
     <section class="panel wide" id="offline">
-      <h2>11. Offline use and installing</h2>
+      <h2>12. Offline use and installing</h2>
       <p>After the first visit the page keeps a copy of itself, so it opens without an internet connection: useful in the field or during an emergency net. Everything works offline except hybrid mode. In Chrome and Edge, <b>Install app</b> in the header puts it on your computer like any other program; in Safari use Share → Add to Dock (or Add to Home Screen).</p>
     </section>
 
     <section class="panel wide" id="trouble">
-      <h2>12. Troubleshooting</h2>
+      <h2>13. Troubleshooting</h2>
       <dl class="faq">
         <dt>The sound card list only says "Default"</dt>
         <dd>The browser shows device names only after you allow the microphone: press Start listening and allow it. If the radio's audio device is missing, check it is plugged in; the list updates by itself.</dd>

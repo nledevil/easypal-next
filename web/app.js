@@ -53,10 +53,11 @@ import { ft8, ft4 } from './modes/ft8/index.js';
 import psk from './modes/psk/index.js';
 import rtty from './modes/rtty/index.js';
 import olivia from './modes/olivia/index.js';
+import thor from './modes/thor/index.js';
 import cw from './modes/cw/index.js';
 import wspr from './modes/wspr/index.js';
 
-const MODES = [easypal, ft8, ft4, wspr, psk, rtty, olivia, cw];
+const MODES = [easypal, ft8, ft4, wspr, psk, rtty, olivia, thor, cw];
 for (const m of MODES) addLogLabels(m.logLabels);
 let mode = null;
 

@@ -353,8 +353,9 @@ table.ft8-list tr:hover td { background: color-mix(in srgb, var(--accent) 15%, t
 .cw-bar { position: relative; display: inline-block; width: 90px; height: 10px; vertical-align: middle; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
 .cw-bar #cw-level { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--ok); }
 .cw-bar #cw-sql-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bad); }
-.rtty-level, .olivia-level { width: 90px; vertical-align: middle; }
-.rtty-sql, .olivia-sql { width: 80px; vertical-align: middle; }
+.rtty-level, .olivia-level, .thor-level { width: 90px; vertical-align: middle; }
+.rtty-sql, .olivia-sql, .thor-sql { width: 80px; vertical-align: middle; }
+.thor-sec { display: inline-block; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; font-family: ui-monospace, monospace; }
 /* CW and RTTY have capitals only. */
 #cw-tx, #rtty-tx { text-transform: uppercase; }
 #cw-tx::placeholder, #rtty-tx::placeholder { text-transform: none; }

@@ -28,6 +28,8 @@ const FILES = [
   'modes/rtty/index.js', 'modes/rtty/defaults.js', 'modes/rtty/text.js', 'modes/rtty/receiver.js', 'modes/rtty/rtty-worker.js', 'wasm/rtty.mjs', 'wasm/rtty.wasm',
   // the Olivia mode (Olivia and Contestia)
   'modes/olivia/index.js', 'modes/olivia/defaults.js', 'modes/olivia/olivia-core.js', 'modes/olivia/olivia-worker.js', 'wasm/olivia.mjs', 'wasm/olivia.wasm',
+  // the THOR mode (THOR and DominoEX)
+  'modes/thor/index.js', 'modes/thor/defaults.js', 'modes/thor/thor-core.js', 'modes/thor/thor-worker.js', 'wasm/thor.mjs', 'wasm/thor.wasm',
   // the WSPR mode
   'modes/wspr/index.js', 'modes/wspr/defaults.js', 'modes/wspr/wspr.js', 'modes/wspr/signal.js', 'modes/wspr/wspr-worker.js', 'modes/wspr/wsprnet.js', 'modes/wspr/hopping.js', 'wasm/wspr.mjs', 'wasm/wspr.wasm',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
