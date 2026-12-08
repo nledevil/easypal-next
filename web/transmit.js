@@ -55,6 +55,10 @@ async function waitForClearChannel(run) {
 // Waits for a clear channel first ("wait while busy"), and adds the CW ID if that is on.
 // noId: no CW ID or waterfall text; noWait: start now even if the channel is busy (FT8 starts on
 // the clock, in a band that is always busy); noLog: the mode logs it itself (FT8 logs QSOs).
+// more: optional, for text typed while sending (CW's type-ahead): called while the audio plays,
+// when less than a second of it is left; it returns the next Int16 audio to play straight after
+// (an empty one: nothing yet, ask again), or null when there is no more. The CW ID and waterfall
+// text are not added to such a transmission.
 // Returns true if it went out in full.
 export async function sendAudio(item) {
   if (txRun) return false;
@@ -66,10 +70,10 @@ export async function sendAudio(item) {
   const ac = audioContext();
   await ac.resume();
   let completed = false;
-  const run = { source: null, stopped: false, stop: () => { run.stopped = true; run.source?.stop(); } };
+  const run = { sources: [], stopped: false, stop: () => { run.stopped = true; for (const src of run.sources) src.stop(); } };
   txRun = run;
   txChanged();
-  if (!item.noId && (settings.cwId || settings.wfId)) {
+  if (!item.noId && !item.more && (settings.cwId || settings.wfId)) {
     const pcm = joinPcm([
       settings.wfId ? waterfallTextPcm() : null,
       item.pcm,
@@ -84,24 +88,45 @@ export async function sendAudio(item) {
     setTxStatus('PTT on…');
     await sleep(settings.pttLeadMs);
     if (!run.stopped) {
-      const buf = ac.createBuffer(1, item.pcm.length, SAMPLE_RATE);
-      buf.copyToChannel(pcmToFloat(item.pcm), 0);
-      const src = ac.createBufferSource();
       const gain = ac.createGain();
       gain.gain.value = 10 ** (settings.txLevelDb / 20);
-      src.buffer = buf;
-      src.connect(gain).connect(ac.destination);
+      gain.connect(ac.destination);
       gain.connect(ensureAnalyser());
-      run.source = src;
-      const ended = new Promise((r) => { src.onended = r; });
-      src.start();
-      const t0 = ac.currentTime;
+      // Each piece starts where the last one ends (item.more adds pieces while it plays).
+      let endAt = ac.currentTime, ended = null;
+      const play = (pcm) => {
+        const buf = ac.createBuffer(1, pcm.length, SAMPLE_RATE);
+        buf.copyToChannel(pcmToFloat(pcm), 0);
+        const src = ac.createBufferSource();
+        src.buffer = buf;
+        src.connect(gain);
+        run.sources.push(src);
+        ended = new Promise((r) => { src.onended = r; });
+        const at = Math.max(endAt, ac.currentTime);
+        src.start(at);
+        endAt = at + pcm.length / SAMPLE_RATE;
+      };
+      play(item.pcm);
+      let seconds = item.seconds;
       const tick = setInterval(() => {
-        const left = Math.max(0, item.seconds - (ac.currentTime - t0));
+        const left = Math.max(0, endAt - ac.currentTime);
         setTxStatus(`Transmitting ${item.name}: ${fmtTime(left)} left`);
       }, 500);
-      await ended;
+      if (item.more) {
+        while (!run.stopped) {
+          if (endAt - ac.currentTime < 1) {
+            const next = await item.more();
+            if (!next) break;
+            if (next.length && !run.stopped) { play(next); seconds += next.length / SAMPLE_RATE; }
+          }
+          await sleep(100);
+        }
+      }
+      // A stopped source still fires onended; the last one scheduled ends last.
+      while (!run.stopped && ac.currentTime < endAt - 0.05) await Promise.race([ended, sleep(200)]);
+      if (!run.stopped) await ended;
       clearInterval(tick);
+      item = { ...item, seconds };
       await sleep(settings.pttTailMs);
       completed = !run.stopped;
     }
