@@ -62,7 +62,8 @@ const modemConfig = () => ({
     filter: Number(settings.wefaxFilter) || 0, afc: !!settings.wefaxAfc, autoCenter: !!settings.wefaxAutoCenter,
     maxRows: Math.max(100, Number(settings.wefaxMaxRows) || 4000), slant: Number(settings.wefaxSlant) || 0,
     guard: settings.wefaxGuard !== false },
-  navtex: { afc: !!settings.navtexAfc, reverse: !!settings.navtexReverse, ita2: !!settings.navtexIta2 },
+  navtex: { afc: !!settings.navtexAfc, reverse: !!settings.navtexReverse, ita2: !!settings.navtexIta2,
+    guard: settings.navtexGuard !== false },
   freq: clampNavtexFreq(settings.navtexFreq),
   dialHz: currentFrequency() || 0,
   station: settings.wefaxStation || '',
@@ -175,6 +176,12 @@ const textPane = $('navtex-text');
 const messages = [];   // { time, origin, subject, number, text }
 
 function onNavtex(m) {
+  // The AFC check found the signal well away from where it was tuned, and moved there (navtex_afc.h).
+  const g = m.guard;
+  if (g && g.locked && !last.guard?.locked && settings.navtexAfc && settings.navtexGuard !== false
+    && Math.abs(g.signalHz - clampNavtexFreq(settings.navtexFreq)) >= 15) {
+    setStatus('wefax-status', `AFC check: a NAVTEX signal at ${Math.round(g.signalHz)} Hz, ${Math.round(Math.abs(g.signalHz - clampNavtexFreq(settings.navtexFreq)))} Hz from where you tuned; following it.`);
+  }
   last = { ...last, ...m };
   if (m.text) {
     const wrap = textPane;
@@ -357,7 +364,7 @@ export default {
         { sel: '.wefax-pic-wrap', title: 'The picture', text: 'It fills in a line at a time. Each finished picture goes to Received as a PNG named as fldigi names them: date and time (UTC), the dial frequency and the station.' },
         { sel: '#received-panel', title: 'Received', text: 'Weather fax pictures, kept in this browser with EasyPal\'s pictures: open, save or delete each.' },
       ] : [
-        { sel: '#wefax-navtex .wefax-settings', title: 'NAVTEX settings', text: 'The audio frequency is the middle between the two tones (fldigi\'s 1000 Hz); click the signal on the waterfall to set it. Reverse swaps the tones (an LSB receiver). ITA2 figures for European stations\' figures.' },
+        { sel: '#wefax-navtex .wefax-settings', title: 'NAVTEX settings', text: 'The audio frequency is the middle between the two tones (fldigi\'s 1000 Hz); click the signal on the waterfall to set it. AFC follows it; AFC check tunes to the middle of its two tones, up to 150 Hz away, where fldigi\'s own AFC settles 10 to 20 Hz off. Reverse swaps the tones (an LSB receiver). ITA2 figures for European stations\' figures.' },
         { sel: '#navtex-text', title: 'Text', text: 'Everything decoded, as fldigi prints it, ZCZC headers and NNNN ends included.' },
         { sel: '.navtex-list-wrap', title: 'Messages', text: 'Each message from ZCZC to NNNN: its header B1 (the station\'s letter), B2 (the kind: A navigational warning, B meteorological warning, E forecast, D search and rescue...) and B3B4 (its number). Click one to read it.' },
       ]),

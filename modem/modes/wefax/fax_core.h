@@ -13,6 +13,7 @@
 
 #include "shim_io.h"
 #include "apt_guard.h"
+#include "navtex_afc.h"
 
 class wefax;
 class navtex;
@@ -131,6 +132,19 @@ struct NavtexConfig {
 	bool afc = true;
 	bool reverse = false;       // mark and space swapped (an LSB receiver)
 	bool ita2 = false;          // figures as ITA2 (fldigi's option; US TTY's by default)
+	bool guard = true;          // our AFC check beside fldigi's (navtex_afc.h): with AFC on, the
+	                            // receiver is tuned to the middle of the signal's two tones, found
+	                            // within 150 Hz, through fldigi's own set_freq, and fldigi's AFC
+	                            // (which settles 10-20 Hz high and wanders on noise) is held. Off:
+	                            // fldigi's own AFC.
+};
+
+// What the AFC check hears and did (for the page and the tests).
+struct NavtexGuardInfo {
+	bool locked = false;        // a NAVTEX signal's two tones heard, steadily, where it tunes
+	double signalHz = 0;        // the middle of the two tones, when heard (0 if not)
+	double strength = 0;        // the weaker tone's power above the noise floor (FskPair::STRONG counts)
+	int moves = 0;              // times it retuned the receiver
 };
 
 struct NavtexMessage {
@@ -154,6 +168,7 @@ public:
 	std::string state() const;               // SYNC_SETUP, SYNC or READ_DATA
 	double metric() const;                   // 0..100
 	double snr() const;                      // dB
+	const NavtexGuardInfo &guard() const { return info_; }
 private:
 	NavtexConfig cfg_;
 	std::unique_ptr<navtex> rx_;
@@ -166,4 +181,11 @@ private:
 	std::vector<NavtexMessage> done_;
 	void make();
 	void watchHeaders(const std::string &printed);
+	// The AFC check (navtex_afc.h)
+	FskPair pair_;
+	NavtexGuardInfo info_;
+	int seen_ = 0, missed_ = 0;              // estimates in a row with the pair (near the last), without
+	double lastHz_ = 0;
+	void applyAfc();
+	void watch();                            // after each block fldigi decodes
 };

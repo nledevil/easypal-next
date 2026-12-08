@@ -12,7 +12,10 @@
 //    own behaviour (the stop missed, a picture started on noise);
 //  - NAVTEX: SITOR-B FEC (CCIR 476, each character sent twice, 35 bits apart) made here, a
 //    ZCZC..NNNN message decoded back through noise and off frequency, and its header; plain
-//    SITOR-B; and noise alone.
+//    SITOR-B; and noise alone;
+//  - our AFC check beside fldigi's (modem/modes/wefax/navtex_afc.h): the settled offset with and
+//    without it, signals 25 to 100 Hz off caught and tuned, through noise, reversed, beside a
+//    carrier, and noise alone and with a carrier: no lock, no drift.
 // Without a build the modem part is skipped: CI's web tests run before the modems are built.
 import { existsSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
@@ -460,9 +463,8 @@ if (!existsSync(modPath)) {
     const msg = r.messages[0];
     check(r.messages.length === 1 && msg.origin === 'G' && msg.subject === 'E' && msg.number === 7, `one message, header G E 07 (${JSON.stringify(r.messages.map(({ text, ...h }) => h))})`);
     check(msg && msg.text.includes('GALE WARNING DOVER') && navtexHeader(msg).kindName === 'Meteorological forecast', 'its text, a meteorological forecast');
-    // fldigi's AFC weighs mark against space, and SITOR-B sends 4 marks to 3 spaces: it settles a
-    // little above the signal, well within the receiver's filters.
-    check(Math.abs(r.freq - 1008) < 25, `AFC follows the signal: ${r.freq.toFixed(1)} Hz`);
+    // Our AFC check (navtex_afc.h, on by default) puts it on the middle of the two tones.
+    check(Math.abs(r.freq - 1008) < 3 && r.guard && r.guard.locked, `AFC follows the signal: ${r.freq.toFixed(1)} Hz (sent on 1008)`);
     modem.delete();
   }
   {
@@ -499,6 +501,52 @@ if (!existsSync(modPath)) {
     const r = receiveNavtex(modem, Float32Array.from({ length: SR * 10 }, () => 0.3 * gauss()));
     check(r.messages.length === 0 && r.text.replace(/\s/g, '').length < 10, `noise alone: ${r.text.length} characters, no message`);
     modem.delete();
+  }
+
+  console.log('NAVTEX: our AFC check beside fldigi\'s');
+  // A NAVTEX message as above (about 30 s) and where the receiver ends up.
+  const navRun = ({ off = 0, snr = 6, reverse = false, guard = true, carrier = null, audio = null }) => {
+    const modem = new NavtexModem(m);
+    modem.configure({ sitorB: false, afc: true, reverse, guard });
+    modem.setFrequency(1000);
+    const a = audio || fskAudio(fec(ccir476(body)), 1000 + off, { noise: noiseFor(snr), reverse });
+    if (carrier) for (let i = 0; i < a.length; i++) a[i] += carrier.amp * Math.sin(2 * Math.PI * carrier.hz * i / SR);
+    const r = receiveNavtex(modem, a);
+    modem.delete();
+    return { ...r, copied: r.text.includes('GALE WARNING DOVER') && r.text.includes('SW 8 VEERING NW 6 LATER.') && r.messages.length === 1 };
+  };
+  {
+    // fldigi's own AFC weighs mark against space, and SITOR-B sends 4 marks to 3 spaces: it settles
+    // 10-20 Hz above the signal. The check off is fldigi's own.
+    const off = navRun({ guard: false }), on = navRun({});
+    check(off.copied && off.freq - 1000 > 5 && on.copied && Math.abs(on.freq - 1000) < 2,
+      `settled offset: fldigi's own ${(off.freq - 1000).toFixed(1)} Hz, with the check ${(on.freq - 1000).toFixed(1)} Hz`);
+  }
+  {
+    // Caught 25, 50 and 100 Hz off (fldigi's own AFC sees about ±10 Hz) and put on the signal.
+    const res = [-100, -50, 25, 100].map((off) => ({ off, ...navRun({ off }) }));
+    check(res.every((r) => r.copied && Math.abs(r.freq - 1000 - r.off) < 3),
+      `caught and tuned: ${res.map((r) => `${r.off} Hz off → ${(r.freq - 1000 - r.off).toFixed(1)}${r.copied ? '' : ' (not copied)'}`).join(', ')}`);
+  }
+  {
+    const r = navRun({ off: 0, snr: -3 }), rv = navRun({ off: 40, snr: 3, reverse: true });
+    check(r.copied && Math.abs(r.freq - 1000) < 3, `through noise at -3 dB S/N: copied, ${(r.freq - 1000).toFixed(1)} Hz off`);
+    check(rv.copied && Math.abs(rv.freq - 1040) < 3, `reversed, 40 Hz off: copied, ${(rv.freq - 1040).toFixed(1)} Hz off`);
+  }
+  {
+    // A carrier 175 Hz above the mark tone looks like a mark/space pair with it; it is a line, not a
+    // keyed tone, so it is not taken.
+    const r = navRun({ carrier: { hz: 1260, amp: 0.5 } });
+    check(r.copied && Math.abs(r.freq - 1000) < 3, `a carrier at 1260 Hz beside the signal: ${(r.freq - 1000).toFixed(1)} Hz off, copied`);
+  }
+  {
+    // Noise, and noise with a carrier: the receiver stays where it was put (fldigi's own AFC follows
+    // the noise away).
+    const noise = () => Float32Array.from({ length: SR * 60 }, () => noiseFor(6) * gauss());
+    const on = navRun({ audio: noise() }), off = navRun({ audio: noise(), guard: false });
+    const c = navRun({ audio: noise(), carrier: { hz: 1120, amp: 0.5 } }), c2 = navRun({ audio: noise(), carrier: { hz: 1085, amp: 0.3 } });
+    check(on.freq === 1000 && c.freq === 1000 && c2.freq === 1000 && !on.guard.locked && !c.guard.locked,
+      `60 s of noise: stays on 1000 Hz (fldigi's own AFC: ${off.freq.toFixed(0)} Hz); with a carrier at 1120 or 1085 Hz: ${c.freq.toFixed(0)}, ${c2.freq.toFixed(0)} Hz`);
   }
   console.log(`  (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 }

@@ -225,6 +225,7 @@ void waterfall::feed(const double *buf, int len)
 		if (fill_ == BLOCK) {
 			fill_ = 0;
 			compute();
+			frames_++;
 		}
 	}
 }

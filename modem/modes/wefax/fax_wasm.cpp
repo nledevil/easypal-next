@@ -25,11 +25,13 @@
 //   fax.delete();
 //
 //   const nav = new m.Navtex();
-//   nav.configure({ sitorB: false, afc: true, reverse: false, ita2: false });
+//   nav.configure({ sitorB: false, afc: true, reverse: false, ita2: false,
+//                   guard: true });  // guard: our AFC check (navtex_afc.h)
 //   nav.setFrequency(1000);          // the centre between mark (+85 Hz) and space (-85 Hz)
 //   const bytes = nav.push(float32Samples48k);   // Uint8Array: the characters printed
 //   nav.takeMessages();              // [{ origin, subject, number, text }]: messages ended (ZCZC..NNNN)
 //   nav.frequency(); nav.state(); nav.metric(); nav.snr(); nav.reset();
+//   nav.guard();                     // { locked, signalHz, strength, moves }: what the AFC check hears
 //
 // Run it in a Web Worker: push() does the DSP synchronously.
 #include <emscripten/bind.h>
@@ -148,6 +150,7 @@ public:
 		c.afc = boolOr(o, "afc", c.afc);
 		c.reverse = boolOr(o, "reverse", c.reverse);
 		c.ita2 = boolOr(o, "ita2", c.ita2);
+		c.guard = boolOr(o, "guard", c.guard);
 		core_.configure(c);
 	}
 	void setFrequency(double hz) { core_.setFrequency(hz); }
@@ -175,6 +178,16 @@ public:
 	std::string state() const { return core_.state(); }
 	double metric() const { return core_.metric(); }
 	double snr() const { return core_.snr(); }
+	val guard() const
+	{
+		const NavtexGuardInfo &g = core_.guard();
+		val o = val::object();
+		o.set("locked", g.locked);
+		o.set("signalHz", g.signalHz);
+		o.set("strength", g.strength);
+		o.set("moves", g.moves);
+		return o;
+	}
 private:
 	NavtexCore core_;
 };
@@ -218,6 +231,7 @@ EMSCRIPTEN_BINDINGS(wefax)
 		.function("reset", &Navtex::reset)
 		.function("state", &Navtex::state)
 		.function("metric", &Navtex::metric)
-		.function("snr", &Navtex::snr);
+		.function("snr", &Navtex::snr)
+		.function("guard", &Navtex::guard);
 	emscripten::constant("sampleRate", 48000);
 }

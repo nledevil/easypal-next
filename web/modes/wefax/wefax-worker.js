@@ -6,7 +6,7 @@
 //   {type:'rxPort'} + MessagePort transfer   live audio: 48 kHz Float32Array blocks (~100 ms)
 //   {type:'stop'}                            the receiver is off (another mode is active)
 //   {type:'config', cfg}                     {submode: 'fax' | 'navtex' | 'sitorb', fax: {ioc, lpm,
-//                                            filter, afc, autoCenter, maxRows, slant}, navtex: {afc,
+//                                            filter, afc, autoCenter, maxRows, slant, guard}, navtex: {afc, guard,
 //                                            reverse, ita2}, freq (NAVTEX, Hz), dialHz, station}
 //   {type:'freq', hz}                        NAVTEX: listen here (the centre between mark and space)
 //   {type:'dial', hz}                        the radio's frequency, for the pictures' names
