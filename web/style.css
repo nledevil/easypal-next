@@ -263,7 +263,9 @@ table.credits td:last-child { white-space: nowrap; color: var(--muted); }
 .tabs button { background: transparent; color: var(--muted); border: 0; padding: 5px 14px; border-radius: 6px; }
 .tabs button[aria-selected="true"] { background: var(--accent); color: #fff; }
 .tabs button:disabled { opacity: .5; }
-/* Six modes: on a phone the tabs wrap onto a second line rather than push the page sideways. */
+/* Seven modes: tighter tabs below 1280 px keep the header on one line at 1024. */
+@media (max-width: 1280px) { .tabs button { padding: 5px 9px; } header h1 { min-width: 100px; } }
+/* On a phone the tabs wrap onto a second line rather than push the page sideways. */
 @media (max-width: 560px) { .tabs { flex-wrap: wrap; } .tabs button { padding: 5px 10px; } }
 
 /* ---------------------------------------------------------------- FT8 */
