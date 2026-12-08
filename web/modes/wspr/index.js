@@ -2,9 +2,10 @@
 // wsprd (in wspr-worker.js) once its 114 s of audio are in, and listed as WSJT-X lists them, with
 // the distance and bearing from our grid. Our own beacon (call, grid, power) goes out in about
 // "TX %" of the slots, chosen at random as WSJT-X does, starting 1 s into the slot. WSPR has no
-// QSOs: decodes don't go in the station log, our transmissions do. Uploading spots to WSPRnet is
-// not done (yet). The rules are in wspr.js, the audio in signal.js; the shell (../../app.js) calls
-// the hooks of the mode object at the end.
+// QSOs: decodes don't go in the station log, our transmissions do. With "Upload spots" each slot's
+// decodes go to wsprnet.org (wsprnet.js), and with "Band hopping" each slot's band follows WSJT-X's
+// coordinated schedule (hopping.js). The rules are in wspr.js, the audio in signal.js; the shell
+// (../../app.js) calls the hooks of the mode object at the end.
 import './defaults.js';
 import { settings, save, onSettingsChange, refreshBound } from '../../settings.js';
 import { currentFrequency, onFrequency, tuneTo, canTune, catEnabled } from '../../ptt.js';
@@ -12,12 +13,15 @@ import { formatFrequency } from '../../cat.js';
 import { bandOf } from '../../log-format.js';
 import { SAMPLE_RATE, decodeAudioFile, isListening, setWaterfallMarks, markWaterfallRow } from '../../audio.js';
 import { sendAudio, sendTune, transmitting, stopTransmitting, onTxChange } from '../../transmit.js';
+import { tonePcm } from '../../ops.js';
 import { $, setStatus, showHeaderState, openSetup } from '../../ui.js';
 import {
   SLOT_MS, LATE_MS, TX_MIN_HZ, TX_MAX_HZ, BANDWIDTH_HZ, DIALS, POWERS, slotOf, slotStart, txStartOf, utcHm,
   dbmLabel, beaconMessages, nextTxSlot, gridDistance,
 } from './wspr.js';
 import { wsprPcm } from './signal.js';
+import { SpotUploader, SPREAD_MS, slotBodies, uploadProblem } from './wsprnet.js';
+import { BandHopper, TxTable, TUNE_SECONDS, COORDINATED, coordinatedDial } from './hopping.js';
 
 const MAX_ROWS = 400;
 
@@ -73,8 +77,9 @@ function decodeRow(d, label) {
   });
 }
 
-function onDecodes({ slot, list, ms }) {
+function onDecodes({ slot, list, ms, dialHz }) {
   list.sort((a, b) => a.freqMHz - b.freqMHz);
+  if (settings.wsprUpload) queueUpload(slot, list, dialHz ?? currentFrequency());
   for (const d of list) decodeRow(d, utcHm(slotStart(slot)));
   $('wspr-count').textContent = `${list.length} decoded at ${utcHm(slotStart(slot))} in ${ms} ms`;
   if (list.length) $('wspr-list').tBodies[0].rows[$('wspr-list').tBodies[0].rows.length - list.length]?.classList.add('slot-start');
@@ -98,7 +103,8 @@ const txHz = () => Math.round(Math.max(TX_MIN_HZ, Math.min(TX_MAX_HZ, settings.w
 const txPct = () => Math.max(0, Math.min(100, Number(settings.wsprTxPct) || 0));
 
 function plan(fromSlot) {
-  nextTx = txEnabled ? nextTxSlot(fromSlot, txPct()) : null;
+  // Hopping: WSJT-X's 2-hour TX tables; otherwise K1JT's random gaps (the same at 25% and under).
+  nextTx = !txEnabled ? null : hopping() ? txTable.nextAfter(fromSlot, txPct()) : nextTxSlot(fromSlot, txPct());
   showTxState();
 }
 
@@ -134,7 +140,9 @@ function showPlan() {
   let later = '';
   if (nextTx != null && nextTx > s + 1) later = ` Next transmission at ${utcHm(slotStart(nextTx))}.`;
   else if (!txEnabled && nextTx == null) later = txPct() ? ' TX is off.' : ' Receive only (TX 0%).';
-  $('wspr-plan').textContent = `This slot (${utcHm(slotStart(s))}): ${thisSlot}. Next (${utcHm(slotStart(s + 1))}): ${next}.${later}`;
+  const h = hopping() ? hopFor(s + 1) : null;
+  const on = h ? ` on ${bandOf(h.dial)}` : '';
+  $('wspr-plan').textContent = `This slot (${utcHm(slotStart(s))}): ${thisSlot}. Next (${utcHm(slotStart(s + 1))}): ${next}${on}.${later}`;
 }
 
 $('wspr-enable').onclick = () => enableTx(!txEnabled);
@@ -213,6 +221,117 @@ function waterfallClick(hz) {
   refreshBound('wsprTxHz');
 }
 
+// ---------------------------------------------------------------- WSPRnet
+// "Upload spots": each decoded slot's spots (or, with none, a "listened" report) go from this
+// browser to wsprnet.org, as WSJT-X sends them (wsprnet.js), 0-20 s after the decode. No relay:
+// wsprnet.org allows no CORS, so the request goes 'no-cors' and its answer can't be read; the page
+// says "sent", never "accepted". Live slots only (not recordings).
+const appVersion = () => {
+  const commit = document.getElementById('app-version')?.dataset.commit;
+  return `EasyPal Next ${commit ? commit.slice(0, 7) : 'dev'}`;
+};
+const uploader = new SpotUploader({
+  fetch: (url, init) => window.fetch(url, init),   // looked up each time (a test replaces it)
+  online: () => window.navigator.onLine !== false,
+  onChange: () => showNet(),
+});
+let netNote = '';   // why the last slot wasn't queued, if it wasn't
+setInterval(() => { if (settings.wsprUpload) uploader.tick(); }, 1000);
+
+function queueUpload(slot, list, dialHz) {
+  const rx = { call: settings.callsign, grid: settings.grid, dialHz, txHz: txHz(), txPct: txEnabled ? txPct() : 0, dbm: settings.wsprDbm, version: appVersion() };
+  const problem = uploadProblem(rx);
+  netNote = problem ? `${utcHm(slotStart(slot))} not uploaded: ${problem}.` : '';
+  if (!problem) uploader.add(slotStart(slot), slotBodies(slotStart(slot), list, rx), Math.random() * SPREAD_MS);
+  showNet();
+}
+
+function showNet() {
+  const el = $('wspr-net-status');
+  const parts = [];
+  if (settings.wsprUpload) {
+    const st = uploader.state();
+    const problem = uploadProblem({ call: settings.callsign, grid: settings.grid, dialHz: currentFrequency() });
+    let t = 'WSPRnet: ';
+    if (problem) t += `to upload, ${problem}.`;
+    else if (st.busy) t += `sending ${utcHm(st.next.slotMs)}…`;
+    else if (st.failures) t += `could not send (${st.error}); trying again at ${new Date(st.retryAt).toISOString().slice(11, 19)}.`;
+    else if (st.last) {
+      const what = st.last.stat ? 'no decodes, listening report' : `${st.last.spots} spot${st.last.spots === 1 ? '' : 's'}`;
+      t += st.last.result === 'rejected' ? `${utcHm(st.last.slotMs)} refused: ${st.last.reply}.` : `${utcHm(st.last.slotMs)} ${what} ${st.last.result}.`;
+    } else t += 'each slot is sent once it is decoded.';
+    if (st.queued && !st.busy) t += ` ${st.queued} slot${st.queued === 1 ? '' : 's'} waiting.`;
+    if (st.dropped) t += ` ${st.dropped} dropped while offline.`;
+    if (netNote) t += ` ${netNote}`;
+    parts.push(t);
+  }
+  if (settings.wsprHop && !hopBands().length) parts.push('Band hopping: pick the bands under More.');
+  el.textContent = parts.join(' ');
+  el.title = settings.wsprUpload ? 'Sent: the request left this browser for wsprnet.org. The site doesn\'t let web pages read its answer, so whether it took the spots isn\'t known here; look yourself up on wsprnet.org to see them.' : '';
+}
+setInterval(() => { if (settings.wsprUpload && active) showNet(); }, 1000);
+
+// ---------------------------------------------------------------- band hopping
+// WSJT-X's band hopping (hopping.js): each slot's band by the coordinated schedule, or one of
+// ours at random when that band isn't ours, chosen once per slot. The hop is made 115.5 s into the
+// slot before, after it is decoded (114.5 s), so no slot's audio spans two bands. With CAT the
+// radio is tuned; without, the page says which band to set (and doesn't record it as the dial
+// until the band is picked under Band, so decodes and uploads keep the right frequency).
+const HOP_AT_S = 115.5;
+const hopper = new BandHopper();
+const txTable = new TxTable();
+let hopPlan = null;   // {slot, dial, coordinated}
+let hopDone = null;   // the slot last hopped for
+function hopBands() { return (settings.wsprHopBands || []).filter((f) => DIALS.includes(f)); }
+function hopping() { return !!settings.wsprHop && hopBands().length > 0; }
+function hopFor(slot) {
+  if (hopPlan?.slot !== slot) {
+    const h = hopper.next(slotStart(slot), hopBands());
+    hopPlan = h ? { slot, ...h } : null;
+  }
+  return hopPlan;
+}
+
+async function hop(slot) {
+  const h = hopFor(slot);
+  if (!h) return;
+  const at = utcHm(slotStart(slot)), where = `${bandOf(h.dial)} (${formatFrequency(h.dial)})`;
+  const why = h.coordinated ? '' : ` (the schedule's ${bandOf(coordinatedDial(slotStart(slot)))} isn't one of yours: picked at random)`;
+  if (currentFrequency() === h.dial) return;
+  if (!canTune()) {
+    setStatus('wspr-status', `Band hopping: set the radio to ${where} USB for the ${at} slot, then pick it under Band.`, 'bad');
+    return;
+  }
+  try {
+    const got = await tuneTo(h.dial);
+    if (got !== h.dial) { setStatus('wspr-status', `Band hopping: the radio went to ${formatFrequency(got)}, not ${formatFrequency(h.dial)}.`, 'bad'); return; }
+    setStatus('wspr-status', `Hopped to ${where} for ${at}${why}.`, 'ok');
+    if (settings.wsprHopTune && txEnabled && !transmitting()) {
+      const pcm = tonePcm({ seconds: TUNE_SECONDS });
+      sendAudio({ pcm, seconds: TUNE_SECONDS, name: 'tune-up after a hop', logName: '', kind: 'tune', noId: true, noWait: true, mode: '1500 Hz' });
+    }
+  } catch (err) {
+    setStatus('wspr-status', `Band hopping: could not tune the radio: ${err.message}`, 'bad');
+  }
+}
+
+// The bands to hop on: a checkbox for each WSPR dial, saved as wsprHopBands.
+function showHopBands() {
+  const box = $('wspr-hop-bands'), on = new Set(hopBands());
+  if (!box.children.length) {
+    for (const f of DIALS) {
+      const label = document.createElement('label');
+      label.className = 'inline';
+      label.title = `${formatFrequency(f)} USB${COORDINATED.includes(f) ? ', in the coordinated schedule' : ': not in the coordinated schedule, used when the schedule\'s band isn\'t one of yours'}`;
+      const cb = Object.assign(document.createElement('input'), { type: 'checkbox', value: String(f) });
+      cb.onchange = () => save({ wsprHopBands: DIALS.filter((d) => box.querySelector(`input[value="${d}"]`).checked) });
+      label.append(cb, ` ${bandOf(f)}`);
+      box.append(label);
+    }
+  }
+  for (const cb of box.querySelectorAll('input')) cb.checked = on.has(Number(cb.value));
+}
+
 // ---------------------------------------------------------------- band
 // WSJT-X's WSPR dials. With CAT picking one tunes the radio; without, it records the dial set by
 // hand. Moving to another band clears the list.
@@ -246,7 +365,7 @@ onSettingsChange((c) => { if ('catRig' in c) showBands(); });
 let lastBand = '';
 onFrequency((hz) => {
   const band = bandOf(hz);
-  if (band && lastBand && band !== lastBand) $('wspr-clear').click();
+  if (band && lastBand && band !== lastBand && !hopping()) $('wspr-clear').click();   // hopping: one list for all bands
   if (band) lastBand = band;
   showBands();
   sendConfig();
@@ -268,6 +387,7 @@ function clockTick() {
   $('wspr-idle').hidden = !idle;
   $('wspr-slot').value = into;
   $('wspr-slot').title = `${Math.floor(into)} s into the slot that began at ${utcHm(slotStart(s))} UTC; decoded 114 s in`;
+  if (hopping() && into >= HOP_AT_S && hopDone !== s + 1) { hopDone = s + 1; hop(s + 1); }
   showPlan();
 }
 setInterval(clockTick, 250);
@@ -299,6 +419,13 @@ onSettingsChange((c) => {
   if ('wsprTxPct' in c && txEnabled) plan(slotOf(correctedNow()));
   if (['callsign', 'grid', 'wsprDbm', 'wsprTxHz', 'wsprTxPct'].some((k) => k in c)) showTxState();
   if ('wsprTxHz' in c) showMarks();
+  if (['wsprHop', 'wsprHopBands'].some((k) => k in c)) {
+    hopPlan = null;
+    if (txEnabled) plan(slotOf(correctedNow()));
+    showHopBands();
+  }
+  if ('wsprUpload' in c && !settings.wsprUpload) uploader.clear();
+  if (['wsprUpload', 'wsprHop', 'wsprHopBands', 'callsign', 'grid'].some((k) => k in c)) showNet();
 });
 onTxChange(() => showTxState());
 
@@ -317,6 +444,8 @@ export default {
     refreshBound('wsprDbm');
     sendConfig();
     showTxState();
+    showHopBands();
+    showNet();
   },
   activate() {
     active = true;
@@ -327,6 +456,7 @@ export default {
     showMarks();
     showBands();
     showTxState();
+    showNet();
   },
   deactivate() {
     active = false;

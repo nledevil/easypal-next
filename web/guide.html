@@ -191,8 +191,12 @@
         <li>WSPR transmits at full power for nearly 2 minutes: make sure your radio can take it, and turn the power down if not.</li>
         <li><b>Depth</b> is WSJT-X's Fast, Normal and Deep. Deep finds the most and is the slowest, a few seconds at most on a busy band, and there is time for it: the next slot isn't decoded for two minutes.</li>
         <li><b>Decode a recording</b> decodes a WAV saved by WSJT-X (one slot, starting on the even minute) or a longer one, 2 minutes at a time.</li>
-        <li>Spots are not sent to WSPRnet (wsprnet.org) yet: the decodes stay on this screen.</li>
       </ul>
+      <h3>Uploading spots to WSPRnet</h3>
+      <p>Tick <b>Upload spots</b> to send what you decode to <a href="https://wsprnet.org">wsprnet.org</a>, the worldwide WSPR map, as WSJT-X does: after each slot, the stations you heard (or, if you heard none, a note that you were listening), with your callsign, grid square and the band. It needs your callsign and grid in Station setup, and the band (picked under Band, or read by CAT). Only live decodes are sent, not recordings. They go straight from your browser to wsprnet.org; if you are offline they wait and go when the connection is back (up to an hour's worth).</p>
+      <p>The line under the box says what was last <b>sent</b>. wsprnet.org doesn't let web pages read its answers, so the page can't tell whether it took them: look your callsign up on wsprnet.org to see your spots.</p>
+      <h3 id="wspr-hopping">Band hopping</h3>
+      <p>Tick <b>Band hopping</b> to change band every slot, as WSJT-X does, then tick your bands under <b>More</b>. Hopping stations all follow one schedule, so they meet on the same band at the same time: 160 m at :00, :20 and :40 past the hour, then 80, 60, 40, 30, 20, 17, 15, 12 and 10 m, 2 minutes each. When the scheduled band isn't one of yours, one of yours is picked at random. The line under the clock shows the next slot's band. With CAT the radio is tuned just after each slot is decoded; without CAT the page tells you which band to set (pick it under Band once you have). While hopping, your transmissions follow WSJT-X's 2-hour schedule, which spreads them over the bands. With an automatic antenna tuner, tick <b>Tune 2.5 s after each hop</b>: a short tone, sent only with TX on, lets it tune before the next slot.</p>
     </section>
 
     <section class="panel wide" id="psk">
