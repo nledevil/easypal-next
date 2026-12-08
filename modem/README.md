@@ -1,4 +1,4 @@
-# hamdrm modem
+# Modems
 
 The HamDRM modem used by EasyPal Next. It wraps QSSTV's DRM code (vendored, unmodified apart from marked fixes, in `../third_party/qsstv`) behind a small API: `include/hamdrm/modem.h`.
 
@@ -86,3 +86,14 @@ These are EasyPal's ways to get a whole file through a fading path. QSSTV made t
 - Depends on Qt Core and FFTW only. Gui, Widgets and Network were removed with small shims: `QApplication` maps to `QCoreApplication`, a file-extension `QImage` check stands in for the real one, and the FTP helper is replaced by the `onHybridRequest` callback.
 - WebAssembly build works: its TX audio is bit-identical to native, it decodes native TX byte-for-byte, and it decodes at about 230× real time. Qt's wasm event dispatcher uses `window.setTimeout`, which a Web Worker lacks, so the browser build installs a manual dispatcher instead.
 - Vendored QSSTV patches so far (all marked `easypal-next:`): the Qt 6 stale-pointer fix in the MOT header parser, one include swap in `sourcedecoder.cpp`, the read-only `sourceDecoder::currentProgress()`, the three RS/BSR fixes above, the FIX segment-size override (`fixSegmentSize`, in `MOTSlideShow.cpp`), the hybrid string-reversal fix, text files (`.txt`, `.chat`: EasyPal's text messages) delivered as received files and not only as a "display text" event (test: `node wasm/test/text.mjs build-wasm/hamdrm.mjs`), and the Numerical Recipes routines (`nrutil`, `ludcmp`, `lubksb`) replaced by `drmrx/matinv.cpp`. They could not be redistributed. The new code decodes every test signal (5 modes clean and with noise, plus the off-air sample) byte-identically, with MER within 0.05 dB. A singular matrix used to exit the program; now it gives a zero inverse, and the receiver keeps running.
+
+## The other modes' modems
+
+Each mode that needs a native modem (fldigi's PSK, RTTY and CW; WSJT-X's WSPR) has its own folder, `modes/<id>/`, with a small C/C++ shim over the vendored code (`../third_party/fldigi`, `../third_party/wsjtx`) and a `build.sh` that builds `<id>.mjs` and `<id>.wasm` with plain `emcc` (no Qt) into `$OUT`:
+
+```bash
+source ~/emsdk/emsdk_env.sh
+OUT=$PWD/build-wasm bash modes/<id>/build.sh   # -> build-wasm/<id>.mjs + <id>.wasm
+```
+
+They go into `build-wasm/` beside hamdrm, so the dev server (`web/serve.mjs`) serves them at `/wasm/<id>.mjs`, and `scripts/deploy-web.sh` and CI ship every `.mjs` and `.wasm` found there. Vendored files are copied in unchanged, at their original paths; anything a mode needs changed lives in its own `modes/<id>/` folder instead. If a modem needs FFTW, use the one `wasm/build-fftw.sh` builds.

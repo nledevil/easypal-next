@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Publishes the web page and the wasm modem to easypal.org/app/.
 #   scripts/deploy-web.sh [wasm-dir] [target]
-# wasm-dir: where hamdrm.mjs and hamdrm.wasm are (default modem/build-wasm).
+# wasm-dir: where hamdrm.mjs and hamdrm.wasm are (default modem/build-wasm). Every other <id>.mjs and
+#           <id>.wasm there (the other modes' modems, built by modem/modes/<id>/build.sh) goes up too.
 # target:   rsync destination (default $DEPLOY_TARGET, else ubuntu@easypal.org:/var/www/easypal.org/www/app/).
 #           The CI deploy key is locked to the app folder by rrsync, so CI passes "ubuntu@easypal.org:".
 # Only the page goes up: web/*.html, *.css, *.js, the manifest, icons/ and modes/ (each mode's .js). The .mjs files in web/ (dev server, hybrid relay,
@@ -23,7 +24,7 @@ cp -R "$root/web/icons" "$stage/icons"
 # The hybrid relay people run on their own computer (easypal.org runs none), as one file.
 node "$root/scripts/bundle-relay.mjs" "$stage/easypal-relay.mjs"
 node --check "$stage/easypal-relay.mjs"
-cp "$wasm/hamdrm.mjs" "$wasm/hamdrm.wasm" "$stage/wasm/"
+cp "$wasm"/*.mjs "$wasm"/*.wasm "$stage/wasm/"   # hamdrm, and each mode's modem beside it
 # Every module the page imports must be in the upload (paths are relative to the importing file).
 while read -r js; do
   for m in $(grep -hoE "(from |import |new URL\()'\.\.?/[^']+'" "$js" | grep -oE "\.\.?/[^']+" | sort -u); do

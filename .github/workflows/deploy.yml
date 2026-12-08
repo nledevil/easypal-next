@@ -91,18 +91,31 @@ jobs:
           cmake --build modem/build-wasm --target hamdrm-web -j "$(nproc)"
           ls -l modem/build-wasm/hamdrm.mjs modem/build-wasm/hamdrm.wasm
 
+      - name: Build the other modes' modems
+        # Each modem/modes/<id>/build.sh builds <id>.mjs and <id>.wasm into $OUT with emcc (no Qt).
+        run: |
+          source ~/emsdk/emsdk_env.sh
+          shopt -s nullglob
+          for b in modem/modes/*/build.sh; do echo "== $b"; OUT="$PWD/modem/build-wasm" bash "$b"; done
+          ls -l modem/build-wasm/*.mjs modem/build-wasm/*.wasm
+
       - name: Modem tests (text round trip, Replay RX, receive lamps)
         run: |
           node modem/wasm/test/text.mjs modem/build-wasm/hamdrm.mjs
           node modem/wasm/test/replay.mjs modem/build-wasm/hamdrm.mjs
           node web/test/rx-lights.test.mjs modem/build-wasm/hamdrm.mjs
 
+      - name: Web tests again, with every modem built
+        # Tests that need a modem look for it in modem/build-wasm and skip that part without it
+        # (as in the test job above); here they all run.
+        run: for t in web/test/*.test.mjs; do echo "== $t"; node "$t"; done
+
       - uses: actions/upload-artifact@v4
         with:
           name: hamdrm-wasm
           path: |
-            modem/build-wasm/hamdrm.mjs
-            modem/build-wasm/hamdrm.wasm
+            modem/build-wasm/*.mjs
+            modem/build-wasm/*.wasm
           if-no-files-found: error
           retention-days: 14
 
