@@ -6,7 +6,8 @@ export const SAMPLE_RATE = 48000;
 
 // QSSTV's table (src/sstv/sstvparam.cpp, SSTVTable): index (QSSTV's esstvMode), short name, name,
 // seconds of picture (without leader, VIS and FSK ID), pixels per line, lines, VIS code.
-// test/sstv.test.mjs checks it against the built modem.
+// test/sstv.test.mjs checks it against the built modem. One change, made in the modem too
+// (modem/modes/sstv/sstv_core.cpp): MR175's VIS code is MMSSTV's 0x4C23, where QSSTV has MR140's.
 export const MODES = [
   [0, 'M1', 'Martin 1', 114.297, 320, 256, 0xAC], [1, 'M2', 'Martin 2', 58.064, 320, 256, 0x28],
   [2, 'S1', 'Scottie 1', 109.6325, 320, 256, 0x3C], [3, 'S2', 'Scottie 2', 71.0945, 320, 256, 0xB8],
@@ -25,7 +26,7 @@ export const MODES = [
   [25, 'MP140', 'MP140', 139.528, 320, 256, 0x2A23], [26, 'MP175', 'MP175', 175.373, 320, 256, 0x2C23],
   [27, 'MR73', 'MR73', 73.298, 320, 256, 0x4523], [28, 'MR90', 'MR90', 90.195, 320, 256, 0x4623],
   [29, 'MR115', 'MR115', 115.285, 320, 256, 0x4923], [30, 'MR140', 'MR140', 140.374, 320, 256, 0x4a23],
-  [31, 'MR175', 'MR175', 175.192, 320, 256, 0x4a23],
+  [31, 'MR175', 'MR175', 175.192, 320, 256, 0x4c23],
   [32, 'ML180', 'ML180', 180.2085, 640, 496, 0x8523], [33, 'ML240', 'ML240', 239.7328, 640, 496, 0x8623],
   [34, 'ML280', 'ML280', 280.406, 640, 496, 0x8923], [35, 'ML320', 'ML320', 320.091, 640, 496, 0x8A23],
   [36, 'FAX480', 'FAX480', 133.633, 512, 500, 0x00],
@@ -38,9 +39,11 @@ export const MODES = [
 export const modeByShort = (s) => MODES.find((m) => m.short === s) || null;
 export const modeByIndex = (i) => MODES[i] || null;
 
-// The modes we send, grouped as the drop-down shows them. Left out: FAX480 and AVT (no VIS, not
-// SSTV as usually sent), MR175 (QSSTV gives it MR140's VIS code, so it is received as MR140), and
-// the narrow modes (QSSTV's receiver doesn't find their VIS, and takes MC-N for wide modes).
+// The modes we send, grouped as the drop-down shows them. Not sent: MMSSTV's MC110-N, MC140-N and
+// MC180-N (QSSTV builds them as wide modes, so they would go out with the wrong tones and VIS, and
+// its receiver doesn't give back what its transmitter sends); they are received as QSSTV does.
+// AVT is sent by the modem's own code (QSSTV's AVT transmitter sends no header and puts the
+// colours out of place): as QSSTV's receiver reads it, not checked against another AVT program.
 export const TX_GROUPS = [
   ['Martin', ['M1', 'M2']],
   ['Scottie', ['S1', 'S2', 'SDX']],
@@ -48,22 +51,34 @@ export const TX_GROUPS = [
   ['PD', ['PD50', 'PD90', 'PD120', 'PD160', 'PD180', 'PD240', 'PD290']],
   ['Wraase SC2', ['SC2-60', 'SC2-120', 'SC2-180']],
   ['Pasokon', ['P3', 'P5', 'P7']],
-  ['MMSSTV', ['MP73', 'MP115', 'MP140', 'MP175', 'MR73', 'MR90', 'MR115', 'MR140', 'ML180', 'ML240', 'ML280', 'ML320']],
-  ['Black and white', ['BW8', 'BW12']],
+  ['MMSSTV', ['MP73', 'MP115', 'MP140', 'MP175', 'MR73', 'MR90', 'MR115', 'MR140', 'MR175', 'ML180', 'ML240', 'ML280', 'ML320']],
+  ['MMSSTV narrow', ['MP73-N', 'MP110-N', 'MP140-N']],
+  ['AVT', ['AVT24', 'AVT90', 'AVT94']],
+  ['Black and white', ['BW8', 'BW12', 'FAX480']],
 ];
 export const TX_MODES = TX_GROUPS.flatMap(([, list]) => list);
-export const isGrey = (short) => /^BW/.test(short);
+// Sent since 2026-12-08 (before, received only, or not at all).
+export const NEW_TX_MODES = ['MR175', 'MP73-N', 'MP110-N', 'MP140-N', 'AVT24', 'AVT90', 'AVT94', 'FAX480'];
+export const isGrey = (short) => /^BW|^FAX/.test(short);
+export const isNarrow = (short) => /-N$/.test(short);
 
 // The receiver's mode list: auto (VIS and sync), or one mode only.
-export const RX_MODES = TX_MODES.concat(['MR175', 'AVT24', 'AVT90', 'AVT94', 'MP73-N', 'MP110-N', 'MP140-N', 'MC110-N', 'MC140-N', 'MC180-N']);
+export const RX_MODES = TX_MODES.concat(['MC110-N', 'MC140-N', 'MC180-N']);
 
 // Seconds on the air, as QSSTV sends it (sstvtx.cpp): 1.41 s of leader tones, the VIS code (10
-// bits of 30 ms, 18 for MMSSTV's 16-bit codes), the picture, and the FSK ID if there is a call
-// (0.522 s, then 6 bits of 22 ms for each character and 3 more).
+// bits of 30 ms, 18 for MMSSTV's 16-bit codes; the narrow modes' 0.3 s of 1900 Hz, 0.1 s of 2100
+// Hz and 25 bits of 22 ms), the picture, and the FSK ID if there is a call (0.522 s, then 6 bits of
+// 22 ms for each character and 3 more). FAX480 has 5.002 s of 1500/2300 Hz phasing tones in place
+// of the leader and VIS; AVT has its 32-word header (5.3108 s) after the VIS.
 export function airtime(short, call = '') {
   const m = modeByShort(short);
   if (!m) return 0;
-  let t = 1.41 + ((m.vis & 0xff) === 0x23 ? 18 : 10) * 0.03 + m.seconds;
+  let t;
+  if (short === 'FAX480') t = 1220 * 2 * 0.00205;
+  else if (isNarrow(short)) t = 1.41 + 0.3 + 0.1 + 25 * 0.022;
+  else t = 1.41 + ((m.vis & 0xff) === 0x23 ? 18 : 10) * 0.03;
+  if (/^AVT/.test(short)) t += 5.3108;
+  t += m.seconds;
   if (call) t += 0.522 + (call.length + 3) * 0.022 * 6;
   return t;
 }

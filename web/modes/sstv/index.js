@@ -21,7 +21,7 @@ import { $, setStatus, setText, fmtTime, flash, showHeaderState } from '../../ui
 import { startWorker } from '../keyboard/panel.js';
 import { qsoProblem } from '../keyboard/text.js';
 import { fileFromReceived } from '../easypal/resend.js';
-import { TX_GROUPS, RX_MODES, modeByShort, airtime, pictureName, cleanCall, qsoEntry, PictureCatch } from './sstv-core.js';
+import { TX_GROUPS, RX_MODES, modeByShort, airtime, pictureName, cleanCall, qsoEntry, PictureCatch, isGrey } from './sstv-core.js';
 
 const TX_STATUS = 'sstv-tx-status';
 const status = (text, kind = '') => setStatus('sstv-status', text, kind);
@@ -212,7 +212,7 @@ function drawTx() {
     g.drawImage(b, (m.width - w) / 2, (m.height - h) / 2, w, h);
     drawOverlay(g, m.width, m.height, overlay());
   }
-  if (/^BW/.test(m.short)) {   // black and white modes: show it as it will be seen
+  if (isGrey(m.short)) {   // black and white modes (B/W, FAX480): show it as it will be seen
     const img = g.getImageData(0, 0, m.width, m.height), d = img.data;
     for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
     g.putImageData(img, 0, 0);
