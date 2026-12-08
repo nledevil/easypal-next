@@ -16,7 +16,7 @@ const FILES = [
   'modes/easypal/setups.js', 'modes/easypal/setups-panel.js',
   'modes/easypal/hamdrm-worker.js', 'modes/easypal/rx-recorder.js', 'modes/easypal/rx-lights.js', 'wasm/hamdrm.mjs', 'wasm/hamdrm.wasm',
   'modes/ft8/index.js', 'modes/ft8/defaults.js', 'modes/ft8/slots.js', 'modes/ft8/qso.js', 'modes/ft8/signal.js', 'modes/ft8/worked.js',
-  'modes/ft8/ft8-worker.js', 'modes/ft8/vendor/ft8ts.js',
+  'modes/ft8/logentry.js', 'modes/ft8/log-dialog.js', 'modes/ft8/ft8-worker.js', 'modes/ft8/vendor/ft8ts.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
 

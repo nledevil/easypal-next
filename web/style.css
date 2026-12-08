@@ -149,6 +149,12 @@ dialog.setup { width: min(760px, calc(100vw - 24px)); max-height: calc(100vh - 3
   background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; }
 dialog.setup[open] { display: flex; flex-direction: column; gap: 10px; }
 dialog.setup::backdrop { background: rgba(0, 0, 0, 0.45); }
+/* The Log QSO dialog (FT8/FT4): Station setup's look, narrower. */
+dialog.log-qso { width: min(560px, calc(100vw - 24px)); }
+#log-qso-form { display: flex; flex-direction: column; gap: 10px; }
+#log-qso-form p { margin: 0; }
+#log-qso-form input[aria-invalid=true] { border-color: var(--bad); }
+#log-qso-form input[readonly] { color: var(--muted); }
 .setup-head { position: sticky; top: 0; z-index: 1; background: var(--panel); padding: 14px 0 8px; border-bottom: 1px solid var(--line); }
 #received-panel .gallery { max-height: 640px; overflow-y: auto; align-content: start; }
 /* The Recent row: what was sent lately, to pick again. */

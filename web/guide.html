@@ -128,6 +128,9 @@
         <li>With <b>Auto sequence</b> on, each reply moves the QSO on by itself: your report, their report back, RR73, 73. When it ends the QSO is logged and TX turns off.</li>
         <li>No answer? After 10 tries the page stops. <b>Halt TX</b> stops at once.</li>
       </ol>
+      <h3>Logging a QSO</h3>
+      <p>A QSO is logged when it ends: after you send RR73 or 73, once you have their report. To check each one first, as WSJT-X's "Prompt me to log QSO" does, tick <b>Confirm before logging</b> in the QSO box. The <b>Log QSO</b> window then opens with the call, grid, time on and time off (UTC), frequency, mode, both reports, and a name and comment you can add. Correct anything that is wrong and press <b>OK</b> to log it, or <b>Cancel</b> (or Esc) to leave it out of the log. The QSO carries on underneath while the window is open, and if another QSO ends meanwhile it waits and opens next.</p>
+      <p>The <b>Log QSO</b> button logs the station in the DX call box at any time, through the same window, for a QSO the page didn't finish by itself. A QSO logged this way isn't logged again when RR73 or 73 goes out.</p>
       <h3>Calling CQ</h3>
       <p>Click the waterfall on a clear spot to put your signal there (the red mark), then press <b>Call CQ</b>. Your CQ goes out in each of your periods until someone answers; answers to you show in red and the QSO carries on as above. <b>Transmit in the 1st period</b> chooses which of the two periods is yours.</p>
       <h3>The messages</h3>
@@ -155,7 +158,7 @@
 
     <section class="panel wide" id="log">
       <h2>5. The station log</h2>
-      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4, and HamDRM as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
+      <p>Every transmission and reception is kept in this browser, with the frequency when CAT reports it. <b>Export ADIF</b> writes the QSOs and the stations heard or that received your pictures, for import into your logbook (LoTW, QRZ, Log4OM and so on). FT8 QSOs are logged as MODE FT8, FT4 ones as MFSK / FT4, with the date and time on and off, and the name and comment if you gave them in the Log QSO window; HamDRM is logged as SSTV, since ADIF has no HamDRM mode. <b>Export CSV</b> opens in a spreadsheet.</p>
       <p>The log, received files and settings live in this browser on this computer. Clearing the browser's site data removes them, so export the log now and then.</p>
     </section>
 
