@@ -6,7 +6,7 @@ import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { actions, handleHybrid, WEB_PREFIX as RELAY_PREFIX } from '../hybrid-relay.mjs';
-import { pickPictures, webFileName, buildIndex, escapeHtml, WEB_PREFIX } from '../webpage-core.js';
+import { pickPictures, webFileName, buildIndex, escapeHtml, WEB_PREFIX, PICTURE_BUDGET, RELAY_LIMIT, base64Length, fitsRelay, scaledSize, fitLadder, fitPicture, pictureSize } from '../webpage-core.js';
 import { bundleRelay } from '../../scripts/bundle-relay.mjs';
 import { startFtpServer } from './ftp-server.mjs';
 
@@ -15,16 +15,36 @@ const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); 
 const rejects = async (p) => { try { await p; return false; } catch { return true; } };
 const b64 = (s) => Buffer.from(s).toString('base64');
 
-// What webpage.js does, without the browser: each picture, then index.html with keep.
-async function publish(server, records, { keep, skipHybrid, callsign = 'K1ABC', only = null } = {}) {
+// A stand-in for the canvas (Node has none): a JPEG of `kind` content at width × height and
+// quality q is modelled as pixels × bytes per pixel. Noise is about the worst a JPEG meets.
+const BPP = { noise: { 0.85: 3.5, 0.7: 2.5, 0.55: 2.0 }, grey: { 0.85: 1.2, 0.7: 0.8, 0.55: 0.6 }, hopeless: { 0.85: 40, 0.7: 40, 0.55: 40 } };
+const encodes = [];
+const modelEncoder = (kind) => async ({ width, height, quality }) => {
+  encodes.push({ kind, width, height, quality });
+  return Buffer.alloc(Math.round(width * height * BPP[kind][quality]), 0x41);
+};
+
+// What webpage.js does, without the browser: each picture (made smaller when it is too big for
+// the relay, failing alone when it can't be), then index.html with keep, leaving out failures.
+async function publish(server, records, { keep, skipHybrid, callsign = 'K1ABC', only = null, via = (body) => actions.web(body) } = {}) {
   const files = pickPictures(records, { keep, skipHybrid }).map((rec) => ({ rec, file: webFileName(rec) }));
+  const failed = [];
+  const sent = {};
   for (const { rec, file } of files) {
     if (only && rec.id !== only.id) continue;
-    await actions.web({ server, files: [{ name: file, data: b64(rec.preview || rec.data) }] });
+    try {
+      const raw = Buffer.from(rec.preview || rec.data);
+      const { blob } = await fitPicture({ size: raw.length, width: rec.width, height: rec.height }, modelEncoder(rec.kind));
+      sent[file] = (blob || raw).length;
+      await via({ server, files: [{ name: file, data: (blob || raw).toString('base64') }] });
+    } catch (err) {
+      failed.push({ file, name: rec.name, why: err.message });
+    }
   }
-  const html = buildIndex({ callsign, updated: Date.UTC(2026, 11, 8, 12), pictures: files.map(({ rec, file }) => ({ file, name: rec.name, callsign: rec.callsign, time: rec.time, mode: rec.mode, freqHz: rec.freqHz })) });
-  const r = await actions.web({ server, files: [{ name: 'index.html', data: b64(html) }], keep: files.map((f) => f.file) });
-  return { ...r, files, html };
+  const listed = files.filter((f) => !failed.some((x) => x.file === f.file));
+  const html = buildIndex({ callsign, updated: Date.UTC(2026, 11, 8, 12), pictures: listed.map(({ rec, file }) => ({ file, name: rec.name, callsign: rec.callsign, time: rec.time, mode: rec.mode, freqHz: rec.freqHz })) });
+  const r = await via({ server, files: [{ name: 'index.html', data: b64(html) }], keep: listed.map((f) => f.file) });
+  return { ...r, files, html, failed, sent };
 }
 
 console.log('Names and choices');
@@ -84,6 +104,88 @@ const page = at('index.html').toString();
 check(!/<script>|<svg|<img src=x|<b onmouseover/.test(page) && page.includes('&lt;img src=x onerror=alert(1)&gt;') && page.includes('&quot;&gt;&lt;script&gt;'),
   'hostile name, sender, mode and callsign are escaped in index.html');
 check(page.includes(`href="${evilFile}"`), 'links use the safe server name');
+
+console.log('Pictures too big for the relay');
+{
+  check(PICTURE_BUDGET > 2.9e6 && base64Length(PICTURE_BUDGET) + 64 * 1024 <= RELAY_LIMIT, `budget ${PICTURE_BUDGET} bytes: as base64 with 64 KB to spare, under the relay's 4 MB`);
+  check(fitsRelay(PICTURE_BUDGET) && !fitsRelay(PICTURE_BUDGET + 1), 'fitsRelay at the budget');
+  const s1 = scaledSize(6000, 4000, 1600), s2 = scaledSize(1809, 4000, 1600), s3 = scaledSize(640, 480, 1600);
+  check(s1.width === 1600 && s1.height === 1067 && s2.width === 724 && s2.height === 1600 && s3.width === 640 && s3.height === 480,
+    'scaledSize caps the long side, keeps the aspect, never enlarges');
+  const ladder = fitLadder(1809, 4000);
+  check(ladder.length === 12 && ladder[0].width === 1809 && ladder[0].quality === 0.85 && ladder.every((st) => st.type === 'image/jpeg')
+    && ladder.at(-1).height === 800, 'ladder: own size first, then 1600, 1200, 800 px, each at three JPEG qualities');
+  check(fitLadder(1000, 700).length === 6, 'ladder: no step above the picture\'s own size, no step twice');
+
+  // A small picture is not touched: no encoding, the same bytes.
+  encodes.length = 0;
+  let f = await fitPicture({ size: 500_000, width: 640, height: 480 }, modelEncoder('noise'));
+  check(f.blob === null && encodes.length === 0, 'a small picture goes up unchanged (PNG stays PNG)');
+  check(webFileName({ name: 'small.png', time: t0, data: Buffer.alloc(1000) }).endsWith('.png')
+    && webFileName({ name: 'x.jp2', time: t0, data: 'jp2', preview: Buffer.alloc(PICTURE_BUDGET) }).endsWith('.png'), 'small pictures keep their names');
+  check(webFileName({ name: 'huge.png', time: t0, data: Buffer.alloc(PICTURE_BUDGET + 1) }) === 'epn-20261208-101500-huge.jpg'
+    && webFileName({ name: 'de_N0XYZ-big.jp2', time: t0, data: 'jp2', preview: Buffer.alloc(5e6) }).endsWith('-de_N0XYZ-big.jpg'), 'a too-big picture goes up as .jpg');
+  check(pictureSize({ data: { size: 7 } }) === 7 && pictureSize({ data: 'abc', preview: new Uint8Array(5) }) === 5, 'pictureSize: Blob, bytes, the preview first');
+
+  // 6000×4000 noise (72 MB as a PNG, roughly): down to 1600 or less, under the budget.
+  encodes.length = 0;
+  f = await fitPicture({ size: 6000 * 4000 * 3, width: 6000, height: 4000 }, modelEncoder('noise'));
+  check(f.blob.length <= PICTURE_BUDGET && Math.max(f.step.width, f.step.height) <= 1600 && f.step.width / f.step.height > 1.49 && f.step.width / f.step.height < 1.51,
+    `6000×4000 noise fits as ${f.step.width}×${f.step.height} JPEG q${f.step.quality}: ${f.blob.length} bytes`);
+  check(encodes[0].width === 6000 && encodes.filter((e) => e.width === 6000).length === 1, 'far too big at its own size: the lower qualities there are skipped');
+  // A fax-like 1809×4000 grey strip.
+  encodes.length = 0;
+  f = await fitPicture({ size: 1809 * 4000, width: 1809, height: 4000 }, modelEncoder('grey'));
+  check(f.blob.length <= PICTURE_BUDGET && f.step.width === 724 && f.step.height === 1600 && f.step.quality === 0.85,
+    `1809×4000 grey strip fits as ${f.step.width}×${f.step.height} q${f.step.quality}: ${f.blob.length} bytes`);
+  // The failure: nothing fits, or the picture can't be read.
+  let why = '';
+  try { await fitPicture({ size: 9e6, width: 3000, height: 3000 }, modelEncoder('hopeless')); } catch (err) { why = err.message; }
+  check(/8\.6 MB, and still .* at 800×800 as JPEG: too big for the relay \(3\.0 MB at most\)/.test(why), `nothing fits: says why ("${why}")`);
+  why = '';
+  try { await fitPicture({ size: 9e6, width: 0, height: 0 }, modelEncoder('noise')); } catch (err) { why = err.message; }
+  check(/could not be read/.test(why), `unreadable: says why ("${why}")`);
+
+  // End to end over HTTP, through the relay's own 4 MB check: the huge noise picture and the fax
+  // go up smaller and are listed, a small one unchanged, and one that can't fit fails alone.
+  const ftp2 = await startFtpServer({ user: 'web', password: 'site' });
+  const srv = { host: '127.0.0.1', port: ftp2.port, user: 'web', password: 'site', directory: 'www' };
+  const http = createServer(async (req, res) => {
+    if (!(await handleHybrid(req, res, new URL(req.url, 'http://x').pathname))) { res.writeHead(404); res.end(); }
+  });
+  await new Promise((ok) => http.listen(0, '127.0.0.1', ok));
+  const base = `http://127.0.0.1:${http.address().port}`;
+  const viaHttp = async (body) => {
+    const h = await fetch(`${base}/hybrid/web`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await h.json();
+    if (!h.ok) throw new Error(j.error);
+    return j;
+  };
+  const big = [
+    { id: 21, name: 'noise.png', callsign: 'W1AW', time: t0, data: Buffer.alloc(6000 * 4000 * 3, 1), width: 6000, height: 4000, kind: 'noise' },
+    { id: 22, name: 'fax.png', callsign: 'N0XYZ', time: t0 + 1000, data: Buffer.alloc(1809 * 4000, 2), width: 1809, height: 4000, kind: 'grey', mode: 'Weather fax' },
+    { id: 23, name: 'small.png', callsign: 'K1ABC', time: t0 + 2000, data: Buffer.from('small png bytes'), width: 64, height: 64, kind: 'noise' },
+    { id: 24, name: 'hopeless.png', callsign: 'W1AW', time: t0 + 3000, data: Buffer.alloc(9e6, 3), width: 3000, height: 3000, kind: 'hopeless' },
+  ];
+  r = await publish(srv, big, { keep: 10, via: viaHttp });
+  const up = (n) => ftp2.files.get(`www/${n}`);
+  const [hopeless, small, fax, noise] = r.files.map((x) => x.file);
+  check(noise.endsWith('-noise.jpg') && up(noise)?.length === r.sent[noise] && r.sent[noise] <= PICTURE_BUDGET, `the noise picture went up as ${noise} (${r.sent[noise]} bytes)`);
+  check(fax.endsWith('-fax.jpg') && up(fax)?.length === r.sent[fax], `the fax went up as ${fax} (${r.sent[fax]} bytes)`);
+  check(small.endsWith('-small.png') && up(small)?.toString() === 'small png bytes', 'the small picture went up unchanged');
+  const idx = up('index.html')?.toString() || '';
+  check(idx.includes(noise) && idx.includes(fax) && idx.includes(small), 'all three are listed in index.html');
+  check(!up(hopeless) && !idx.includes('hopeless') && r.failed.length === 1 && r.failed[0].name === 'hopeless.png' && /too big for the relay/.test(r.failed[0].why),
+    'the one that can\'t fit fails alone: not uploaded, not listed, named with the reason');
+  // The relay's limit itself: a picture of exactly the budget passes, a bigger body is refused.
+  const ok = await viaHttp({ server: srv, files: [{ name: 'epn-edge.jpg', data: Buffer.alloc(PICTURE_BUDGET, 7).toString('base64') }] }).then(() => true, () => false);
+  check(ok && up('epn-edge.jpg')?.length === PICTURE_BUDGET, 'a picture of exactly the budget gets through the relay');
+  why = '';
+  try { await viaHttp({ server: srv, files: [{ name: 'epn-over.jpg', data: Buffer.alloc(3.2e6, 7).toString('base64') }] }); } catch (err) { why = err.message; }
+  check(why === 'too large' && !up('epn-over.jpg'), 'a request over 4 MB is refused: "too large" (webpage.js reports it per picture)');
+  http.close();
+  await ftp2.close();
+}
 
 console.log('Relay checks');
 check(await rejects(actions.web({ server, files: [{ name: '../etc/passwd', data: '' }] })), 'refuses a path');

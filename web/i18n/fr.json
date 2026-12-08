@@ -1234,8 +1234,9 @@
   "Modem ready": "Modem prêt",
   "Uploading {1} to my web page…": "Téléversement de {1} vers ma page web…",
   "Web page updated with {1}: {2}.": "Page web mise à jour avec {1} : {2}.",
+  "Web page updated without {1}: {2}.{3}": "Page web mise à jour sans {1} : {2}.{3}",
   "Web page not updated: {1}": "Page web non mise à jour : {1}",
   "Uploading my web page…": "Téléversement de ma page web…",
-  "Uploaded: {1}.": "Téléversé : {1}."
+  "Uploaded: {1}.{2}": "Téléversé : {1}.{2}"
  }
 }

@@ -1234,8 +1234,9 @@
   "Modem ready": "调制解调器已就绪",
   "Uploading {1} to my web page…": "正在将 {1} 上传到我的网页…",
   "Web page updated with {1}: {2}.": "网页已更新，包含 {1}：{2}。",
+  "Web page updated without {1}: {2}.{3}": "网页已更新，但不含 {1}：{2}。{3}",
   "Web page not updated: {1}": "网页未更新：{1}",
   "Uploading my web page…": "正在上传我的网页…",
-  "Uploaded: {1}.": "已上传：{1}。"
+  "Uploaded: {1}.{2}": "已上传：{1}。{2}"
  }
 }

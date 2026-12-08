@@ -1234,8 +1234,9 @@
   "Modem ready": "Modem gotowy",
   "Uploading {1} to my web page…": "Wysyłanie {1} na moją stronę WWW…",
   "Web page updated with {1}: {2}.": "Strona WWW zaktualizowana o {1}: {2}.",
+  "Web page updated without {1}: {2}.{3}": "Strona WWW zaktualizowana bez {1}: {2}.{3}",
   "Web page not updated: {1}": "Strona WWW nie została zaktualizowana: {1}",
   "Uploading my web page…": "Wysyłanie mojej strony WWW…",
-  "Uploaded: {1}.": "Wysłano: {1}."
+  "Uploaded: {1}.{2}": "Wysłano: {1}.{2}"
  }
 }
