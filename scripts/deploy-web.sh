@@ -36,6 +36,10 @@ done < <(find "$stage" -name '*.js')
 for f in $(sed 's|//.*||' "$stage/sw.js" | grep -oE "'[^']+'" | sed -n "/'\.\/'/,/icon-maskable/p" | tr -d "'"); do
   [ "$f" = ./ ] || [ -f "$stage/$f" ] || { echo "sw.js saves $f but it is not staged" >&2; exit 1; }
 done
+# The guide's dictionaries are saved on demand (sw.js ON_DEMAND), not listed: they must be uploaded all the same.
+for f in "$root"/web/i18n/guide/*.json; do
+  [ -f "$stage/i18n/guide/$(basename "$f")" ] || { echo "i18n/guide/$(basename "$f") is not staged" >&2; exit 1; }
+done
 (cd "$stage" && find . -type f | sort)
 # The About panel links the source of exactly this version (GPL-3).
 commit="${GITHUB_SHA:-$(git -C "$root" rev-parse HEAD)}"
