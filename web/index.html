@@ -28,6 +28,7 @@
       <span id="tx-state" class="pill" role="status">RX</span>
       <div id="modem-state" class="pill" role="status">Loading modem…</div>
       <span id="offline-state" class="pill" hidden title="No network: running from the copy saved on this device. Everything works except hybrid mode.">Offline</span>
+      <button id="mailbox-open" type="button" class="secondary" hidden title="Winlink mailbox (preview): write, read and keep Winlink messages in this browser. Sending and receiving them is not built yet."><span aria-hidden="true">✉</span> Mailbox</button>
       <button id="setup-open" type="button" class="secondary" title="Station setup: callsign, grid, sound card, radio control (CAT and PTT), hybrid server"><span aria-hidden="true">⚙</span> Setup</button>
       <details id="help-menu" class="help-menu">
         <summary class="button secondary" title="The tour of this mode, the user guide, and about">? Help</summary>
@@ -823,6 +824,10 @@
       <label title="When an RSID is heard, switch to its mode and frequency at once (as fldigi does), instead of offering it in a notice above the waterfall (fldigi's &quot;Notify only&quot;)" class="inline"><input type="checkbox" data-setting="rsidAuto"> Switch to the mode an RSID names at once</label>
       <label title="With RxID on, listen for RSIDs in every mode, not only the keyboard modes (an RSID for SSTV or weather fax switches to those)" class="inline"><input type="checkbox" data-setting="rsidAllModes"> Listen for RSIDs in every mode</label>
 
+      <h3>Previews</h3>
+      <p class="hint">Parts of the app still being built: off until you turn them on, and they may change.</p>
+      <label title="Show a Mailbox button in the header: write, read, reply to and keep Winlink messages in this browser, and import or export them as .b2f files. Sending and receiving over the radio or the internet is not built yet." class="inline"><input type="checkbox" data-setting="winlinkMailbox"> Winlink mailbox (preview)</label>
+
       <div data-mode="easypal">
       <h3>Hybrid mode (FTP)</h3>
       <p class="hint">In hybrid mode a picture goes to an FTP server and the radio sends only a short announcement, which every EasyPal, QSSTV and EasyPal Next station can use to fetch it. The login goes out over the air as EasyPal sends it: scrambled, not encrypted. Use an account made for this.</p>
@@ -934,6 +939,73 @@
       <div class="row"><span class="grow"></span>
         <button value="ok" id="log-qso-ok" title="Put this QSO in the station log">OK</button>
         <button type="button" id="log-qso-cancel" class="secondary" title="Close without logging this QSO">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="mailbox" class="setup mailbox" aria-labelledby="mailbox-title">
+    <form method="dialog" class="row setup-head"><h2 id="mailbox-title">Winlink mailbox</h2><span class="pill warn">Preview</span><span class="hint grow">Kept in this browser.</span><button class="secondary" value="close">Done</button></form>
+    <div class="row">
+      <button type="button" id="mb-new" title="Write a new Winlink message; it waits in the Outbox">New message</button>
+      <button type="button" id="mb-sendrecv" class="secondary" disabled aria-describedby="mb-sendrecv-note">Send/Receive</button>
+      <label class="button secondary" role="button" tabindex="0" title="Add messages saved as .b2f files (by Pat or this mailbox) to the Inbox">Import .b2f… <input id="mb-import" type="file" accept=".b2f,.B2F,application/octet-stream" multiple hidden></label>
+    </div>
+    <p id="mb-sendrecv-note" class="hint">Send/Receive is not available yet: the radio and connection part of Winlink is still being built. Messages you write wait in the Outbox; nothing is sent.</p>
+    <p id="mb-status" class="status" aria-live="polite"></p>
+
+    <div id="mb-list-view" class="mb-view">
+      <div class="row mb-folders" role="group" aria-label="Folders">
+        <button type="button" class="secondary" data-folder="inbox" aria-pressed="true">Inbox <span class="mb-count"></span></button>
+        <button type="button" class="secondary" data-folder="outbox" aria-pressed="false">Outbox <span class="mb-count"></span></button>
+        <button type="button" class="secondary" data-folder="sent" aria-pressed="false">Sent <span class="mb-count"></span></button>
+        <button type="button" class="secondary" data-folder="archive" aria-pressed="false">Archive <span class="mb-count"></span></button>
+      </div>
+      <div class="mb-list-wrap">
+        <table class="mb-list" id="mb-list" aria-label="Inbox">
+          <thead><tr><th id="mb-col-who" scope="col">From</th><th scope="col">Subject</th><th scope="col">Date (UTC)</th><th scope="col" class="mb-size">Size</th></tr></thead>
+          <tbody translate="no"></tbody>
+        </table>
+      </div>
+      <p id="mb-empty" class="hint">No messages in this folder.</p>
+    </div>
+
+    <section id="mb-read-view" class="mb-view" hidden aria-labelledby="mb-read-subject">
+      <div class="row"><button type="button" id="mb-back" class="secondary"><span aria-hidden="true">←</span> Back to the list</button></div>
+      <h3 id="mb-read-subject" tabindex="-1" translate="no"></h3>
+      <dl id="mb-read-headers" class="mb-headers"></dl>
+      <pre id="mb-read-body" class="mb-body" translate="no"></pre>
+      <div id="mb-read-files" hidden>
+        <h4>Attachments</h4>
+        <p class="hint">Saved to your computer as files; the page never opens them.</p>
+        <ul id="mb-read-file-list" class="mb-files"></ul>
+      </div>
+      <div class="row">
+        <button type="button" id="mb-reply" title="Answer the sender">Reply</button>
+        <button type="button" id="mb-reply-all" class="secondary" title="Answer the sender and the other recipients">Reply all</button>
+        <button type="button" id="mb-forward" class="secondary" title="Send this message, with its attachments, on to someone else">Forward</button>
+        <a id="mb-export" class="button secondary" download title="Save this message as a .b2f file, the format Pat and Winlink use">Export .b2f</a>
+        <span class="grow"></span>
+        <button type="button" id="mb-archive" class="secondary" title="Move this message to the Archive folder">Archive</button>
+        <button type="button" id="mb-delete" class="secondary danger" title="Delete this message from this browser for good">Delete permanently</button>
+      </div>
+    </section>
+
+    <form id="mb-compose-view" class="mb-view mb-compose" hidden novalidate aria-labelledby="mb-compose-title">
+      <h3 id="mb-compose-title" tabindex="-1">New message</h3>
+      <p class="hint"><span>From</span> <b id="mb-from" translate="no"></b> <span>(your callsign, set in Station setup)</span></p>
+      <label title="Callsigns (a Winlink account each) or internet addresses, separated by commas">To <input id="mb-to" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="e.g. N0XYZ, someone@example.org"></label>
+      <label title="Copies to: callsigns or internet addresses, separated by commas (optional)">Cc <input id="mb-cc" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="optional"></label>
+      <label>Subject <input id="mb-subject" maxlength="128" autocomplete="off"></label>
+      <label>Message <textarea id="mb-body" rows="10" spellcheck="true"></textarea></label>
+      <div class="row">
+        <label class="button secondary" role="button" tabindex="0" title="Add files to send with the message">Attach files… <input id="mb-attach" type="file" multiple hidden></label>
+        <span id="mb-attach-size" class="status grow" aria-live="polite"></span>
+      </div>
+      <ul id="mb-attach-list" class="mb-files"></ul>
+      <p id="mb-compose-error" class="status bad" role="alert"></p>
+      <div class="row"><span class="grow"></span>
+        <button id="mb-save" title="Check the message and put it in the Outbox, to go at the next Send/Receive">Put in the Outbox</button>
+        <button type="button" id="mb-cancel" class="secondary" title="Close this message without keeping it">Cancel</button>
       </div>
     </form>
   </dialog>

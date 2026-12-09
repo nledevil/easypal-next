@@ -11,6 +11,7 @@ const FILES = [
   'app.js', 'ui.js', 'tour.js', 'audio.js', 'transmit.js', 'log.js', 'gallery.js', 'station.js', 'capture-worklet.js',
   'cat.js', 'forms.js', 'log-format.js', 'ops.js', 'picture.js', 'picture-effects.js', 'ptt.js', 'settings.js', 'store.js',
   'pskreporter.js', 'pskreporter-ui.js', 'relay.js', 'print.js', 'webpage.js', 'webpage-core.js',
+  'mailbox.js', 'winlink/store.js', 'winlink/compose.js', 'winlink/message.js', 'winlink/mid.js',
   // the page's languages (i18n.js): the dictionaries are fetched when picked
   'i18n.js', 'i18n-core.js', 'i18n/zh.json', 'i18n/da.json', 'i18n/nl.json', 'i18n/fr.json', 'i18n/de.json', 'i18n/it.json',
   'i18n/ja.json', 'i18n/pl.json', 'i18n/pt.json', 'i18n/ru.json', 'i18n/es.json',

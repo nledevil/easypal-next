@@ -29,6 +29,8 @@ export const defaults = {
   wfGain: 0,
   wfZero: 0,
   wfAuto: false,
+  // Previews (Station setup): parts still being built, off until turned on.
+  winlinkMailbox: false,  // the Winlink mailbox (mailbox.js), opened from the header
 };
 
 export const settings = { ...defaults, ...safeLoad() };
