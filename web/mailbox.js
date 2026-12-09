@@ -14,6 +14,7 @@ export const mailbox = createMailbox();
 const FOLDER_NAMES = { inbox: 'Inbox', outbox: 'Outbox', sent: 'Sent', archive: 'Archive' };
 let folder = 'inbox';
 let current = null;          // the record being read
+let currentMessage = null;   // its parsed Message, so Reply and Forward open at once
 let draft = { files: [] };   // Compose's attachments: [{ name, data: Uint8Array }]
 let lastOpener = null;       // the list's button that opened a message, to go back to
 const urls = [];             // object URLs of the message shown (its attachments and its .b2f)
@@ -85,6 +86,7 @@ async function openMessage(mid) {
   let m;
   try { m = await mailbox.message(mid); } catch (err) { setStatus('mb-status', t('This message could not be read: {1}', [err.message]), 'bad'); return; }
   current = rec;
+  currentMessage = m;
   freeUrls();
   if (rec.unread) await mailbox.markRead(mid);
   $('mb-read-subject').textContent = m.subject() || '–';
@@ -133,7 +135,7 @@ async function openMessage(mid) {
 }
 
 function backToList() {
-  current = null;
+  current = null; currentMessage = null;
   freeUrls();
   show('mb-list-view');
   return renderList().then(() => {
@@ -253,13 +255,13 @@ export function initMailbox() {
     else renderList();
   };
   // Closed while reading: the list next time (a message being written stays, to go on with).
-  $('mailbox').addEventListener('close', () => { if (!$('mb-read-view').hidden) { current = null; freeUrls(); show('mb-list-view'); } });
+  $('mailbox').addEventListener('close', () => { if (!$('mb-read-view').hidden) { current = null; currentMessage = null; freeUrls(); show('mb-list-view'); } });
   for (const b of document.querySelectorAll('.mb-folders button')) b.onclick = () => { lastOpener = null; setStatus('mb-status', ''); pickFolder(b.dataset.folder); };
   $('mb-new').onclick = () => compose();
   $('mb-back').onclick = backToList;
-  $('mb-reply').onclick = async () => compose(replyDraft(await mailbox.message(current.mid), { mycall: settings.callsign }), 'Reply');
-  $('mb-reply-all').onclick = async () => compose(replyDraft(await mailbox.message(current.mid), { all: true, mycall: settings.callsign }), 'Reply all');
-  $('mb-forward').onclick = async () => compose(forwardDraft(await mailbox.message(current.mid)), 'Forward');
+  $('mb-reply').onclick = () => compose(replyDraft(currentMessage, { mycall: settings.callsign }), 'Reply');
+  $('mb-reply-all').onclick = () => compose(replyDraft(currentMessage, { all: true, mycall: settings.callsign }), 'Reply all');
+  $('mb-forward').onclick = () => compose(forwardDraft(currentMessage), 'Forward');
   $('mb-archive').onclick = async () => {
     await mailbox.move(current.mid, 'archive');
     await backToList();
