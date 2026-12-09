@@ -246,7 +246,8 @@ export function keyboardMode(spec) {
   function showMacros() {
     const call = part('call').value;
     part('callde').textContent = spec.macros.callDe(call || 'CALL', me()).trim();
-    part('callde').title = tips.callDe || `Type "${spec.macros.callDe(call || 'CALL', me()).trim()}" into the TX box${call ? '' : ' (put their call in the Call box first)'}`;
+    part('callde').title = tips.callDe || (call ? `Type "${spec.macros.callDe(call, me()).trim()}" into the TX box`
+    : `Type "${spec.macros.callDe('CALL', me()).trim()}" into the TX box (put their call in the Call box first)`);
   }
   function insert(text) {
     const r = insertAt(box.value, text, box.selectionStart ?? box.value.length, box.selectionEnd ?? box.value.length);
