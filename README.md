@@ -20,7 +20,7 @@ Every push to `main` is tested, built and published to easypal.org/app/ by [`.gi
 GPL-3.0 (see [LICENSE](LICENSE)). EasyPal Next is written by Ryan Schultz, W9UEY, in memory of EasyPal's author, Erik Sundstrup VK4AES. The app's [About page](https://easypal.org/app/about.html) carries the same credits.
 
 - **EasyPal:** Erik Sundstrup VK4AES, whose program, file formats, BSR/FIX, hybrid mode and forms this rebuilds.
-- **HamDRM:** Francesco (Cesco) Lanza HB9TLK.
+- **HamDRM:** Francesco (Cesco) Lanza HB9TLK (GPL-2+, derived from Dream).
 - **Modem:** QSSTV by Johan Maes ON4QZ (GPL-3), compiled to WebAssembly.
 - **DRM transmitter:** Dream, by Volker Fischer, Andrew Murphy, Andrea Russo and the Dream team, Technische Universität Darmstadt (GPL-2+).
 - **DRM receiver:** RXAMADRM, rewritten in C by M. Bos PA0MBO, on routines from Diorama by Torsten Schorr and A. Dittrich, University of Kaiserslautern (GPL-2+).
