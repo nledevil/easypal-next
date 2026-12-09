@@ -1,5 +1,5 @@
 // The Winlink mailbox (a preview, Station setup → Previews): a dialog opened from the header, as Station setup is.
-// Folders (Inbox, Outbox, Sent, Archive) kept in this browser by winlink/store.js; reading a message (attachments
+// Folders (Inbox, Outbox, Sent items, Archive) kept in this browser by winlink/store.js; reading a message (attachments
 // are offered as downloads and never opened); Compose, Reply, Forward (winlink/compose.js); Archive and Delete;
 // .b2f export and import. Send/Receive stays disabled: the B2F session and the radio link are not built yet. No
 // Winlink password is asked for, kept or shown here.
@@ -11,7 +11,7 @@ import { t } from './i18n.js';
 
 export const mailbox = createMailbox();
 
-const FOLDER_NAMES = { inbox: 'Inbox', outbox: 'Outbox', sent: 'Sent', archive: 'Archive' };
+const FOLDER_NAMES = { inbox: 'Inbox', outbox: 'Outbox', sent: 'Sent items', archive: 'Archive' };
 let folder = 'inbox';
 let current = null;          // the record being read
 let currentMessage = null;   // its parsed Message, so Reply and Forward open at once
@@ -259,8 +259,8 @@ export function initMailbox() {
   for (const b of document.querySelectorAll('.mb-folders button')) b.onclick = () => { lastOpener = null; setStatus('mb-status', ''); pickFolder(b.dataset.folder); };
   $('mb-new').onclick = () => compose();
   $('mb-back').onclick = backToList;
-  $('mb-reply').onclick = () => compose(replyDraft(currentMessage, { mycall: settings.callsign }), 'Reply');
-  $('mb-reply-all').onclick = () => compose(replyDraft(currentMessage, { all: true, mycall: settings.callsign }), 'Reply all');
+  $('mb-reply').onclick = () => compose(replyDraft(currentMessage, { mycall: settings.callsign }), 'Reply to sender');
+  $('mb-reply-all').onclick = () => compose(replyDraft(currentMessage, { all: true, mycall: settings.callsign }), 'Reply to all');
   $('mb-forward').onclick = () => compose(forwardDraft(currentMessage), 'Forward');
   $('mb-archive').onclick = async () => {
     await mailbox.move(current.mid, 'archive');
