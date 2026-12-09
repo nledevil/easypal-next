@@ -107,6 +107,8 @@ Not vendored: `src/thor/thor-pic.cxx`, THOR's picture and avatar windows, which 
 
 Unchanged; replacements for fldigi's GUI and globals are in `modem/modes/thor/` (`fldigi/`: the modem base class, one-line stand-ins for the other headers, FLTK's image header and the `thor-pic.cxx` stand-in; `fldigi_shim.h`, `fldigi_shim.cpp`).
 
+THOR picture headers (2026-12-08, #5), around fldigi's code, not in it: `thor_core.cpp` (`HEADER_PADS`) puts idle NULs (fldigi's `sendidle()` character) before the picture or avatar header it hands to `thor::thor_send_image()` / `thor::avatarheader` (6 in THOR 32, 8 in THOR 44, 10 in THOR 56, about a second) and 4 after it in THOR 44; and in THOR's picture submodes (11, 16, 22, 32, 44, 56) the core keeps fldigi's squelch off (`progStatus.sqlonoff`) while `fldigi_shim.cpp`'s `put_rx_char()` / `put_sec_char()` apply the panel's squelch level to the text, letting a picture header ("pic%" and its letter) through at any level. DominoEX and THOR's other submodes keep fldigi's squelch as before.
+
 ## Hell (`modem/modes/hell/`)
 
 - `src/feld/feld.cxx`, `src/include/feld.h`: the Hell modem (Feld Hell, Slow Hell, Hell X5 and X9, FSK Hell-245 and -105, Hell 80: the receiver that paints columns, the transmitter, the pulse shapes)

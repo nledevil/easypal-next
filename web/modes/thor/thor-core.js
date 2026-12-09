@@ -127,15 +127,23 @@ export function pictureHeader({ w, h, color, avatar }) {
 export const AVATAR_HEADER = '\npic%A';
 export const AVATAR = { w: 59, h: 74, color: true, avatar: true };
 
-// Seconds on the air for a picture over, as fldigi's transmitter sends it: the over's start, the
-// header, a flush, 20 symbols of silence and 20 of the sync tone, the picture (10 samples a byte:
+// Ours, not fldigi's: idle NULs the modem (thor_core.cpp's HEADER_PADS) sends before and after a
+// picture header in THOR 32, 44 and 56, so a receiver's squelch has opened before the header and
+// THOR 44's short flush still lets its last characters out of the decoder. A NUL is fldigi's
+// idle, which any receiver ignores.
+export const HEADER_PADS = { 'thor-32': [6, 0], 'thor-44': [8, 4], 'thor-56': [10, 0] };
+
+// Seconds on the air for a picture over, as our transmitter sends it: the over's start, the
+// header (with HEADER_PADS's NULs), a flush, 20 symbols of silence and 20 of the sync tone, the picture (10 samples a byte:
 // three a pixel in colour, one in grey), and the over's end.
 // An avatar's is a 59 x 74 colour picture's (its header the same length).
 export function pictureAirtime({ w, h, color, avatar }, id) {
   const s = submodeOf(id);
   const softStop = Math.floor(Math.floor(s.sr * 100 / 1000) / s.symlen) + 1;
   const extra = Math.floor(mfskBits(0) * s.flush / 2) + softStop + 40;
-  return airtime(pictureHeader({ w, h, color, avatar }), { submode: id }).seconds + extra * s.symlen / s.sr + w * h * (color ? 3 : 1) * 10 / s.sr;
+  const [before, after] = HEADER_PADS[s.id] || [0, 0];
+  const header = '\0'.repeat(before) + pictureHeader({ w, h, color, avatar }) + '\0'.repeat(after);
+  return airtime(header, { submode: id }).seconds + extra * s.symlen / s.sr + w * h * (color ? 3 : 1) * 10 / s.sr;
 }
 
 // ---------------------------------------------------------------- what can be sent
@@ -255,8 +263,10 @@ export class ThorModem {
   // picturePull(max) gives its next piece, Int16Array at 48 kHz, empty at the end; pictureEnd
   // drops it.
   canPicture() { return this.r.canPicture(); }
-  // avatar: our avatar (59 x 74, colour) as fldigi sends it, after "pic%A".
-  pictureStart({ rgb, w, h, color = true, hz = 1500, avatar = false }) {
+  // avatar: our avatar (59 x 74, colour) as fldigi sends it, after "pic%A". fldigiHeader: without
+  // our NULs around the header (HEADER_PADS), as fldigi sends it (the tests use it).
+  pictureStart({ rgb, w, h, color = true, hz = 1500, avatar = false, fldigiHeader = false }) {
+    this.r.headerPads(!fldigiHeader);
     if (avatar) return w === 59 && h === 74 ? this.r.avatarStart(rgb, hz) : 0;
     const i = sizeIndex(w, h);
     return i < 0 ? 0 : this.r.pictureStart(rgb, i, !!color, hz);

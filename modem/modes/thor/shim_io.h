@@ -14,6 +14,13 @@ extern std::string secText;         // put_sec_char(): the other station's idle 
 extern double metric;               // display_metric(): 0..100, from the receiver's S/N
 extern double snrDb;                // from the status bar's "s/n NN dB" (put while the squelch is open)
 extern int errPct;                  // THOR: from the status bar's "err: NN %" (the FEC's confidence); -1 none
+// THOR's picture submodes: fldigi's squelch is kept off (its receiver decodes everything) and the
+// shim applies the panel's squelch to the text instead, letting a picture header ("pic%" and its
+// letter) through at any signal metric; see fldigi_shim.cpp.
+extern bool ownSquelch;
+extern bool sqOn;
+extern double sqLevel;
+extern std::string held;            // squelched characters that may be the start of a header
 
 // Transmit
 extern std::deque<int> txQueue;     // get_tx_char() takes from here, then says end of text

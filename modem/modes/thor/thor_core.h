@@ -92,7 +92,8 @@ public:
 	std::string pictureRows(int from) const;
 	// Sending: fldigi sends pictures in THOR 11, 16, 22, 25, 32, 44 and 56 (its CAP_IMG); not
 	// THOR 25 here, whose receiver decodes the header only after the picture has started.
-	// pictureStart makes the whole over at the modem's rate (preamble, CR STX CR, the header, the
+	// pictureStart makes the whole over at the modem's rate (preamble, CR STX CR, the header with
+	// our idle NULs around it in THOR 32, 44 and 56 (see setHeaderPads), the
 	// picture, CR EOT CR and the flush) for the RGB pixels at size sizeIndex (0..5, as above), in
 	// colour or grey, on hz; it returns the over's length at 48 kHz (0: no pictures in this
 	// submode). picturePull: its next piece at 48 kHz, at most max samples; empty at the end.
@@ -103,10 +104,14 @@ public:
 	size_t avatarStart(const uint8_t *rgb, double hz);
 	std::vector<float> picturePull(size_t max);
 	void pictureEnd();
+	// Our NULs around a picture header (thor_core.cpp's HEADER_PADS), on by default; off sends
+	// fldigi's over exactly (the tests check our receiver with it).
+	void setHeaderPads(bool on) { headerPads_ = on; }
 
 	struct Tx;   // a transmitter and its resampler
 private:
 	size_t imageOver(const uint8_t *rgb, int sizeIndex, bool color, bool avatar, double hz);
+	bool headerPads_ = true;
 	std::unique_ptr<Tx> picTx_;        // a picture being sent
 	std::vector<float> picOut_;        // its over at the modem's rate
 	size_t picPos_ = 0;                // put out so far

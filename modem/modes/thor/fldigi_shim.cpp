@@ -4,6 +4,8 @@
 //
 // Licence: GPL-3.0-or-later, as fldigi. modem::set_freq, set_reverse, ModulateXmtr's soft start
 // and stop, and the quality average follow fldigi 4.2.13 (src/trx/modem.cxx).
+#include <cstring>
+
 #include "fldigi/modem.h"
 #include "shim_io.h"
 
@@ -13,6 +15,10 @@ std::string secText;
 double metric = 0;
 double snrDb = -99;
 int errPct = -1;
+bool ownSquelch = false;
+bool sqOn = true;
+double sqLevel = 0;
+std::string held;
 std::deque<int> txQueue;
 bool txIdle = false;
 std::vector<double> txOut;
@@ -28,10 +34,60 @@ state_t trx_state = STATE_RX;
 std::string AvatarDir;
 
 // ---------------------------------------------------------------- the GUI
-void put_rx_char(unsigned int data, int) { shim::rxText.push_back((char)data); }
+// Our squelch on the text (THOR's picture submodes; shim_io.h). fldigi's squelch drops the bits
+// heard while its signal metric is under the level, and its metric rises over about a second, so
+// a picture header straight after an over's short preamble was often lost, and the picture with
+// it. Here fldigi decodes everything; a character heard under the level is dropped as before,
+// unless it may begin a picture header ("pic%" and one of fldigi's letters): those wait, and go
+// to the text if the header comes whole, or if the squelch opens while they still could. fldigi
+// decoding under the squelch also means its soft symbols are no longer zeroed (punctured) while
+// squelched, so the first characters after the squelch opens decode as they would with it off.
+// thor.cxx starts the picture itself (parse_pic), whatever the squelch.
+static bool headerStart(const std::string &s)   // s is "pic%X" or the start of it
+{
+	static const char PIC[] = "pic%", LETTERS[] = "ATtSsLlVvFPpMm";
+	if (s.size() > 5) return false;
+	for (size_t i = 0; i < s.size() && i < 4; i++)
+		if (s[i] != PIC[i]) return false;
+	return s.size() < 5 || (s[4] && strchr(LETTERS, s[4]));
+}
+
+static bool squelched() { return shim::sqOn && shim::metric < shim::sqLevel; }
+
+// What goes to the text; a header let through goes on a line of its own (as fldigi sends it)
+// if its new line was squelched.
+static char lastOut = '\n';
+static void out(const std::string &t)
+{
+	shim::rxText += t;
+	if (!t.empty()) lastOut = t.back();
+}
+static void putHeader(const std::string &h) { out(lastOut == '\n' || lastOut == '\r' ? h : "\n" + h); }
+
+void put_rx_char(unsigned int data, int)
+{
+	const char c = (char)data;
+	if (!shim::ownSquelch) { shim::rxText.push_back(c); return; }
+	std::string h = shim::held + c;
+	if (!squelched()) {
+		if (!shim::held.empty() && headerStart(h)) putHeader(h);
+		else out(std::string(1, c));
+		shim::held.clear();
+		return;
+	}
+	if (h.size() == 5 && headerStart(h)) {
+		putHeader(h);
+		shim::held.clear();
+		return;
+	}
+	size_t k = 0;
+	while (k < h.size() && !headerStart(h.substr(k))) k++;
+	shim::held = h.substr(k);
+}
 void put_sec_char(char chr)
 {
 	if (!chr) return;   // the receivers clear the display with a null
+	if (shim::ownSquelch && squelched()) return;
 	shim::secText.push_back(chr);
 	if (shim::secText.size() > 64) shim::secText.erase(0, shim::secText.size() - 64);
 }
