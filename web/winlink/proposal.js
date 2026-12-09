@@ -1,7 +1,7 @@
 // B2F proposals, their answers and checksum, the SID's feature flags, the choice of compression, and the framing
 // of a compressed message on the link. Follows wl2k-go v1.0.2 (fbb/proposal.go, b2f.go, handshake.go, wl2k.go;
 // github.com/la5nta/wl2k-go commit 1d59b0a, MIT, Copyright Martin Hebnes Pedersen LA5NTA; ported to JavaScript).
-// The session state machine (handshake, turnover, FF/FQ) is not here yet.
+// The session state machine (handshake, turnover, FF/FQ) is in session.js.
 //
 // Compression. Every B2F station handles "C" proposals: LZHUF with its CRC16 and length header (lzhuf.js).
 // Pat's gzip experiment adds:
