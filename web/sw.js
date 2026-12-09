@@ -14,8 +14,9 @@ const FILES = [
   // the page's languages (i18n.js): the dictionaries are fetched when picked
   'i18n.js', 'i18n-core.js', 'i18n/zh.json', 'i18n/da.json', 'i18n/nl.json', 'i18n/fr.json', 'i18n/de.json', 'i18n/it.json',
   'i18n/ja.json', 'i18n/pl.json', 'i18n/pt.json', 'i18n/ru.json', 'i18n/es.json',
-  // dictionaries for the guide and About pages (i18n-pages.js), fetched only by those pages
-  'i18n-pages.js', 'i18n/guide/zh.json', 'i18n/guide/da.json', 'i18n/guide/nl.json', 'i18n/guide/fr.json', 'i18n/guide/de.json', 'i18n/guide/it.json', 'i18n/guide/ja.json', 'i18n/guide/pl.json', 'i18n/guide/pt.json', 'i18n/guide/ru.json', 'i18n/guide/es.json',
+  // the guide and About pages' languages; their dictionaries (i18n/guide/<code>.json, 2.3 MB in all)
+  // are saved on demand (ON_DEMAND below), English needs none
+  'i18n-pages.js',
   // the EasyPal mode
   'modes/easypal/index.js', 'modes/easypal/defaults.js', 'modes/easypal/modem.js', 'modes/easypal/hybrid.js',
   'modes/easypal/bsr.js', 'modes/easypal/fix-mode.js', 'modes/easypal/hybrid-format.js', 'modes/easypal/resend.js',
@@ -57,12 +58,24 @@ const FILES = [
   'modes/wefax/index.js', 'modes/wefax/defaults.js', 'modes/wefax/wefax-core.js', 'modes/wefax/wefax-worker.js', 'wasm/wefax.mjs', 'wasm/wefax.wasm',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
+// Saved only once used: the network-first fetch below keeps a copy of each one fetched online, so the
+// guide works offline in every language used online before. A new version (install) refreshes the
+// copies already saved, as it does FILES; the rest stay on the server. test/pwa.test.mjs checks this.
+const ON_DEMAND = /\/i18n\/guide\/[a-z]{2}\.json$/;
 
 if (typeof self !== 'undefined' && self.registration) {
   self.addEventListener('install', (event) => {
     // cache: 'reload' skips the HTTP cache, so the saved copy is the deployed one.
     event.waitUntil(caches.open(CACHE)
-      .then((cache) => cache.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
+      .then(async (cache) => {
+        await cache.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })));
+        // The on-demand files saved by an earlier version: this version's copy (best effort: offline
+        // or failing, the old copy stays; gone from the server, it goes).
+        const saved = (await cache.keys()).filter((r) => ON_DEMAND.test(new URL(r.url).pathname));
+        await Promise.all(saved.map((r) => fetch(r.url, { cache: 'reload' })
+          .then((res) => (res.ok ? cache.put(r, res) : res.status === 404 && cache.delete(r)))
+          .catch(() => {})));
+      })
       .then(() => self.skipWaiting()));
   });
   self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
