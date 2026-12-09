@@ -213,7 +213,7 @@ function scripts(dir) {
   for (const f of readdirSync(dir, { recursive: true })) {
     const p = String(f);
     if (!/\.m?js$/.test(p) || /(^|\/)(vendor|test|node_modules|i18n)\//.test(p)) continue;
-    if (/(^|\/)(sw|serve|i18n-core|hybrid-relay|local-relay|ftp-client)\.m?js$|-worker\.js$|worklet\.js$/.test(p)) continue;
+    if (/(^|\/)(sw|serve|i18n-core|hybrid-relay|local-relay|ftp-client|winlink\/proposal|winlink\/session)\.m?js$|-worker\.js$|worklet\.js$/.test(p)) continue;
     out.push(join(dir, p));
   }
   return out.sort();
