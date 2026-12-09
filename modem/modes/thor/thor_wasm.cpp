@@ -36,6 +36,8 @@
 //                                    // avatar box sends it); its length, 0 as above
 //   r.picturePull(maxSamples);       // Float32Array: its next piece at 48 kHz; empty at the end
 //   r.pictureEnd();                  // drop it
+//   r.headerPads(false);             // send fldigi's picture over exactly, without our NULs around
+//                                    // the header (THOR 32, 44, 56; on by default)
 //   r.delete();
 //
 // Bytes, not strings: THOR and DominoEX carry 8 bits (fldigi sends UTF-8 that way), and a
@@ -177,6 +179,7 @@ public:
 	}
 	val picturePull(double max) { return floats(core_.picturePull((size_t)max)); }
 	void pictureEnd() { core_.pictureEnd(); }
+	void headerPads(bool on) { core_.setHeaderPads(on); }
 
 private:
 	ThorCore core_;
@@ -211,6 +214,7 @@ EMSCRIPTEN_BINDINGS(thor)
 		.function("pictureStart", &Thor::pictureStart)
 		.function("avatarStart", &Thor::avatarStart)
 		.function("picturePull", &Thor::picturePull)
-		.function("pictureEnd", &Thor::pictureEnd);
+		.function("pictureEnd", &Thor::pictureEnd)
+		.function("headerPads", &Thor::headerPads);
 	emscripten::constant("sampleRate", 48000);
 }

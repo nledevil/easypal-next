@@ -134,9 +134,20 @@ ThorCore::~ThorCore() = default;
 
 bool ThorCore::known(const std::string &mode) const { return findMode(mode) != nullptr; }
 
+// The submodes that send pictures (fldigi's CAP_IMG, less THOR 25: see canPicture()).
+static bool pictureMode(trx_mode m)
+{
+	return m == MODE_THOR11 || m == MODE_THOR16 || m == MODE_THOR22 || m == MODE_THOR32 || m == MODE_THOR44 || m == MODE_THOR56;
+}
+
 void ThorCore::applySettings()
 {
-	progStatus.sqlonoff = cfg_.squelch;
+	// THOR's picture submodes: our squelch on the text, fldigi's off (shim_io.h, fldigi_shim.cpp).
+	const ModeDef *d = findMode(cfg_.mode);
+	shim::ownSquelch = d && !d->dominoex && pictureMode(d->mode);
+	shim::sqOn = cfg_.squelch;
+	shim::sqLevel = cfg_.squelchLevel;
+	progStatus.sqlonoff = shim::ownSquelch ? false : cfg_.squelch;
 	progStatus.sldrSquelchValue = cfg_.squelchLevel;
 	progdefaults.DOMINOEX_FEC = cfg_.fec;
 	progdefaults.THORsecText = progdefaults.secText = cfg_.secText;
@@ -160,6 +171,7 @@ void ThorCore::makeReceiver(double hz)
 	buf_.clear();
 	shim::rxText.clear();
 	shim::secText.clear();
+	shim::held.clear();
 	shim::metric = 0;
 	shim::snrDb = -99;
 	shim::errPct = -1;
@@ -331,6 +343,24 @@ size_t ThorCore::avatarStart(const uint8_t *rgb, double hz)
 	return imageOver(rgb, 0, true, true, hz);
 }
 
+// Ours, not fldigi's (PLAN.md, VENDORED.md): idle NULs around a picture header, so receivers
+// catch all of it. Before it, about a second's worth in THOR 32, 44 and 56, whose short symbols
+// put the header out before a receiver's signal metric has risen past a squelch level of 30
+// (fldigi's squelch drops what it hears until then); after it, 4 more in THOR 44, whose flush
+// (fldigi's flushlength, 4) is too short for the decoder to give the header's last characters
+// before the silence ahead of the sync tone (THOR 11 and 16 flush 8, and are fine). A NUL is
+// fldigi's idle (sendidle()), ignored by any receiver; once fldigi's has the header it listens for
+// the picture, and decodes no more. The other submodes need none.
+struct HeaderPad { const char *id; int before, after; };
+static const HeaderPad HEADER_PADS[] = { { "thor-32", 6, 0 }, { "thor-44", 8, 4 }, { "thor-56", 10, 0 } };
+
+static std::string padHeader(const std::string &h, const std::string &id)
+{
+	for (const HeaderPad &p : HEADER_PADS)
+		if (id == p.id) return std::string((size_t)p.before, '\0') + h + std::string((size_t)p.after, '\0');
+	return h;
+}
+
 size_t ThorCore::imageOver(const uint8_t *rgb, int sizeIndex, bool color, bool avatar, double hz)
 {
 	pictureEnd();
@@ -341,6 +371,7 @@ size_t ThorCore::imageOver(const uint8_t *rgb, int sizeIndex, bool color, bool a
 	if (avatar) {
 		// as fldigi's avatar box on a right click: the avatar, its header, and the transmitter
 		thorPicSetAvatar(rgb);
+		thor::avatarheader = headerPads_ ? padHeader(thor::avatarheader, cfg_.mode) : thor::avatarheader;
 		static_cast<thor *>(picTx_->m.get())->thor_send_avatar();
 	} else {
 		// fldigi's header letters, as its Xmt button picks them (cb_thorpicTransmit), on a line
@@ -349,7 +380,7 @@ size_t ThorCore::imageOver(const uint8_t *rgb, int sizeIndex, bool color, bool a
 		std::string header = "\npic% ";
 		header[5] = color ? COLOUR[sizeIndex] : GREY[sizeIndex];
 		thorPicSetImage(rgb, sizeIndex);
-		static_cast<thor *>(picTx_->m.get())->thor_send_image(header, !color);
+		static_cast<thor *>(picTx_->m.get())->thor_send_image(headerPads_ ? padHeader(header, cfg_.mode) : header, !color);
 	}
 	shim::txOut.clear();
 	shim::txTaken.clear();

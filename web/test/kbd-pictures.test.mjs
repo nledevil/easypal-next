@@ -93,8 +93,8 @@ const gauss = () => {   // Box-Muller on a fixed LCG, so the test is the same ev
 // The picture over at a quarter scale after 1 s of noise, then 3 s more, at this S/N (the signal's
 // power against the noise's in 2500 Hz), fed to the receiver in 100 ms blocks; the picture's rows
 // as the page gets them.
-function roundTrip(modem, { rgb, w, h, color, spp, snr, hz = 1500, avatar = false }) {
-  const samples = modem.pictureStart({ rgb, w, h, color, spp, hz, avatar });
+function roundTrip(modem, { rgb, w, h, color, spp, snr, hz = 1500, avatar = false, fldigiHeader = false }) {
+  const samples = modem.pictureStart({ rgb, w, h, color, spp, hz, avatar, fldigiHeader });
   const parts = [];
   for (let p; (p = modem.picturePull(48000)).length;) parts.push(p);
   modem.pictureEnd();
@@ -219,30 +219,69 @@ if (!existsSync(thorPath)) {
   check(modem.pictureStart({ rgb: testPicture(100, 100), w: 100, h: 100 }) === 0, 'THOR: only fldigi\'s sizes');
   const t0 = performance.now();
   for (const c of LONG ? everything(THOR_PICS, [8]) : THOR_QUICK)
-    runCase(modem, c, { grey: greyThor, header: thorHeader, airtime: thorAirtime, squelchLevel: 10, retry: true });
+    runCase(modem, c, { grey: greyThor, header: thorHeader, airtime: thorAirtime, squelchLevel: 30, retry: true });
   console.log(`  (${timed(t0)} s)`);
-  // Lost headers, both fldigi's own behaviour: (1) its THOR drops the characters heard while its
-  // signal metric is under the squelch level, and sends the header straight after a short
-  // preamble, so at the panel's level (30) THOR 32's header is sometimes heard before the metric
-  // has risen past it; the cases above use 10 (noise prints, but the header is heard). (2) THOR 44
-  // flushes only 4 idle symbols after the header (fldigi's flushlength; THOR 22 has 16), so the
-  // header's last characters leave the decoder in the silence before the picture, and noise there
-  // garbles them in about half the runs whatever the squelch (some even at 60 dB).
-  const runs = (sub, level) => [1, 2, 3, 5, 7, 11, 13, 17].filter((s) => {
-    modem.configure({ submode: sub, squelch: true, squelchLevel: level });
-    seed = s;
-    return roundTrip(modem, { rgb: pictureOf(59, 74), w: 59, h: 74, color: false, snr: SNR }).last?.done;
-  }).length;
-  const t32 = [runs('thor-32', 10), runs('thor-32', 30)], t44 = [runs('thor-44', 10), runs('thor-44', 30)];
-  check(t32[0] === 8, `thor-32 59x74 grey, eight noise runs: ${t32[0]} pictures with the squelch at 10, ${t32[1]} at 30 (fldigi's squelch drops the header while the metric rises)`);
-  check(t44[0] >= 2, `thor-44 59x74 grey, eight noise runs: ${t44[0]} pictures with the squelch at 10, ${t44[1]} at 30 (fldigi's short flush after the header)`);
+  // Picture headers at the panel's squelch (30), many noise runs. Two of fldigi's own behaviours
+  // used to lose them: (1) its squelch drops what it hears until its signal metric (which rises
+  // over about a second) passes the level, and THOR 32's header follows a short preamble; (2)
+  // THOR 44 flushes only 4 idle characters after the header, so its last characters left the
+  // decoder in the silence before the sync tone, where noise garbled them. Now our receiver
+  // decodes under the squelch and lets a header through (fldigi_shim.cpp), and our over has idle
+  // NULs before the header (THOR 32, 44, 56) and after it (THOR 44; HEADER_PADS). Before (fldigi's
+  // squelch and over, 40 runs, 59 x 74 grey): THOR 32 33/40 at 20 dB, 28/40 at 10 dB; THOR 44
+  // 21/40 and 14/40, 0/40 at 0 dB. fldigi's over still reaches our receiver; THOR 44's lost tail
+  // can only be fixed by the sender, so that one is printed, not checked.
+  {
+    const N = LONG ? 40 : 10, SNRS = LONG ? [20, 10, 0] : [20, 5];
+    const t1 = performance.now();
+    const pictures = (sub, snr, fldigiHeader) => {
+      modem.configure({ submode: sub, squelch: true, squelchLevel: 30 });
+      let ok = 0;
+      for (let s = 1; s <= N; s++) {
+        seed = 7919 * s;
+        if (roundTrip(modem, { rgb: pictureOf(59, 74), w: 59, h: 74, color: false, snr, fldigiHeader }).last?.done) ok++;
+      }
+      return ok;
+    };
+    for (const sub of ['thor-32', 'thor-44'])
+      for (const snr of SNRS) {
+        const ours = pictures(sub, snr, false), theirs = pictures(sub, snr, true);
+        check(ours >= N - 1 && (sub === 'thor-44' || theirs >= N - 1),
+          `${sub} 59x74 grey at ${snr} dB, squelch 30: ${ours}/${N} pictures from our over, ${theirs}/${N} from fldigi's (its header unpadded)`);
+      }
+    console.log(`  (${timed(t1)} s)`);
+  }
+  // The squelch still keeps noise out of the text, and lets a signal's text through.
+  {
+    modem.configure({ submode: 'thor-32', squelch: true, squelchLevel: 30 });
+    modem.reset();
+    let noise = '';
+    seed = 3;
+    const block = new Float32Array(4800);
+    for (let i = 0; i < 50; i++) { for (let k = 0; k < 4800; k++) block[k] = 0.05 * gauss(); noise += modem.push(block).text; }
+    modem.configure({ submode: 'thor-32', squelch: false });
+    modem.reset();
+    let open = '';
+    for (let i = 0; i < 50; i++) { for (let k = 0; k < 4800; k++) block[k] = 0.05 * gauss(); open += modem.push(block).text; }
+    check(noise.trim() === '' && open.trim().length > 5, `thor-32, 5 s of noise: nothing printed at squelch 30 (${JSON.stringify(noise)}), ${open.length} characters with the squelch off`);
+    modem.configure({ submode: 'thor-32', squelch: true, squelchLevel: 30 });
+    const { pcm } = modem.encode('K1ABC de N0XYZ pse k\n', 1500);
+    modem.reset();
+    let text = '';
+    const sig = Float32Array.from(pcm, (v) => 0.25 * v / 32768);
+    for (let i = 0; i < sig.length + 48000; i += 4800) {
+      for (let k = 0; k < 4800; k++) block[k] = (sig[i + k] || 0) + 0.002 * gauss();
+      text += modem.push(block).text;
+    }
+    check(text.includes('K1ABC de N0XYZ pse k'), `thor-32 text at squelch 30: ${JSON.stringify(text.trim())}`);
+  }
 
   // Our avatar, as fldigi sends it ("pic%A", then 59 x 74 in colour): received as the other
   // station's avatar (avatar set), not as a picture, in each submode that sends pictures.
   console.log('THOR avatars (fldigi\'s "pic%A")');
   const face = pictureOf(59, 74);
   for (const sub of THOR_PICS) {
-    modem.configure({ submode: sub, squelch: true, squelchLevel: 10 });
+    modem.configure({ submode: sub, squelch: true, squelchLevel: 30 });
     let r, lost = 0;
     for (let run = 0; run < 3; run++) {
       seed = 500 + 1000 * run + THOR_PICS.indexOf(sub);
