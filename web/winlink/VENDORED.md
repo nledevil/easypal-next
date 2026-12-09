@@ -17,6 +17,7 @@ The files in `web/winlink/` are JavaScript ports, not copies: no upstream file i
 | `message.js` | `fbb/message.go`, `header.go`, `message_body.go` (header order, body, attachments, dates, addresses) |
 | `mid.js` | `fbb/mid.go` (MD5 written here from RFC 1321, as WebCrypto has none) |
 | `proposal.js` | `fbb/proposal.go`, `b2f.go`, `handshake.go`, `wl2k.go` (proposals, answers, checksum, SID, transfer framing) |
+| `session.js` | `fbb/wl2k.go`, `b2f.go`, `handshake.go`, `secure.go` (the salt and the ;PR formula), `helpers.go` (the B2F session: handshake, secure login, proposal blocks, transfers, turnover) |
 | `gzip.js` | written here: a wrapper over CompressionStream / Node zlib for the gzip ("D") proposals |
 
 Where the port is deliberately stricter than wl2k-go (it throws instead of reading on with a zero or a broken file):
@@ -25,8 +26,13 @@ non-numeric sizes in a proposal line or a Body/File header, a File header withou
 Test data: `web/test/data/winlink/gettysburg.txt.lzh` and `e.txt.lzh` are copied unchanged from wl2k-go's
 `lzhuf/testdata` (the texts are public domain; the test checks the decompressed text by its SHA-256).
 
+`session.js` differs from wl2k-go where noted in its header: the password is passed per call (no callback), an FD
+proposal is accepted only if we offered G (wl2k-go accepts it regardless), a read timeout is built in, and our MIDs
+already answered in a session are not proposed again in it. `web/test/winlink-session.test.mjs` replays wl2k-go's
+`fbb/wl2k_test.go` sessions (with test calls) and checks the ;PR answer against `fbb/secure_test.go`'s vectors.
+
 To update: read the new wl2k-go tag's `lzhuf/` and `fbb/` changes, port them, and run
-`node web/test/winlink-b2f.test.mjs`.
+`node web/test/winlink-b2f.test.mjs` and `node web/test/winlink-session.test.mjs`.
 
 ## wl2k-go licence
 
