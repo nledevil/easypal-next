@@ -33,7 +33,7 @@ while read -r js; do
   done
 done < <(find "$stage" -name '*.js')
 # Every file the service worker saves for offline use must be in the upload too.
-for f in $(grep -oE "'[^']+'" "$stage/sw.js" | sed -n "/'\.\/'/,/icon-maskable/p" | tr -d "'"); do
+for f in $(sed 's|//.*||' "$stage/sw.js" | grep -oE "'[^']+'" | sed -n "/'\.\/'/,/icon-maskable/p" | tr -d "'"); do
   [ "$f" = ./ ] || [ -f "$stage/$f" ] || { echo "sw.js saves $f but it is not staged" >&2; exit 1; }
 done
 (cd "$stage" && find . -type f | sort)

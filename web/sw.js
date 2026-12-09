@@ -14,7 +14,7 @@ const FILES = [
   // the page's languages (i18n.js): the dictionaries are fetched when picked
   'i18n.js', 'i18n-core.js', 'i18n/zh.json', 'i18n/da.json', 'i18n/nl.json', 'i18n/fr.json', 'i18n/de.json', 'i18n/it.json',
   'i18n/ja.json', 'i18n/pl.json', 'i18n/pt.json', 'i18n/ru.json', 'i18n/es.json',
-  // the guide's and About's (i18n-pages.js), fetched only by those pages
+  // dictionaries for the guide and About pages (i18n-pages.js), fetched only by those pages
   'i18n-pages.js', 'i18n/guide/zh.json', 'i18n/guide/da.json', 'i18n/guide/nl.json', 'i18n/guide/fr.json', 'i18n/guide/de.json', 'i18n/guide/it.json', 'i18n/guide/ja.json', 'i18n/guide/pl.json', 'i18n/guide/pt.json', 'i18n/guide/ru.json', 'i18n/guide/es.json',
   // the EasyPal mode
   'modes/easypal/index.js', 'modes/easypal/defaults.js', 'modes/easypal/modem.js', 'modes/easypal/hybrid.js',
