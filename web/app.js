@@ -44,7 +44,8 @@
 import { bindSettings, settings, save } from './settings.js';
 import { onStoreBlocked } from './store.js';
 import { listDevices, setAudioMode } from './audio.js';
-import { setTransmitMode, showWfSeconds, onTxChange } from './transmit.js';
+import { setTransmitMode, showWfSeconds, onTxChange, transmitting } from './transmit.js';
+import { initUpdates } from './update.js';
 import { addLogLabels, loadLog } from './log.js';
 import { loadGallery } from './gallery.js';
 import { initStation } from './station.js';
@@ -175,11 +176,9 @@ onStoreBlocked((blocked) => {
 }
 
 // ---------------------------------------------------------------- offline and install
-// sw.js keeps a copy of the page and modem, so it opens without a network. Browsers allow
-// service workers only on HTTPS and localhost.
-if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register('sw.js').catch((err) => console.warn('offline copy not available:', err));
-}
+// sw.js keeps a copy of the page and modem, so it opens without a network; update.js offers a new
+// version without swapping it in under a transmission or reception.
+initUpdates({ busy: () => transmitting() || !!mode?.signalPresent?.(), onShow: fitHeader });
 const showOnline = () => { $('offline-state').hidden = navigator.onLine; };
 window.addEventListener('online', showOnline);
 window.addEventListener('offline', showOnline);

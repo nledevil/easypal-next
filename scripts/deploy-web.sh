@@ -34,7 +34,7 @@ while read -r js; do
   done
 done < <(find "$stage" -name '*.js')
 # Every file the service worker saves for offline use must be in the upload too.
-for f in $(sed 's|//.*||' "$stage/sw.js" | grep -oE "'[^']+'" | sed -n "/'\.\/'/,/icon-maskable/p" | tr -d "'"); do
+for f in $(sed -n '/^const FILES = \[/,/^\];/p' "$stage/sw.js" | sed 's|//.*||' | grep -oE "'[^']+'" | tr -d "'"); do
   [ "$f" = ./ ] || [ -f "$stage/$f" ] || { echo "sw.js saves $f but it is not staged" >&2; exit 1; }
 done
 # The guide's dictionaries are saved on demand (sw.js ON_DEMAND), not listed: they must be uploaded all the same.
@@ -48,6 +48,10 @@ for page in index.html about.html; do
   sed -i.bak "s/data-commit=\"\"/data-commit=\"$commit\"/" "$stage/$page" && rm "$stage/$page.bak"
   grep -q "data-commit=\"$commit\"" "$stage/$page" || { echo "could not stamp the version into $page" >&2; exit 1; }
 done
+# The service worker's cache is named by the version, so sw.js changes with every release (that is
+# how the browser finds a new version) and a page keeps running the version it started with.
+sed -i.bak "s/^const VERSION = 'dev';/const VERSION = '$commit';/" "$stage/sw.js" && rm "$stage/sw.js.bak"
+grep -q "^const VERSION = '$commit';" "$stage/sw.js" || { echo "could not stamp the version into sw.js" >&2; exit 1; }
 chmod -R u=rwX,go=rX "$stage"   # dirs 755, files 644 (macOS rsync has no --chmod)
 
 COPYFILE_DISABLE=1 rsync -rlpz ${DRY_RUN:+--dry-run} --checksum --delete --itemize-changes \

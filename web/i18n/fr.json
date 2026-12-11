@@ -1578,6 +1578,9 @@
   "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "Échec du relâchement du PTT : le poste émet peut-être encore. Vérifiez-le et passez-le en réception à la main si c'est le cas.",
   "Radio is receiving": "Le poste est en réception",
   "Send PTT off again": "Renvoyer l'arrêt du PTT",
-  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Le port du poste a disparu, l'arrêt du PTT ne peut donc pas être envoyé. Vérifiez que le poste n'émet pas, puis appuyez ici."
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Le port du poste a disparu, l'arrêt du PTT ne peut donc pas être envoyé. Vérifiez que le poste n'émet pas, puis appuyez ici.",
+  "A new version of EasyPal Next is ready. This page keeps running the version it started with until you reload it.": "Une nouvelle version d'EasyPal Next est prête. Cette page garde la version avec laquelle elle a démarré jusqu'à ce que vous la rechargiez.",
+  "New version available — Reload": "Nouvelle version disponible — Recharger",
+  "Reloading after the transmission or reception…": "Rechargement après l'émission ou la réception…"
  }
 }

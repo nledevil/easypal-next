@@ -1578,6 +1578,9 @@
   "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "PTTオフに失敗しました: 無線機がまだ送信中の可能性があります。確認し、送信中なら手動で受信にしてください。",
   "Radio is receiving": "無線機は受信中",
   "Send PTT off again": "PTTオフを再送",
-  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "無線機のポートがなくなったため、PTTオフを送れません。無線機が送信していないことを確認してから、これを押してください。"
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "無線機のポートがなくなったため、PTTオフを送れません。無線機が送信していないことを確認してから、これを押してください。",
+  "A new version of EasyPal Next is ready. This page keeps running the version it started with until you reload it.": "EasyPal Next の新しいバージョンの準備ができました。再読み込みするまで、このページは開いたときのバージョンのまま動作します。",
+  "New version available — Reload": "新しいバージョンがあります — 再読み込み",
+  "Reloading after the transmission or reception…": "送信または受信が終わってから再読み込みします…"
  }
 }

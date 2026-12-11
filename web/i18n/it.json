@@ -1578,6 +1578,9 @@
   "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "Rilascio del PTT non riuscito: la radio potrebbe ancora trasmettere. Controllala e mettila in ricezione a mano se è così.",
   "Radio is receiving": "La radio è in ricezione",
   "Send PTT off again": "Invia di nuovo PTT off",
-  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "La porta della radio non c'è più, quindi il PTT off non può essere inviato. Controlla che la radio non trasmetta, poi premi qui."
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "La porta della radio non c'è più, quindi il PTT off non può essere inviato. Controlla che la radio non trasmetta, poi premi qui.",
+  "A new version of EasyPal Next is ready. This page keeps running the version it started with until you reload it.": "È pronta una nuova versione di EasyPal Next. Questa pagina continua con la versione con cui è stata aperta finché non la ricarichi.",
+  "New version available — Reload": "Nuova versione disponibile — Ricarica",
+  "Reloading after the transmission or reception…": "Ricarico al termine della trasmissione o della ricezione…"
  }
 }

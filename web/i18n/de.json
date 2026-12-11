@@ -1578,6 +1578,9 @@
   "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "PTT aus fehlgeschlagen: Das Funkgerät sendet womöglich noch. Prüfen Sie es und schalten Sie es gegebenenfalls von Hand auf Empfang.",
   "Radio is receiving": "Funkgerät ist auf Empfang",
   "Send PTT off again": "PTT aus erneut senden",
-  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Der Port des Funkgeräts ist weg, daher kann PTT aus nicht gesendet werden. Prüfen Sie, dass das Funkgerät nicht sendet, und drücken Sie dann hier."
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Der Port des Funkgeräts ist weg, daher kann PTT aus nicht gesendet werden. Prüfen Sie, dass das Funkgerät nicht sendet, und drücken Sie dann hier.",
+  "A new version of EasyPal Next is ready. This page keeps running the version it started with until you reload it.": "Eine neue Version von EasyPal Next ist bereit. Diese Seite läuft mit ihrer bisherigen Version weiter, bis Sie sie neu laden.",
+  "New version available — Reload": "Neue Version verfügbar — Neu laden",
+  "Reloading after the transmission or reception…": "Neu laden nach dem Senden oder Empfangen…"
  }
 }

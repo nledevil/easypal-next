@@ -1578,6 +1578,9 @@
   "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "PTT fra mislykkedes: radioen sender måske stadig. Tjek den, og sæt den på modtagelse i hånden, hvis den gør.",
   "Radio is receiving": "Radioen modtager",
   "Send PTT off again": "Send PTT fra igen",
-  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Radioens port er væk, så PTT fra kan ikke sendes. Tjek at radioen ikke sender, og tryk så her."
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Radioens port er væk, så PTT fra kan ikke sendes. Tjek at radioen ikke sender, og tryk så her.",
+  "A new version of EasyPal Next is ready. This page keeps running the version it started with until you reload it.": "En ny version af EasyPal Next er klar. Denne side kører videre med den version, den startede med, indtil du genindlæser den.",
+  "New version available — Reload": "Ny version tilgængelig — Genindlæs",
+  "Reloading after the transmission or reception…": "Genindlæser efter sendingen eller modtagelsen…"
  }
 }

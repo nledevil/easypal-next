@@ -1578,6 +1578,9 @@
   "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "关闭 PTT 失败:电台可能仍在发射。请检查,如是请手动切换到接收。",
   "Radio is receiving": "电台正在接收",
   "Send PTT off again": "再次发送 PTT 关闭",
-  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "电台的端口已断开,无法发送 PTT 关闭。请确认电台没有在发射,然后按此按钮。"
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "电台的端口已断开,无法发送 PTT 关闭。请确认电台没有在发射,然后按此按钮。",
+  "A new version of EasyPal Next is ready. This page keeps running the version it started with until you reload it.": "EasyPal Next 的新版本已就绪。在您重新加载之前，此页面会继续运行打开时的版本。",
+  "New version available — Reload": "有新版本可用 — 重新加载",
+  "Reloading after the transmission or reception…": "发送或接收结束后重新加载…"
  }
 }
