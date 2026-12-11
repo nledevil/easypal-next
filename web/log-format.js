@@ -63,12 +63,24 @@ function adifQso(e, myCall, myGrid) {
     adifField('STATION_CALLSIGN', myCall.toUpperCase()) + (myGrid ? adifField('MY_GRIDSQUARE', myGrid) : '') + '<EOR>\n';
 }
 
-const csvCell = (v) => {
-  const s = v == null ? '' : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
+// CSV that a spreadsheet opens as text, never as formulas (CSV injection, issue #31). Filenames,
+// callsigns and messages come off the air: a cell starting with = + - @ (or a tab or CR, or those
+// after leading spaces) would be a live formula in Excel or LibreOffice (=HYPERLINK(...), =cmd|...),
+// so it gets a ' in front, as OWASP advises: the cell is then text (some spreadsheets show the ').
+// The number columns (snr, freqHz, seconds) are ours, measured here, and a negative SNR must stay a
+// number: a cell there is left alone only if it is a plain number, anything else is made text too.
+const FORMULA = /^[=+\-@\t\r]|^\s+[=+\-@]/;
+const NUMBER = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i;
+export const NUMBER_COLUMNS = new Set(['snr', 'freqHz', 'seconds']);
+
+export function csvCell(v, numeric = false) {
+  let s = v == null ? '' : String(v);
+  if (FORMULA.test(s) && !(numeric && NUMBER.test(s))) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
 
 export function toCsv(entries) {
   const cols = ['time', 'dir', 'kind', 'callsign', 'name', 'snr', 'freqHz', 'mode', 'seconds', 'note', 'text'];
-  return cols.join(',') + '\n' + entries.map((e) => cols.map((c) => csvCell(c === 'time' ? new Date(e.time).toISOString() : e[c])).join(',')).join('\n') + '\n';
+  const cell = (e, c) => csvCell(c === 'time' ? new Date(e.time).toISOString() : e[c], NUMBER_COLUMNS.has(c));
+  return cols.join(',') + '\n' + entries.map((e) => cols.map((c) => cell(e, c)).join(',')).join('\n') + '\n';
 }

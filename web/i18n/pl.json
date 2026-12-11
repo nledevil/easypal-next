@@ -1578,6 +1578,14 @@
   "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "Nie udało się wyłączyć PTT: radio może nadal nadawać. Sprawdź je i w razie potrzeby przełącz ręcznie na odbiór.",
   "Radio is receiving": "Radio jest na odbiorze",
   "Send PTT off again": "Wyślij ponownie wyłączenie PTT",
-  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Port radia zniknął, więc nie można wysłać wyłączenia PTT. Sprawdź, czy radio nie nadaje, a potem naciśnij tutaj."
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Port radia zniknął, więc nie można wysłać wyłączenia PTT. Sprawdź, czy radio nie nadaje, a potem naciśnij tutaj.",
+  "Not saved: the storage for this site is full. Download it now, or delete older files and retry.": "Nie zapisano: pamięć dla tej strony jest pełna. Pobierz go teraz albo usuń starsze pliki i spróbuj ponownie.",
+  "Not saved in this browser. Download it now, or retry.": "Nie zapisano w tej przeglądarce. Pobierz go teraz albo spróbuj ponownie.",
+  "Download": "Pobierz",
+  "Retry": "Spróbuj ponownie",
+  "{1} file not saved: download it to keep it": "{1} {1|one=plik niezapisany|few=pliki niezapisane|many=plików niezapisanych|other=pliku niezapisanego}: pobierz, aby zachować",
+  "{1} files not saved: download them to keep them": "{1} {1|one=plik niezapisany|few=pliki niezapisane|many=plików niezapisanych|other=pliku niezapisanego}: pobierz, aby zachować",
+  "{1} not saved in this browser: export the log to keep it": "{1} {1|one=wpis niezapisany|few=wpisy niezapisane|many=wpisów niezapisanych|other=wpisu niezapisanego} w tej przeglądarce: wyeksportuj log, aby zachować",
+  "{1} not saved in this browser: export the log to keep them": "{1} {1|one=wpis niezapisany|few=wpisy niezapisane|many=wpisów niezapisanych|other=wpisu niezapisanego} w tej przeglądarce: wyeksportuj log, aby zachować"
  }
 }

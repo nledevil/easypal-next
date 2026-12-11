@@ -1578,6 +1578,14 @@
   "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "No se pudo soltar el PTT: puede que la radio siga transmitiendo. Revísela y póngala en recepción a mano si es así.",
   "Radio is receiving": "La radio está en recepción",
   "Send PTT off again": "Enviar de nuevo PTT desactivado",
-  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "El puerto de la radio ha desaparecido, así que no se puede enviar el PTT desactivado. Compruebe que la radio no transmite y pulse aquí."
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "El puerto de la radio ha desaparecido, así que no se puede enviar el PTT desactivado. Compruebe que la radio no transmite y pulse aquí.",
+  "Not saved: the storage for this site is full. Download it now, or delete older files and retry.": "No guardado: el almacenamiento de este sitio está lleno. Descárguelo ahora, o borre archivos más antiguos y reintente.",
+  "Not saved in this browser. Download it now, or retry.": "No guardado en este navegador. Descárguelo ahora, o reintente.",
+  "Download": "Descargar",
+  "Retry": "Reintentar",
+  "{1} file not saved: download it to keep it": "{1} archivo no guardado: descárguelo para conservarlo",
+  "{1} files not saved: download them to keep them": "{1} archivos no guardados: descárguelos para conservarlos",
+  "{1} not saved in this browser: export the log to keep it": "{1} no guardada en este navegador: exporte el registro para conservarla",
+  "{1} not saved in this browser: export the log to keep them": "{1} no guardadas en este navegador: exporte el registro para conservarlas"
  }
 }

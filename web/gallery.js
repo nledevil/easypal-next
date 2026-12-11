@@ -2,10 +2,12 @@
 // by the mode's worker. Modes add files with addToGallery, and can add links to a file's card
 // (addGalleryLink: EasyPal's "open form"); a link with a mode shows only while that mode is active
 // (EasyPal's "send again" and SSTV's each put the picture in their own transmitter).
+// A file the browser would not keep (its storage full, IndexedDB failing) is still shown, but its
+// card says so, with Download and Retry, and the count doesn't call it kept (issue #31).
 import { formatFrequency } from './cat.js';
-import { addReceived, allReceived, deleteReceived, clearReceived } from './store.js';
+import { addReceived, allReceived, deleteReceived, clearReceived, isQuotaError } from './store.js';
 import { printPicture } from './print.js';
-import { $ } from './ui.js';
+import { $, setText } from './ui.js';
 import { t, plural } from './i18n.js';
 
 export const IMAGE_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp' };
@@ -19,14 +21,49 @@ export function addGalleryLink(link) { links.push(link); }
 
 // rec: { name, callsign, time, freqHz, data: Blob, preview: Blob | null, mode?, hybrid?, source? }
 export async function addToGallery(rec) {
-  try {
-    rec.id = await addReceived(rec);
-  } catch (err) {
-    console.warn('gallery not saved:', err);   // still show it
-  }
+  await keep(rec);   // shown either way
   showInGallery(rec);
   for (const fn of added) { try { fn(rec); } catch (err) { console.warn(err); } }
   return rec;
+}
+
+// Keep rec in the browser: true, and rec.id set; else false, and rec.saveError says why.
+async function keep(rec) {
+  delete rec.saveError;
+  try {
+    rec.id = await addReceived(rec);
+    return true;
+  } catch (err) {
+    console.warn('gallery not saved:', err);
+    rec.saveError = err;
+    return false;
+  }
+}
+
+// The card of a file that isn't kept: why, a Download link and Retry, until a retry keeps it.
+function markUnsaved(fig, rec, url) {
+  fig.classList.add('unsaved');
+  let note = fig.querySelector('.unsaved-note');
+  if (!note) {
+    note = Object.assign(document.createElement('p'), { className: 'unsaved-note' });
+    note.setAttribute('role', 'alert');
+    fig.append(note);
+  }
+  const why = document.createElement('span');
+  if (isQuotaError(rec.saveError)) why.textContent = 'Not saved: the storage for this site is full. Download it now, or delete older files and retry.';
+  else why.textContent = 'Not saved in this browser. Download it now, or retry.';
+  why.title = String(rec.saveError?.message || rec.saveError?.name || rec.saveError || '');
+  const download = Object.assign(document.createElement('a'), { href: url, download: rec.name, textContent: 'Download' });
+  const retry = Object.assign(document.createElement('button'), { type: 'button', className: 'secondary retry', textContent: 'Retry' });
+  retry.onclick = async () => {
+    retry.disabled = true;
+    if (await keep(rec)) {
+      fig.classList.remove('unsaved');
+      note.remove();
+    } else markUnsaved(fig, rec, url);
+    updateGalleryCount();
+  };
+  note.replaceChildren(why, ' ', download, ' ', retry);
 }
 
 function showInGallery(rec) {
@@ -66,13 +103,23 @@ function showInGallery(rec) {
     fig.remove();
     updateGalleryCount();
   };
+  if (rec.saveError) markUnsaved(fig, rec, url);
   gallery.prepend(fig);
   updateGalleryCount();
 }
 
 function updateGalleryCount() {
-  const n = $('gallery').querySelectorAll('figure').length;
-  $('gallery-count').textContent = n ? plural(n, '{1} file, kept in this browser', '{1} files, kept in this browser') : '';
+  const figs = [...$('gallery').querySelectorAll('figure')];
+  const n = figs.length;
+  const lost = figs.filter((f) => f.classList.contains('unsaved')).length;
+  const count = $('gallery-count');
+  // One text node each, so the translator finds each (setText).
+  setText(count, [
+    n > lost && plural(n - lost, '{1} file, kept in this browser', '{1} files, kept in this browser'),
+    n > lost && lost > 0 && ' · ',
+    lost > 0 && plural(lost, '{1} file not saved: download it to keep it', '{1} files not saved: download them to keep them'),
+  ]);
+  count.classList.toggle('bad', lost > 0);
   $('gallery-clear').disabled = n === 0;
   if (!n && !$('gallery').querySelector('.hint')) $('gallery').innerHTML = '<p class="hint">Nothing received yet.</p>';
 }

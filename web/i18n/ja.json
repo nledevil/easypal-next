@@ -1578,6 +1578,14 @@
   "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "PTTオフに失敗しました: 無線機がまだ送信中の可能性があります。確認し、送信中なら手動で受信にしてください。",
   "Radio is receiving": "無線機は受信中",
   "Send PTT off again": "PTTオフを再送",
-  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "無線機のポートがなくなったため、PTTオフを送れません。無線機が送信していないことを確認してから、これを押してください。"
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "無線機のポートがなくなったため、PTTオフを送れません。無線機が送信していないことを確認してから、これを押してください。",
+  "Not saved: the storage for this site is full. Download it now, or delete older files and retry.": "保存されていません：このサイトの保存領域がいっぱいです。今すぐダウンロードするか、古いファイルを削除して再試行してください。",
+  "Not saved in this browser. Download it now, or retry.": "このブラウザに保存されていません。今すぐダウンロードするか、再試行してください。",
+  "Download": "ダウンロード",
+  "Retry": "再試行",
+  "{1} file not saved: download it to keep it": "{1} 個のファイルが未保存：残すにはダウンロードしてください",
+  "{1} files not saved: download them to keep them": "{1} 個のファイルが未保存：残すにはダウンロードしてください",
+  "{1} not saved in this browser: export the log to keep it": "{1} 件がこのブラウザに未保存：残すにはログをエクスポートしてください",
+  "{1} not saved in this browser: export the log to keep them": "{1} 件がこのブラウザに未保存：残すにはログをエクスポートしてください"
  }
 }

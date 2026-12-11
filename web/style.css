@@ -215,7 +215,8 @@ dialog.log-qso { width: min(560px, calc(100vw - 24px)); }
 #log-qso-form input[aria-invalid=true] { border-color: var(--bad); }
 #log-qso-form input[readonly] { color: var(--muted); }
 .setup-head { position: sticky; top: 0; z-index: 1; background: var(--panel); padding: 14px 0 8px; border-bottom: 1px solid var(--line); }
-#received-panel .gallery { max-height: 640px; overflow-y: auto; align-content: start; }
+/* max-content rows: with a max-height, auto rows would shrink to fit it and cut off a card's foot (its "not saved" note). */
+#received-panel .gallery { max-height: 640px; overflow-y: auto; align-content: start; grid-auto-rows: max-content; }
 /* The Recent row: what was sent lately, to pick again. */
 .recent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .recent-item { position: relative; display: inline-flex; }
@@ -570,3 +571,8 @@ button.danger { color: var(--bad); border-color: var(--bad); }
 @keyframes ptt-stuck { from { box-shadow: 0 0 0 0 transparent; } to { box-shadow: 0 0 0 4px var(--bad); } }
 @media (prefers-reduced-motion: reduce) { #tx-state.stuck { animation: none; outline: 3px solid var(--bad); } }
 #ptt-release { font-weight: 600; }
+/* Saved data the browser would not keep (issue #31): the card and the counts say so. */
+#gallery-count.bad, #log-count.bad { color: var(--bad); }
+.gallery figure.unsaved { border: 2px solid var(--bad); }
+.gallery .unsaved-note { margin: 0; padding: 6px 8px; font-size: 12px; color: var(--bad); border-top: 1px solid var(--bad); }
+.gallery .unsaved-note button { padding: 2px 10px; font-size: 12px; }
