@@ -1586,6 +1586,9 @@
   "{1} file not saved: download it to keep it": "{1} Datei nicht gespeichert: herunterladen, um sie zu behalten",
   "{1} files not saved: download them to keep them": "{1} Dateien nicht gespeichert: herunterladen, um sie zu behalten",
   "{1} not saved in this browser: export the log to keep it": "{1} nicht in diesem Browser gespeichert: Log exportieren, um ihn zu behalten",
-  "{1} not saved in this browser: export the log to keep them": "{1} nicht in diesem Browser gespeichert: Log exportieren, um sie zu behalten"
+  "{1} not saved in this browser: export the log to keep them": "{1} nicht in diesem Browser gespeichert: Log exportieren, um sie zu behalten",
+  "A new version of EasyPal Next is ready. This page keeps running the version it started with until you reload it.": "Eine neue Version von EasyPal Next ist bereit. Diese Seite läuft mit ihrer bisherigen Version weiter, bis Sie sie neu laden.",
+  "New version available — Reload": "Neue Version verfügbar — Neu laden",
+  "Reloading after the transmission or reception…": "Neu laden nach dem Senden oder Empfangen…"
  }
 }

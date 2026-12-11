@@ -1,14 +1,25 @@
 // Service worker: keeps a copy of the page and the modem so EasyPal Next opens without a network
 // (in the field, or when the internet is down during an emergency net).
-// Network first: online, every file comes from the server (through the browser's normal HTTP
-// cache), so a new version is used as soon as it is deployed, and the copy is refreshed. Offline,
-// the saved copy is used. Nothing is cached for the hybrid relay (/hybrid/), which needs the network.
-const CACHE = 'easypal-next';
+// Each release has a cache of its own, named by its version, which scripts/deploy-web.sh stamps
+// below (the commit): so sw.js changes with every release, which is how the browser finds a new
+// one. A released worker serves the page from its own copy first, so a page keeps running one
+// version until it is reloaded, even when a later one is on the server (no mix of old and new
+// modules, workers or wasm). A new worker installs beside it and waits: the page shows "New version
+// available" (update.js) and the swap happens only when the user reloads; the old cache is deleted
+// once the new worker takes over. Unstamped (the dev server, VERSION 'dev'), it is network first,
+// so edits show at once. Network first, a server error (5xx) or a network that hasn't answered in
+// NET_TIMEOUT_MS (a captive portal) gets the saved copy when there is one; error responses are never
+// saved. Nothing is cached for the hybrid relay (/hybrid/), which needs the network.
+const VERSION = 'dev';
+const PREFIX = 'easypal-next';
+const CACHE = `${PREFIX}-${VERSION}`;
+const NET_TIMEOUT_MS = 4000;
+const ours = (name) => name === PREFIX || name.startsWith(`${PREFIX}-`);   // 'easypal-next' was the one cache before #32
 // Everything the page needs, saved on install. test/pwa.test.mjs checks this against the page.
 const FILES = [
   './', 'index.html', 'about.html', 'guide.html', 'style.css', 'manifest.webmanifest',
   // the shell
-  'app.js', 'ui.js', 'tour.js', 'audio.js', 'transmit.js', 'log.js', 'gallery.js', 'station.js', 'capture-worklet.js',
+  'app.js', 'update.js', 'ui.js', 'tour.js', 'audio.js', 'transmit.js', 'log.js', 'gallery.js', 'station.js', 'capture-worklet.js',
   'cat.js', 'forms.js', 'log-format.js', 'ops.js', 'picture.js', 'picture-effects.js', 'ptt.js', 'settings.js', 'store.js',
   'pskreporter.js', 'pskreporter-ui.js', 'relay.js', 'print.js', 'webpage.js', 'webpage-core.js',
   'mailbox.js', 'winlink/store.js', 'winlink/compose.js', 'winlink/message.js', 'winlink/mid.js',
@@ -59,47 +70,91 @@ const FILES = [
   'modes/wefax/index.js', 'modes/wefax/defaults.js', 'modes/wefax/wefax-core.js', 'modes/wefax/wefax-worker.js', 'wasm/wefax.mjs', 'wasm/wefax.wasm',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
-// Saved only once used: the network-first fetch below keeps a copy of each one fetched online, so the
-// guide works offline in every language used online before. A new version (install) refreshes the
-// copies already saved, as it does FILES; the rest stay on the server. test/pwa.test.mjs checks this.
+// Saved only once used: the fetch below keeps a copy of each one fetched online, so the guide works
+// offline in every language used online before. A new version (install) carries the copies already
+// saved over into its cache, refreshed; the rest stay on the server. test/pwa.test.mjs checks this.
 const ON_DEMAND = /\/i18n\/guide\/[a-z]{2}\.json$/;
+
+// The network, with the saved copy (saved(), maybe undefined) for a server error or a slow answer.
+// A response that is not ok is never saved; one that arrives after the timeout is still saved.
+async function networkFirst(req, cache, saved) {
+  const net = fetch(req).then((res) => {
+    if (res.ok && res.type === 'basic') cache.put(req, res.clone()).catch(() => {});
+    return res;
+  });
+  let timer;
+  const slow = new Promise((resolve) => { timer = setTimeout(() => resolve('slow'), NET_TIMEOUT_MS); });
+  try {
+    const first = await Promise.race([net, slow]);
+    if (first === 'slow') {
+      const copy = await saved();
+      if (copy) { net.catch(() => {}); return copy; }
+    }
+    const res = await net;
+    return res.status >= 500 ? (await saved()) || res : res;
+  } catch (err) {
+    const copy = await saved();
+    if (copy) return copy;
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function respond(req) {
+  const cache = await caches.open(CACHE);
+  const saved = async () => (await cache.match(req, { ignoreSearch: true }))
+    || (req.mode === 'navigate' ? cache.match('./') : undefined);
+  // A release: its own copy first (the version this page started with), the network for the rest.
+  if (VERSION !== 'dev') {
+    const copy = await cache.match(req, { ignoreSearch: true });
+    if (copy) return copy;
+  }
+  return networkFirst(req, cache, saved);
+}
 
 if (typeof self !== 'undefined' && self.registration) {
   self.addEventListener('install', (event) => {
-    // cache: 'reload' skips the HTTP cache, so the saved copy is the deployed one.
-    event.waitUntil(caches.open(CACHE)
-      .then(async (cache) => {
-        await cache.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })));
-        // The on-demand files saved by an earlier version: this version's copy (best effort: offline
-        // or failing, the old copy stays; gone from the server, it goes).
-        const saved = (await cache.keys()).filter((r) => ON_DEMAND.test(new URL(r.url).pathname));
-        await Promise.all(saved.map((r) => fetch(r.url, { cache: 'reload' })
-          .then((res) => (res.ok ? cache.put(r, res) : res.status === 404 && cache.delete(r)))
-          .catch(() => {})));
-      })
-      .then(() => self.skipWaiting()));
+    // cache: 'reload' skips the HTTP cache, so the saved copy is the deployed one. No skipWaiting():
+    // with a page open on the old version, this one waits for the page to ask (update.js).
+    event.waitUntil(caches.open(CACHE).then(async (cache) => {
+      await cache.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })));
+      // Caught mid-upload (the server still has the last release's page): fail, the browser tries again later.
+      const page = VERSION !== 'dev' && await (await cache.match('index.html'))?.text();
+      if (page !== false && !page?.includes(`data-commit="${VERSION}"`)) throw new Error(`index.html is not version ${VERSION}`);
+      // The on-demand files an earlier version saved, carried over: this version's copy, or (offline
+      // or failing) the old one; gone from the server (404), dropped.
+      // Newest first (caches.keys() lists them in the order made).
+      const old = (await caches.keys()).filter((n) => ours(n) && n !== CACHE).reverse();
+      for (const name of old) {
+        const prev = await caches.open(name);
+        const saved = (await prev.keys()).filter((r) => ON_DEMAND.test(new URL(r.url).pathname));
+        await Promise.all(saved.map(async (r) => {
+          if (await cache.match(r)) return;
+          const res = await fetch(r.url, { cache: 'reload' }).catch(() => null);
+          if (res?.ok) return cache.put(r, res);
+          if (res?.status === 404) return;
+          const copy = await prev.match(r);
+          if (copy) await cache.put(r, copy);
+        }));
+      }
+    }));
   });
-  self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+  // Taking over: the other versions' caches go (until now the pages still open on them used them).
+  self.addEventListener('activate', (event) => event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter((n) => ours(n) && n !== CACHE).map((n) => caches.delete(n)));
+    await self.clients.claim();
+  })()));
+  // The page's Reload (update.js): the waiting worker takes over, and the page reloads.
+  self.addEventListener('message', (event) => {
+    if (event.data?.type === 'skip-waiting') self.skipWaiting();
+  });
 
   self.addEventListener('fetch', (event) => {
     const req = event.request;
     const url = new URL(req.url);
     if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/hybrid/')) return;
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE);
-      try {
-        const res = await fetch(req);
-        if (res.ok && res.type === 'basic') cache.put(req, res.clone()).catch(() => {});
-        return res;
-      } catch (err) {
-        const saved = await cache.match(req, { ignoreSearch: true });
-        if (saved) return saved;
-        if (req.mode === 'navigate') {
-          const page = await cache.match('./');
-          if (page) return page;
-        }
-        throw err;
-      }
-    })());
+    event.respondWith(respond(req));
   });
 }

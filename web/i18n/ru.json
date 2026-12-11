@@ -1586,6 +1586,9 @@
   "{1} file not saved: download it to keep it": "{1} {1|one=файл не сохранён|few=файла не сохранены|many=файлов не сохранены|other=файла не сохранены}: скачайте, чтобы сохранить",
   "{1} files not saved: download them to keep them": "{1} {1|one=файл не сохранён|few=файла не сохранены|many=файлов не сохранены|other=файла не сохранены}: скачайте, чтобы сохранить",
   "{1} not saved in this browser: export the log to keep it": "{1} {1|one=запись не сохранена|few=записи не сохранены|many=записей не сохранены|other=записи не сохранены} в этом браузере: экспортируйте журнал, чтобы сохранить",
-  "{1} not saved in this browser: export the log to keep them": "{1} {1|one=запись не сохранена|few=записи не сохранены|many=записей не сохранены|other=записи не сохранены} в этом браузере: экспортируйте журнал, чтобы сохранить"
+  "{1} not saved in this browser: export the log to keep them": "{1} {1|one=запись не сохранена|few=записи не сохранены|many=записей не сохранены|other=записи не сохранены} в этом браузере: экспортируйте журнал, чтобы сохранить",
+  "A new version of EasyPal Next is ready. This page keeps running the version it started with until you reload it.": "Готова новая версия EasyPal Next. Эта страница работает в той версии, с которой открылась, пока вы её не перезагрузите.",
+  "New version available — Reload": "Доступна новая версия — Перезагрузить",
+  "Reloading after the transmission or reception…": "Перезагрузка после окончания передачи или приёма…"
  }
 }
