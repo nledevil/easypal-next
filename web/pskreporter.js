@@ -91,7 +91,9 @@ function set(id, body) {
 // A template set holding one template record.
 export function templateSet(tid) {
   const t = TEMPLATES[tid], b = new Bytes().u16(tid).u16(t.fields.length);
-  if (t.set === SET_OPTIONS_TEMPLATE) b.u16(0);   // scope field count
+  // Scope field count: 1, the first field (receiverCallsign). IPFIX (RFC 7011) doesn't allow 0 in an
+  // options template, and PSK Reporter's developer page writes 00 01 here.
+  if (t.set === SET_OPTIONS_TEMPLATE) b.u16(1);
   for (const name of t.fields) {
     const [el, len] = F[name];
     b.u16(el).u16(len);

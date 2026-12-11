@@ -23,11 +23,11 @@ const ef = (id, len) => [...u16(id), ...u16(len), ...EN];
 console.log('Templates');
 {
   // The receiver options template, as PSK Reporter's developer page shows it:
-  // 00 03 00 24 99 92 00 03 00 00 80 02 ff ff 00 00 76 8f 80 04 ff ff 00 00 76 8f 80 08 ff ff 00 00 76 8f 00 00
-  const want = [0, 3, 0, 0x24, 0x99, 0x92, 0, 3, 0, 0, ...ef(0x8002, 0xffff), ...ef(0x8004, 0xffff), ...ef(0x8008, 0xffff), 0, 0];
-  same(Uint8Array.from(templateSet(T_RECEIVER).a), want, 'receiver template: set 3, length 36 (2 bytes padding), 0x9992, 3 fields, scope 0, enterprise 30351');
+  // 00 03 00 24 99 92 00 03 00 01 80 02 ff ff 00 00 76 8f 80 04 ff ff 00 00 76 8f 80 08 ff ff 00 00 76 8f 00 00
+  const want = [0, 3, 0, 0x24, 0x99, 0x92, 0, 3, 0, 1, ...ef(0x8002, 0xffff), ...ef(0x8004, 0xffff), ...ef(0x8008, 0xffff), 0, 0];
+  same(Uint8Array.from(templateSet(T_RECEIVER).a), want, 'receiver template: set 3, length 36 (2 bytes padding), 0x9992, 3 fields, scope count 1, enterprise 30351');
   const ant = templateSet(T_RECEIVER_ANT).a;
-  same(Uint8Array.from(ant), [0, 3, ...u16(44), 0x99, 0x94, 0, 4, 0, 0, ...ef(0x8002, 0xffff), ...ef(0x8004, 0xffff), ...ef(0x8008, 0xffff), ...ef(0x8009, 0xffff), 0, 0], 'receiver template with antennaInformation: length 44');
+  same(Uint8Array.from(ant), [0, 3, ...u16(44), 0x99, 0x94, 0, 4, 0, 1, ...ef(0x8002, 0xffff), ...ef(0x8004, 0xffff), ...ef(0x8008, 0xffff), ...ef(0x8009, 0xffff), 0, 0], 'receiver template with antennaInformation: length 44');
   const snd = [0, 2, ...u16(60), 0x99, 0x93, 0, 7, ...ef(0x8001, 0xffff), ...ef(0x8005, 4), ...ef(0x8006, 1), ...ef(0x800a, 0xffff), ...ef(0x800b, 1), ...ef(0x8003, 0xffff), ...u16(150), ...u16(4)];
   same(Uint8Array.from(templateSet(T_SENDER).a), snd, 'sender template: set 2, length 60, 0x9993, 7 fields, flowStartSeconds (150) without enterprise number');
   const nosnr = [0, 2, ...u16(52), 0x99, 0x95, 0, 6, ...ef(0x8001, 0xffff), ...ef(0x8005, 4), ...ef(0x800a, 0xffff), ...ef(0x800b, 1), ...ef(0x8003, 0xffff), ...u16(150), ...u16(4)];
