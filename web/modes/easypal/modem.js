@@ -49,6 +49,10 @@ worker.onmessage = (e) => {
 };
 worker.onerror = (e) => {
   console.error(e);
+  // A worker that has failed may never answer: settle what is waiting (drain() included) instead of
+  // leaving the page stuck in "recording" or "replay".
+  for (const p of pending.values()) p.reject(new Error('The modem stopped working. Reload the page.'));
+  pending.clear();
   handlers.failed?.(e);
 };
 
