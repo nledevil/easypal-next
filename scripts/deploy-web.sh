@@ -5,7 +5,7 @@
 #           <id>.wasm there (the other modes' modems, built by modem/modes/<id>/build.sh) goes up too.
 # target:   rsync destination (default $DEPLOY_TARGET, else ubuntu@easypal.org:/var/www/easypal.org/www/app/).
 #           The CI deploy key is locked to the app folder by rrsync, so CI passes "ubuntu@easypal.org:".
-# Only the page goes up: web/*.html, *.css, *.js, the manifest, icons/, winlink/ and modes/ (each mode's .js and .css). The .mjs files in web/ (dev server, hybrid relay,
+# Only the page goes up: web/*.html, *.css, *.js, the manifest, icons/, licenses/, winlink/ and modes/ (each mode's .js and .css). The .mjs files in web/ (dev server, hybrid relay,
 # FTP client) run under Node and stay off the site. Files in app/ that are no longer part of the
 # page are deleted. DRY_RUN=1 shows what would change without changing it.
 set -euo pipefail
@@ -21,6 +21,7 @@ mkdir -p "$stage/wasm"
 cp "$root"/web/*.html "$root"/web/*.css "$root"/web/*.js "$root"/web/*.webmanifest "$stage/"
 cp -R "$root/web/icons" "$stage/icons"
 cp -R "$root/web/i18n" "$stage/i18n"   # the page's languages (i18n.js)
+mkdir -p "$stage/licenses" && cp "$root"/web/licenses/*.txt "$stage/licenses/"   # the GPL-3 text and the third-party notices (about.html links them)
 mkdir -p "$stage/winlink" && cp "$root"/web/winlink/*.js "$root/web/winlink/VENDORED.md" "$stage/winlink/"   # the Winlink mailbox and its message layer (MIT notice in VENDORED.md)
 (cd "$root/web" && find modes \( -name '*.js' -o -name '*.css' \) -not -path '*/test/*' | while read -r f; do mkdir -p "$stage/$(dirname "$f")"; cp "$f" "$stage/$f"; done)
 # The hybrid relay people run on their own computer (easypal.org runs none), as one file.

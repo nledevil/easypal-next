@@ -57,6 +57,8 @@ const FILES = [
   'modes/wspr/index.js', 'modes/wspr/defaults.js', 'modes/wspr/wspr.js', 'modes/wspr/signal.js', 'modes/wspr/wspr-worker.js', 'modes/wspr/wsprnet.js', 'modes/wspr/hopping.js', 'dial-track.js', 'wasm/wspr.mjs', 'wasm/wspr.wasm',
   // the weather fax and NAVTEX mode
   'modes/wefax/index.js', 'modes/wefax/defaults.js', 'modes/wefax/wefax-core.js', 'modes/wefax/wefax-worker.js', 'wasm/wefax.mjs', 'wasm/wefax.wasm',
+  // the licence texts and third-party notices (about.html links them)
+  'licenses/THIRD-PARTY-NOTICES.txt', 'licenses/GPL-3.0.txt', 'winlink/VENDORED.md',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
 // Saved only once used: the network-first fetch below keeps a copy of each one fetched online, so the
