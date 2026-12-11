@@ -83,7 +83,8 @@ export async function fetchHybrid(req) {
   } catch (err) {
     setStatus('rx-status', `Hybrid: could not fetch ${req.remoteName} from ${req.host}: ${err.message}`, 'bad');
   }
-  worker.postMessage({ type: 'hybridData', bytes }, bytes ? [bytes.buffer] : []);
+  // req.id: a second announcement may have come in meanwhile; the modem matches the file to this one.
+  worker.postMessage({ type: 'hybridData', id: req.id, bytes }, bytes ? [bytes.buffer] : []);
   // Fetched, so the server works: remember it for "send with the received server".
   if (bytes) save({ hybridLast: { ...server, callsign: hybridSender(req.remoteName), time: Date.now() } });
   if (bytes && settings.hybridNotify && settings.callsign) {

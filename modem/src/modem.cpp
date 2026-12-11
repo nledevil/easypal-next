@@ -22,6 +22,7 @@
 #include "ftpfunctions.h"
 #include "hybridcrypt.h"
 #include "reedsolomoncoder.h"
+#include "rxpath.h"
 #include "sinks.h"
 #include "sourcedecoder.h"
 
@@ -138,6 +139,36 @@ std::vector<int16_t> encodeHybrid(const QString& hybridName, const HybridServer&
     return encodeFile(hybridAnnouncement(server), hybridName, hybridTxParams(callsign), {}, transportId);
 }
 
+QString safeFileName(const QString& name)
+{
+    QString base = name.mid(std::max(name.lastIndexOf(QLatin1Char('/')), name.lastIndexOf(QLatin1Char('\\'))) + 1);
+    QString out;
+    out.reserve(base.size());
+    for (const QChar c : base) {
+        const char16_t u = c.unicode();
+        if (u < 0x20 || u == 0x7f || (u >= 0x80 && u < 0xa0)) continue;   // control characters
+        out += u == ':' ? QChar('_') : c;                                  // a Windows drive or stream
+    }
+    out = out.trimmed();
+    if (std::all_of(out.begin(), out.end(), [](QChar c) { return c == '.' || c == ' '; })) return QStringLiteral("unnamed");
+    constexpr int kMax = 200;
+    if (out.size() > kMax) {
+        const int dot = out.lastIndexOf('.');
+        const QString ext = dot > 0 && out.size() - dot <= 16 ? out.mid(dot) : QString();
+        out = out.left(kMax - ext.size()) + ext;
+    }
+    return out;
+}
+
+namespace detail {
+// QSSTV joins the received name to the receive directory as rxDRMImagesPath + "/" + name;
+// shim/rxpath.h routes those joins here (see there), so a name from the air stays inside it.
+QString operator+(RxDirSep dir, const QString& name)
+{
+    return rxDRMImagesPath + QLatin1String(dir.sep) + safeFileName(name);
+}
+}  // namespace detail
+
 bool parseBsr(const QByteArray& bsr, BsrRequest& out)
 {
     // Same format QSSTV's drmTx::processFIX reads: transport ID, "H_OK", segment size, then the
@@ -151,9 +182,13 @@ bool parseBsr(const QByteArray& bsr, BsrRequest& out)
     out = BsrRequest();
     out.transportId = lines.at(0).trimmed().toUInt(&ok);
     if (!ok) return false;
-    out.segmentSize = std::max(0, lines.at(2).trimmed().toInt());
+    // The segment size travels in 13 bits.
+    out.segmentSize = std::clamp(lines.at(2).trimmed().toInt(), 0, 8191);
+    // It comes off the air: only segment numbers the protocol can carry, each at most once and in
+    // order (a range is expanded only upwards), so the list can't grow past kMaxBsrSegments.
+    const auto inRange = [](int v) { return v >= 0 && v <= kMaxBsrSegment; };
     int next = lines.at(3).trimmed().toInt(&ok);
-    if (!ok || next < 0) return false;
+    if (!ok || !inRange(next)) return false;
     out.segments.push_back(next++);
     bool series = false;
     int i = 4;
@@ -161,15 +196,17 @@ bool parseBsr(const QByteArray& bsr, BsrRequest& out)
         const int v = lines.at(i).trimmed().toInt(&ok);
         if (!ok) return false;
         if (v == -99) { ++i; break; }
-        if (v < 0) { series = true; continue; }
+        if (v == -1) { series = true; continue; }
+        if (!inRange(v) || v < next) return false;
         if (series) {
             for (int j = next; j < v; ++j) out.segments.push_back(j);
             series = false;
         }
         out.segments.push_back(v);
         next = v + 1;
+        if (static_cast<int>(out.segments.size()) > kMaxBsrSegments) return false;
     }
-    if (i < lines.size()) out.fileName = lines.at(i++).trimmed();
+    if (i < lines.size()) out.fileName = safeFileName(lines.at(i++).trimmed());
     if (i < lines.size()) {
         const QString code = lines.at(i).trimmed();
         static const int limits[5] = {2, 1, 1, 2, 1};
@@ -329,7 +366,7 @@ void Receiver::reportProgress()
     const bool usable = !coded.match(p.fileName).hasMatch();
     if (usable) srcDecoder->currentProgress(p, true);
     RxProgress out;
-    out.fileName = p.fileName;
+    out.fileName = p.fileName.isEmpty() ? QString() : safeFileName(p.fileName);
     out.callsign = p.callsign;
     out.received = p.received;
     out.total = p.total;
@@ -344,7 +381,7 @@ std::vector<IncompleteFile> Receiver::incompleteFiles()
         const transportBlock* tb = b.tbPtr;
         IncompleteFile f;
         f.transportId = tb->transportID;
-        f.fileName = tb->fileName;
+        f.fileName = tb->fileName.isEmpty() ? QString() : safeFileName(tb->fileName);
         f.callsign = tb->callsign;
         f.received = tb->segmentsReceived;
         f.total = tb->totalSegments;
@@ -366,10 +403,15 @@ QByteArray Receiver::makeBsr(unsigned transportId, bool easypalFormat)
     return {};
 }
 
+void Receiver::hybridDownloadFinished(unsigned id, bool ok)
+{
+    ftpFunctions::finishPendingDownload(id, ok);
+    QCoreApplication::sendPostedEvents(dispatcherPtr);
+}
+
 void Receiver::hybridDownloadFinished(bool ok)
 {
-    ftpFunctions::finishPendingDownload(ok, QString());
-    QCoreApplication::sendPostedEvents(dispatcherPtr);
+    hybridDownloadFinished(ftpFunctions::oldestPendingDownload(), ok);
 }
 
 void Receiver::setHybridEnabled(bool on) { enableHybridRx = on; }

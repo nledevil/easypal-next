@@ -1,16 +1,21 @@
 // The EasyPal mode's modem: QSSTV's HamDRM in WebAssembly, run in hamdrm-worker.js. This holds
 // the worker, its requests, and the receiver state the rest of the mode reads.
 import { settings } from '../../settings.js';
+import { FileWaiters } from './file-waiters.js';
 
 export const worker = new Worker(new URL('./hamdrm-worker.js', import.meta.url), { type: 'module' });
 const pending = new Map();          // request id -> {resolve, reject}
-const fileWaiters = [];             // resolvers waiting for the next received file
+const fileWaiters = new FileWaiters();   // callers waiting for the next received file
 let nextId = 1;
 
 export const state = {
   ready: false,                                // the modem has loaded
   stats: { snr: 0, sync: false, rx: null, level: null, time: 0 },     // latest from the receiver
-  source: 'air',   // what the receiver hears: 'air' (sound card), 'recording' (a file being decoded), 'replay' (Replay RX) or 'selftest'
+  // What the page is feeding the receiver now: 'air' (sound card), 'recording' (a file being
+  // decoded), 'replay' (Replay RX) or 'selftest'. Received files carry their own source (msg.source,
+  // tagged by the worker), so they are told apart even while this changes.
+  source: 'air',
+  filesFrom: {},   // source -> files received from it so far
 };
 
 // The worker's messages, other than replies to requests: index.js sets these.
@@ -24,8 +29,9 @@ worker.onmessage = (e) => {
       state.ready = true;
       break;
     case 'file':
+      state.filesFrom[msg.source] = (state.filesFrom[msg.source] || 0) + 1;
       handlers.file?.(msg);
-      fileWaiters.splice(0).forEach((r) => r(msg));
+      fileWaiters.deliver(msg);
       return;
     case 'stats':
       state.stats = { snr: msg.snr, sync: msg.sync, rx: msg.rx, level: msg.level, time: performance.now() };
@@ -57,12 +63,10 @@ export function request(msg, transfer = []) {
 export const encode = (bytes, name, opts) => request({ type: 'encode', bytes, name, opts });
 export const encodeJp2 = (rgba, width, height, maxBytes) => request({ type: 'encodeJp2', rgba, width, height, maxBytes });
 
-export function nextFile(timeoutMs) {
-  return new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error('no file decoded')), timeoutMs);
-    fileWaiters.push((f) => { clearTimeout(t); resolve(f); });
-  });
-}
+// The next file received from source (any if not given); rejects after timeoutMs. Has cancel().
+export const nextFile = (timeoutMs, source) => fileWaiters.next(timeoutMs, source);
+// Resolves once the worker has decoded everything sent to it so far and posted its files.
+export const drain = () => request({ type: 'drain' });
 
 // The receiver's SNR for the log, or null.
 export const snrNow = () => (state.stats.snr > 0 ? Math.round(state.stats.snr * 10) / 10 : null);

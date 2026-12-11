@@ -18,9 +18,18 @@ public:
     void changePath(QString, bool) {}
     void changeThreadName(QString) {}
     void disconnectFtp() {}
+    // sourceDecoder::slotDownloadDone calls ff->disconnect() after each hybrid download, meaning
+    // the FTP connection. That reached QObject::disconnect(), which dropped every connection of
+    // ff, downloadDone -> slotDownloadDone included: no later hybrid download was ever delivered.
+    // This hides it (and QObject's other disconnect overloads, which nothing calls through ff).
+    void disconnect() {}
 
-    // Called by hamdrm::Receiver when the app has finished (or failed) the download.
-    static void finishPendingDownload(bool ok, const QString& localPath);
+    // Each download gets an id (HybridRequest::id): a second announcement can arrive while the
+    // first download is still running. hamdrm::Receiver calls this when the app has finished (or
+    // failed) download id; it tells the ftpFunctions that started it, with that download's path.
+    // False if id is not an open download.
+    static bool finishPendingDownload(unsigned id, bool ok);
+    static unsigned oldestPendingDownload();   // 0 if none
 
 signals:
     void downloadDone(bool err, QString filename);

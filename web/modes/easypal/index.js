@@ -15,7 +15,7 @@ import { addToGallery, addGalleryLink, IMAGE_TYPES } from '../../gallery.js';
 import { printPicture } from '../../print.js';
 import { $, setStatus, setText, fmtTime, flash, showHeaderState, keyActivates, disableLink } from '../../ui.js';
 import { plural } from '../../i18n.js';
-import { worker, handlers, state, request, encode, encodeJp2, nextFile, snrNow, txOptions, stamp, modeName } from './modem.js';
+import { worker, handlers, state, request, encode, encodeJp2, nextFile, drain, snrNow, txOptions, stamp, modeName } from './modem.js';
 import { hybridConfigured, hybridServer, fileSafe, transmitHybrid, fetchHybrid, initHybrid } from './hybrid.js';
 import { onBsrReceived, showIncomplete } from './bsr.js';
 import { showMessageSend } from './messages.js';
@@ -30,27 +30,31 @@ import { repeaterHears, repeaterKeeps, repeaterStored } from './repeater.js';
 
 const TRANSMIT_TITLE = $('transmit').title;   // the page's tooltip, put back once a callsign is set
 
-function feedReceiver(samples) {
+// source: 'recording' or 'selftest'; the worker tags the files this audio completes with it.
+function feedReceiver(samples, source) {
   for (let i = 0; i < samples.length; i += 4800) {
-    worker.postMessage({ type: 'rx', samples: samples.slice(i, i + 4800) });
+    worker.postMessage({ type: 'rx', samples: samples.slice(i, i + 4800), source });
   }
-  worker.postMessage({ type: 'rx', samples: new Float32Array(SAMPLE_RATE * 3), pad: true });  // flush
+  worker.postMessage({ type: 'rx', samples: new Float32Array(SAMPLE_RATE * 3), pad: true, source });  // flush
 }
 
 $('wav-file').onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
+  const before = state.filesFrom.recording || 0;
   try {
     setStatus('rx-status', `Decoding ${file.name}…`);
     hideProgress();
+    const samples = await decodeAudioFile(file);
     worker.postMessage({ type: 'resetRx' });
     state.source = 'recording';
-    feedReceiver(await decodeAudioFile(file));
-    await nextFile(15000);
+    feedReceiver(samples, 'recording');
+    await drain();   // every file in the recording, however many, has arrived (tagged 'recording')
+    if ((state.filesFrom.recording || 0) === before) throw new Error('no file decoded');
   } catch (err) {
     setStatus('rx-status', `${file.name}: ${err.message}`, 'bad');
   } finally {
-    setTimeout(() => { state.source = 'air'; }, 1000);   // files still in the worker's queue
+    state.source = 'air';
   }
   e.target.value = '';
 };
@@ -78,16 +82,21 @@ $('replay-rx').onclick = async () => {
   completedName = null;
   setStatus('rx-status', `Replaying the last reception (${fmtTime(replayState.recorded)})…`);
   state.source = 'replay';
-  const got = nextFile(4000);
+  const got = nextFile(60000, 'replay');
+  got.catch(() => {});
   try {
     const r = await request({ type: 'replay' });
+    await drain();   // its files have been posted
+    got.cancel();    // no-op if one came
     const f = await got.catch(() => null);
     if (!f) setStatus('rx-status', `Replay of ${fmtTime(r.seconds)} finished: no complete file. Use "Ask for missing parts" if part of one came in.`);
     else if (r.truncated) setStatus('rx-status', `Replayed ${f.name}, but the recording stopped at ${fmtTime(r.seconds)}.`);
   } catch (err) {
     setStatus('rx-status', err.message, 'bad');
   } finally {
-    setTimeout(() => { state.source = 'air'; btn.disabled = replayState.recording || !replayState.recorded; }, 1000);
+    got.cancel();
+    state.source = 'air';
+    btn.disabled = replayState.recording || !replayState.recorded;
   }
 };
 
@@ -106,7 +115,10 @@ $('save-rx').onclick = async (e) => {
 // ---------------------------------------------------------------- file being received
 let completedName = null;
 
+let progressSource = 'air';   // where the file being received comes from (the worker tags it)
+
 function showProgress(p) {
+  progressSource = p.source || 'air';
   $('rx-now').hidden = false;
   $('rx-now-name').textContent = p.name || 'Receiving…';
   $('rx-now-call').textContent = p.callsign || '?';
@@ -130,7 +142,7 @@ $('rx-now-print').onclick = () => {
   const img = $('rx-now-img');
   if (!img.src) return;
   printPicture(img.src, { name: $('rx-now-name').textContent, callsign: $('rx-now-call').textContent.replace(/^\?$/, ''),
-    mode: 'HamDRM', time: Date.now(), freqHz: state.source === 'air' ? currentFrequency() || null : null });
+    mode: 'HamDRM', time: Date.now(), freqHz: progressSource === 'air' ? currentFrequency() || null : null });
 };
 
 function hideProgress() {
@@ -144,24 +156,26 @@ function hideProgress() {
 
 // ---------------------------------------------------------------- gallery
 async function onReceived(msg) {
-  const fromRecording = state.source === 'recording' ? { source: 'recording', note: 'from a recording' }
-    : state.source === 'replay' ? { source: 'replay', note: 'replayed' } : {};
+  // Where this file came from: the worker tags each one with the audio that completed it.
+  const source = msg.source || 'air';
+  const fromRecording = source === 'recording' ? { source: 'recording', note: 'from a recording' }
+    : source === 'replay' ? { source: 'replay', note: 'replayed' } : {};
   // A replay's SNR isn't known: the meter shows the live audio's.
-  const snr = state.source !== 'replay' ? snrNow() : null;
-  const freqHz = state.source === 'air' ? currentFrequency() || null : null;
-  if (repeaterHears(msg, { snr, source: state.source })) return;   // repeater requests and answers: the Repeater panel
+  const snr = source !== 'replay' ? snrNow() : null;
+  const freqHz = source === 'air' ? currentFrequency() || null : null;
+  if (repeaterHears(msg, { snr, source })) return;   // repeater requests and answers: the Repeater panel
   // A text message (EasyPal's .chat, or any .txt): show it under Messages. A .chat file is only a
   // message; a .txt file is also a file someone sent, so it goes to the gallery as well.
   // A form (EasyPal's Send Form): show it in the Forms panel, and keep the file in the gallery.
   const received = isFormFile(msg.name) ? decodeForm(msg.name, msg.data) : null;
   if (received) {
-    if (state.source !== 'selftest') log({ ...fromRecording, dir: 'rx', kind: 'form', callsign: msg.callsign || '', name: msg.name, text: formSummary(received.form, received.values), snr, freqHz });
+    if (source !== 'selftest') log({ ...fromRecording, dir: 'rx', kind: 'form', callsign: msg.callsign || '', name: msg.name, text: formSummary(received.form, received.values), snr, freqHz });
     viewForm({ ...received, name: msg.name, callsign: msg.callsign || '', time: Date.now() });
   }
   if (isMessageFile(msg.name)) {
     const text = decodeMessage(msg.data, msg.callsign);
     setStatus('rx-status', `Message from ${msg.callsign || 'unknown'}`, 'ok');
-    if (state.source !== 'selftest') log({ ...fromRecording, dir: 'rx', kind: 'message', callsign: msg.callsign || '', name: msg.name, text, snr, freqHz });
+    if (source !== 'selftest') log({ ...fromRecording, dir: 'rx', kind: 'message', callsign: msg.callsign || '', name: msg.name, text, snr, freqHz });
     flash('messages-panel');
     if (/\.chat$/i.test(msg.name)) return;
   }
@@ -169,12 +183,12 @@ async function onReceived(msg) {
   const rec = await addToGallery({
     name: msg.name, callsign: msg.callsign || '', time: Date.now(), freqHz,
     data: new Blob([msg.data]), preview: msg.preview || null, repeater: repeaterKeeps(msg),
-    mode: /^\.?de_/.test(msg.name) ? 'HamDRM (hybrid)' : 'HamDRM', hybrid: /^\.?de_/.test(msg.name), source: state.source,
+    mode: /^\.?de_/.test(msg.name) ? 'HamDRM (hybrid)' : 'HamDRM', hybrid: /^\.?de_/.test(msg.name), source,
   });
   repeaterStored();
   if (isMessageFile(msg.name) || received) return;   // logged above
   const ext = msg.name.split('.').pop().toLowerCase();
-  if (state.source !== 'selftest') log({
+  if (source !== 'selftest') log({
     ...fromRecording,
     dir: 'rx', kind: /^\.?de_/.test(msg.name) ? 'hybrid' : IMAGE_TYPES[ext] || /^(jp2|j2k|j2c)$/.test(ext) ? 'picture' : 'file',
     callsign: rec.callsign, name: msg.name, snr, freqHz: rec.freqHz,
@@ -340,10 +354,10 @@ $('selftest').onclick = async () => {
     const t1 = performance.now();
     setStatus('selftest-status', `Decoding ${(pcm.length / SAMPLE_RATE).toFixed(1)} s of audio…`);
     worker.postMessage({ type: 'resetRx' });
-    const got = nextFile(30000);
+    const got = nextFile(30000, 'selftest');
     state.source = 'selftest';
-    feedReceiver(pcmToFloat(pcm));
-    const f = await got.finally(() => setTimeout(() => { state.source = 'air'; }, 1000));
+    feedReceiver(pcmToFloat(pcm), 'selftest');
+    const f = await got.finally(() => drain().finally(() => { state.source = 'air'; }));
     const t2 = performance.now();
     const same = f.name === name && f.data.length === pic.length && f.data.every((b, i) => b === pic[i]);
     setStatus('selftest-status',

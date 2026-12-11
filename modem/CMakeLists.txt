@@ -65,6 +65,10 @@ add_library(hamdrm STATIC
 # sourcedecoder.cpp used QImage via Qt Gui headers it no longer gets.
 set_source_files_properties(${QSSTV_SRC}/drmrx/sourcedecoder.cpp PROPERTIES
   COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/shim/QImage")
+# Received file names from the air are reduced to a safe name where QSSTV joins them to the
+# receive directory (shim/rxpath.h).
+set_source_files_properties(${QSSTV_SRC}/drmrx/sourcedecoder.cpp ${QSSTV_SRC}/utils/reedsolomoncoder.cpp
+  PROPERTIES COMPILE_DEFINITIONS HAMDRM_SAFE_RX_JOIN)
 
 # Shims come first so they take precedence over QSSTV's GUI-coupled headers.
 target_include_directories(hamdrm

@@ -46,6 +46,19 @@ OPJ_BOOL seekFn(OPJ_OFF_T n, void* user)
 
 void quiet(const char*, void*) {}
 
+// A picture from the air names its own size. Refuse it before decoding (OpenJPEG allocates each
+// component's samples) if it is empty, unreasonably large, or its RGBA size would not fit.
+bool jp2SizeOk(const opj_image_t* img)
+{
+    if (!img || img->numcomps < 1 || img->x1 <= img->x0 || img->y1 <= img->y0) return false;
+    const uint64_t w = img->x1 - img->x0, h = img->y1 - img->y0;
+    // In 64 bits, w * h can't overflow (both < 2^32); the cap keeps w * h * 4 within size_t.
+    if (w > kJp2MaxSide || h > kJp2MaxSide || w * h > kJp2MaxPixels) return false;
+    for (OPJ_UINT32 i = 0; i < img->numcomps; ++i)   // a component never needs more samples than the picture
+        if (static_cast<uint64_t>(img->comps[i].w) * img->comps[i].h > w * h) return false;
+    return true;
+}
+
 // Sample of component c at full-resolution pixel (x, y), scaled to 0..255.
 int sample(const opj_image_comp_t& c, OPJ_UINT32 x0, OPJ_UINT32 y0, OPJ_UINT32 x, OPJ_UINT32 y)
 {
@@ -90,12 +103,14 @@ bool decodeJp2(const uint8_t* data, size_t size, Jp2Image& out)
     opj_image_t* img = nullptr;
     bool ok = opj_setup_decoder(codec, &params) &&
               opj_decoder_set_strict_mode(codec, OPJ_FALSE) &&  // decode what is there of a truncated file
-              opj_read_header(stream, codec, &img) && opj_decode(codec, stream, img);
+              opj_read_header(stream, codec, &img) &&
+              jp2SizeOk(img) &&   // the picture comes off the air: check its size before decoding it
+              opj_decode(codec, stream, img);
     if (ok) opj_end_decompress(codec, stream);  // a truncated stream fails here; the decoded image is still usable
     ok = ok && img && img->numcomps >= 1 && img->x1 > img->x0 && img->y1 > img->y0;
 
     if (ok) {
-        const OPJ_UINT32 w = img->x1 - img->x0, h = img->y1 - img->y0;
+        const OPJ_UINT32 w = img->x1 - img->x0, h = img->y1 - img->y0;   // jp2SizeOk: at most kJp2MaxPixels
         for (OPJ_UINT32 i = 0; i < img->numcomps; ++i)
             if (!img->comps[i].data || img->comps[i].w == 0 || img->comps[i].h == 0) ok = false;
         if (ok) {

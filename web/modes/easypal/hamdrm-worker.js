@@ -1,6 +1,7 @@
 // Runs the HamDRM modem (WebAssembly) off the main thread.
 //
-// in:  {type:'rx', samples: Float32Array, pad?}   48 kHz audio for the receiver; pad: flushing silence
+// in:  {type:'rx', samples: Float32Array, pad?, source}   48 kHz audio for the receiver; pad: flushing silence;
+//                                                  source: what it is, 'recording' or 'selftest' (files from it carry this)
 //      {type:'rxPort'} + MessagePort transfer      same, but straight from the capture worklet
 //      {type:'resetRx'}
 //      {type:'txActive', on}                           pause the receiver while we transmit
@@ -12,16 +13,20 @@
 //      {type:'encodeJp2', id, rgba, width, height, maxBytes}   -> result: Uint8Array .jp2 file
 //      {type:'encodeHybrid', id, name, server, callsign}  -> result: {pcm, transportId}, the announcement
 //      {type:'hybrid', enabled}                        act on hybrid announcements (default off)
-//      {type:'hybridData', bytes: Uint8Array | null}   the file a hybridRequest asked for, or null
+//      {type:'hybridData', id, bytes: Uint8Array | null}   the file hybridRequest id asked for, or null
 //      {type:'replay', id}                             decode the last reception again (EasyPal's Replay RX)
 //                                                      -> result: {seconds}; its files arrive as usual
 //      {type:'lastRx', id}                             -> result: Int16Array 48 kHz, the last reception, or null
+//      {type:'drain', id}                              -> result: true, once everything sent before it has been
+//                                                      decoded and its files and progress posted
 // out: {type:'ready', sampleRate}
-//      {type:'file', name, callsign, data: Uint8Array, preview?: Blob}   preview: PNG of a JPEG 2000 picture
-//      {type:'progress', name, callsign, received, total, preview?: Blob}   file being received;
+//      {type:'file', name, callsign, data: Uint8Array, preview?: Blob, source}   preview: PNG of a JPEG 2000 picture;
+//            source: what the receiver was hearing when the file completed: 'air' (the sound card),
+//            'recording', 'selftest' or 'replay'
+//      {type:'progress', name, callsign, received, total, preview?: Blob, source}   file being received;
 //                                                         preview: PNG of the picture so far
 //      {type:'bsr', transportId, segments: Int32Array, segmentSize, fileName, callsign, mode}   someone asks for a FIX
-//      {type:'hybridRequest', host, port, user, password, directory, remoteName, snr}
+//      {type:'hybridRequest', id, host, port, user, password, directory, remoteName, snr, source}
 //            a hybrid announcement: fetch the file, then answer with hybridData
 //      {type:'status', text}
 //      {type:'stats', snr, sync, recording, recorded, rx, level}   recording: a reception is being kept now;
@@ -49,10 +54,10 @@ async function jp2Preview(name, data) {
   return jp2Png(m.decodeJp2(data));
 }
 
-async function deliverFile(f) {
+async function deliverFile(f, source) {
   let preview;
   try { preview = await jp2Preview(f.name, f.data); } catch { /* show it as a plain file */ }
-  postMessage({ type: 'file', name: f.name, callsign: f.callsign, data: f.data, preview }, [f.data.buffer]);
+  postMessage({ type: 'file', name: f.name, callsign: f.callsign, data: f.data, preview, source }, [f.data.buffer]);
 }
 
 // While a file arrives, the modem reports how many segments are in and the file's first bytes
@@ -62,7 +67,7 @@ const JP2_MAGIC = [0, 0, 0, 0x0c, 0x6a, 0x50, 0x20, 0x20];
 const isJp2 = (b) => b.length > 12 && JP2_MAGIC.every((v, i) => b[i] === v);
 let shown = { key: '', bytes: 0 };   // the partial picture last rendered
 
-async function onProgress(p) {
+async function onProgress(p, source) {
   const key = `${p.total}|${p.callsign}`;   // the name may arrive mid-file, so not part of the key
   if (key !== shown.key) shown = { key, bytes: 0 };
   let preview;
@@ -73,7 +78,7 @@ async function onProgress(p) {
       if (preview) shown.bytes = p.partial.length;
     } catch { /* not decodable yet */ }
   }
-  postMessage({ type: 'progress', name: p.name, callsign: p.callsign, received: p.received, total: p.total, preview });
+  postMessage({ type: 'progress', name: p.name, callsign: p.callsign, received: p.received, total: p.total, preview, source });
 }
 
 async function jp2Png(img) {
@@ -88,25 +93,34 @@ async function jp2Png(img) {
 let queue = Promise.resolve();
 const inOrder = (fn) => { queue = queue.then(fn).catch((err) => console.error(err)); };
 
+// What the audio being pushed now is. The receiver's callbacks run inside rx.push(), so each file
+// is tagged with the source of the audio that completed it, whatever arrives after it.
+let source = 'air';
+const hybridSources = new Map();   // hybrid download id -> source of the announcement
+
 function newReceiver() {
   if (rx) rx.delete();
   rx = new m.Receiver();
-  rx.setProgressCallback((p) => inOrder(() => onProgress(p)));
-  rx.setBsrCallback((b) => inOrder(() => postMessage({ type: 'bsr', ...b }, [b.segments.buffer])));
+  rx.setProgressCallback((p) => { const s = source; inOrder(() => onProgress(p, s)); });
+  rx.setBsrCallback((b) => { const s = source; inOrder(() => postMessage({ type: 'bsr', ...b, source: s }, [b.segments.buffer])); });
   rx.setHybridEnabled(hybridEnabled);
-  rx.setHybridCallback((r) => postMessage({ type: 'hybridRequest', ...r, snr: rx.snr() }));
+  rx.setHybridCallback((r) => {
+    hybridSources.set(r.id, source);
+    postMessage({ type: 'hybridRequest', ...r, snr: rx.snr(), source });
+  });
   rx.setCallbacks(
-    (f) => inOrder(() => deliverFile(f)),
+    (f) => { const s = source; inOrder(() => deliverFile(f, s)); },
     (text) => { if (text.trim()) postMessage({ type: 'status', text }); },
   );
 }
 
 // pad: silence the page adds after a recording or self-test to flush the receiver, not input,
 // so the IO lamp doesn't judge it.
-function pushRx(samples, live = false, pad = false) {
+function pushRx(samples, live = false, pad = false, from = 'air') {
   if (txActive) return;   // our own signal coming back through the radio's monitor
   if (!rx) newReceiver();
-  rx.push(samples);
+  source = from;
+  try { rx.push(samples); } finally { source = 'air'; }
   if (!pad) level.push(samples);
   if (live) recorder.push(samples, rx.frameSync());
   // Every 250 ms of audio, not of clock time: live audio comes in real time anyway, and a
@@ -128,8 +142,13 @@ function replay() {
   const pcm = recorder.last;
   if (!pcm) throw new Error('Nothing received yet.');
   newReceiver();
-  for (let i = 0; i < pcm.length; i += 4800) rx.push(int16ToFloat(pcm.subarray(i, i + 4800)));
-  rx.push(new Float32Array(m.sampleRate * 3));   // flush
+  source = 'replay';
+  try {
+    for (let i = 0; i < pcm.length; i += 4800) rx.push(int16ToFloat(pcm.subarray(i, i + 4800)));
+    rx.push(new Float32Array(m.sampleRate * 3));   // flush
+  } finally {
+    source = 'air';
+  }
   return { seconds: recorder.lastSeconds, truncated: recorder.truncated };
 }
 
@@ -147,7 +166,7 @@ onmessage = (e) => {
   const msg = e.data;
   switch (msg.type) {
     case 'rx':
-      pushRx(msg.samples, false, msg.pad);
+      pushRx(msg.samples, false, msg.pad, msg.source || 'recording');
       break;
     case 'rxPort':
       e.ports[0].onmessage = (p) => pushRx(p.data, true);
@@ -175,7 +194,21 @@ onmessage = (e) => {
       rx?.setHybridEnabled(hybridEnabled);
       break;
     case 'hybridData':
-      rx?.hybridDownloadFinished(msg.bytes ?? null);
+      // By id: a second announcement can arrive while the first file is still being fetched.
+      // The file it delivers counts as heard from where the announcement was.
+      source = hybridSources.get(msg.id) || 'air';
+      hybridSources.delete(msg.id);
+      try {
+        if (msg.id != null) rx?.finishHybridDownload(msg.id, msg.bytes ?? null);
+        else rx?.hybridDownloadFinished(msg.bytes ?? null);
+      } finally {
+        source = 'air';
+      }
+      break;
+    case 'drain':
+      // Messages are handled in order, so all audio sent before this has been pushed; wait for the
+      // files and progress it produced to be posted too.
+      queue.then(() => postMessage({ type: 'result', id: msg.id, value: true }));
       break;
     case 'replay':
       reply(msg.id, replay);

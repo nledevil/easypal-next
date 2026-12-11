@@ -21,8 +21,10 @@
 //   const { pcm } = m.encodeHybrid(name, { host, user, password, directory }, "N0CALL");
 //   m.parseHybridAnnouncement(bytes);   // { host, port, user, password, directory } or null
 //   rx.setHybridEnabled(true);
-//   rx.setHybridCallback((req) => {...});   // { host, port, user, password, directory, remoteName }
-//   rx.hybridDownloadFinished(bytesOrNull);   // then onFile fires with the downloaded file
+//   rx.setHybridCallback((req) => {...});   // { id, host, port, user, password, directory, remoteName }
+//   rx.finishHybridDownload(req.id, bytesOrNull);   // then onFile fires with the downloaded file
+//   rx.hybridDownloadFinished(bytesOrNull);   // older form: finishes the oldest download still open
+//   m.safeFileName("../x.jpg")   // "x.jpg": what the receiver makes of a name from the air
 //
 // Run it in a Web Worker: push() does the DSP synchronously.
 
@@ -34,6 +36,7 @@
 #include <QDir>
 #include <QFile>
 
+#include <map>
 #include <memory>
 
 #include "hamdrm/modem.h"
@@ -149,6 +152,11 @@ QString str(const val& obj, const char* key)
     return v.isUndefined() || v.isNull() ? QString() : QString::fromStdString(v.as<std::string>());
 }
 
+std::string safeFileName(const std::string& name)
+{
+    return hamdrm::safeFileName(QString::fromStdString(name)).toStdString();
+}
+
 std::string hybridFileName(const std::string& callsign, int count, const std::string& name)
 {
     return hamdrm::hybridFileName(QString::fromStdString(callsign), count, QString::fromStdString(name)).toStdString();
@@ -235,8 +243,9 @@ public:
         };
         rx_->onHybridRequest = [this](const hamdrm::HybridRequest& r) {
             if (onHybrid_.isUndefined()) return false;
-            hybridPath_ = r.localPath;
+            hybridPaths_[r.id] = r.localPath;
             val o = serverObject(r.host, r.port, r.user, r.password, r.directory);
+            o.set("id", r.id);
             o.set("remoteName", r.remoteName.toStdString());
             onHybrid_(o);   // the app downloads, then calls hybridDownloadFinished
             return true;
@@ -273,18 +282,28 @@ public:
     void setHybridCallback(val onHybrid) { onHybrid_ = std::move(onHybrid); }
     void setHybridEnabled(bool on) { rx_->setHybridEnabled(on); }
 
-    // bytes: the downloaded file, or null if the download failed.
-    void hybridDownloadFinished(const val& bytes)
+    // Download id (from the hybrid callback) is done. bytes: the file, or null if it failed.
+    // Downloads can overlap, so each is saved under its own request's path.
+    void finishHybridDownload(unsigned id, const val& bytes)
     {
+        const auto it = hybridPaths_.find(id);
+        if (it == hybridPaths_.end()) return;   // unknown or already finished
+        const QString path = it->second;
+        hybridPaths_.erase(it);
         bool ok = false;
-        if (!bytes.isNull() && !bytes.isUndefined() && !hybridPath_.isEmpty()) {
+        if (!bytes.isNull() && !bytes.isUndefined() && !path.isEmpty()) {
             const std::vector<uint8_t> in = emscripten::convertJSArrayToNumberVector<uint8_t>(bytes);
-            QFile f(hybridPath_);
+            QFile f(path);
             ok = f.open(QIODevice::WriteOnly) &&
                  f.write(reinterpret_cast<const char*>(in.data()), in.size()) == static_cast<qint64>(in.size());
         }
-        hybridPath_.clear();
-        rx_->hybridDownloadFinished(ok);
+        rx_->hybridDownloadFinished(id, ok);
+    }
+
+    // The older form: finishes the oldest download still open.
+    void hybridDownloadFinished(const val& bytes)
+    {
+        if (!hybridPaths_.empty()) finishHybridDownload(hybridPaths_.begin()->first, bytes);
     }
 
     val incompleteFiles()
@@ -351,7 +370,7 @@ private:
     val onProgress_ = val::undefined();
     val onBsr_ = val::undefined();
     val onHybrid_ = val::undefined();
-    QString hybridPath_;
+    std::map<unsigned, QString> hybridPaths_;   // open hybrid downloads: id -> where to save
 };
 
 }  // namespace
@@ -362,6 +381,7 @@ EMSCRIPTEN_BINDINGS(hamdrm)
     emscripten::function("encodeTx", &encodeTx);
     emscripten::function("stampedFileName", &stampedFileName);
     emscripten::function("hybridFileName", &hybridFileName);
+    emscripten::function("safeFileName", &safeFileName);
     emscripten::function("encodeHybrid", &encodeHybrid);
     emscripten::function("parseHybridAnnouncement", &parseHybridAnnouncement);
     emscripten::function("decodeJp2", &decodeJp2Js);
@@ -375,6 +395,7 @@ EMSCRIPTEN_BINDINGS(hamdrm)
         .function("setHybridCallback", &Receiver::setHybridCallback)
         .function("setHybridEnabled", &Receiver::setHybridEnabled)
         .function("hybridDownloadFinished", &Receiver::hybridDownloadFinished)
+        .function("finishHybridDownload", &Receiver::finishHybridDownload)
         .function("incompleteFiles", &Receiver::incompleteFiles)
         .function("makeBsr", &Receiver::makeBsr)
         .function("push", &Receiver::push)

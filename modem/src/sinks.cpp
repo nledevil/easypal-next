@@ -54,7 +54,7 @@ void dispatcher::customEvent(QEvent* e)
         QString path, info;
         static_cast<saveDRMImageEvent*>(ev)->getFilename(path);
         static_cast<saveDRMImageEvent*>(ev)->getInfo(info);
-        if (g_onFile) g_onFile({QFileInfo(path).fileName(), path, drmCallsign});
+        if (g_onFile) g_onFile({hamdrm::safeFileName(QFileInfo(path).fileName()), path, drmCallsign});
         if (g_onStatus) g_onStatus("Saved " + path + " (" + info + ")");
         break;
     }
