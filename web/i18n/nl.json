@@ -1589,6 +1589,7 @@
   "{1} not saved in this browser: export the log to keep them": "{1} niet opgeslagen in deze browser: exporteer het log om ze te bewaren",
   "A new version of EasyPal Next is ready. This page keeps running the version it started with until you reload it.": "Er staat een nieuwe versie van EasyPal Next klaar. Deze pagina blijft de versie gebruiken waarmee ze startte tot u haar herlaadt.",
   "New version available — Reload": "Nieuwe versie beschikbaar — Herladen",
-  "Reloading after the transmission or reception…": "Herladen na het zenden of ontvangen…"
+  "Reloading after the transmission or reception…": "Herladen na het zenden of ontvangen…",
+  "The {1} modem did not load: {2}": "De {1}-modem is niet geladen: {2}"
  }
 }

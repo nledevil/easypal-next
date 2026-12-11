@@ -1589,6 +1589,7 @@
   "{1} not saved in this browser: export the log to keep them": "{1} 条未保存在此浏览器中：请导出日志以保留",
   "A new version of EasyPal Next is ready. This page keeps running the version it started with until you reload it.": "EasyPal Next 的新版本已就绪。在您重新加载之前，此页面会继续运行打开时的版本。",
   "New version available — Reload": "有新版本可用 — 重新加载",
-  "Reloading after the transmission or reception…": "发送或接收结束后重新加载…"
+  "Reloading after the transmission or reception…": "发送或接收结束后重新加载…",
+  "The {1} modem did not load: {2}": "{1} 调制解调器未能加载：{2}"
  }
 }

@@ -1589,6 +1589,7 @@
   "{1} not saved in this browser: export the log to keep them": "{1} non salvate in questo browser: esporta il log per tenerle",
   "A new version of EasyPal Next is ready. This page keeps running the version it started with until you reload it.": "È pronta una nuova versione di EasyPal Next. Questa pagina continua con la versione con cui è stata aperta finché non la ricarichi.",
   "New version available — Reload": "Nuova versione disponibile — Ricarica",
-  "Reloading after the transmission or reception…": "Ricarico al termine della trasmissione o della ricezione…"
+  "Reloading after the transmission or reception…": "Ricarico al termine della trasmissione o della ricezione…",
+  "The {1} modem did not load: {2}": "Il modem {1} non si è caricato: {2}"
  }
 }

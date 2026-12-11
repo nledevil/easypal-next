@@ -1589,6 +1589,7 @@
   "{1} not saved in this browser: export the log to keep them": "{1} ikke gemt i denne browser: eksportér loggen for at beholde dem",
   "A new version of EasyPal Next is ready. This page keeps running the version it started with until you reload it.": "En ny version af EasyPal Next er klar. Denne side kører videre med den version, den startede med, indtil du genindlæser den.",
   "New version available — Reload": "Ny version tilgængelig — Genindlæs",
-  "Reloading after the transmission or reception…": "Genindlæser efter sendingen eller modtagelsen…"
+  "Reloading after the transmission or reception…": "Genindlæser efter sendingen eller modtagelsen…",
+  "The {1} modem did not load: {2}": "{1}-modemmet blev ikke indlæst: {2}"
  }
 }
