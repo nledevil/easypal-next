@@ -8,6 +8,8 @@
 // it paints the columns it hears side by side, and the eye reads them, through noise that would
 // stop a decoder. A column is painted twice, one above the other (the one before below this one),
 // so that text a little slanted by a timing difference still shows whole in one of the copies.
+import { holdWhileSending } from '../keyboard/stream.js';
+
 export const PCM_SCALE = 29000;   // peak of the transmitted audio, as FT8's
 
 // fldigi's seven Hell modes (feld.cxx's restart()): columns a second (14 pixels each), the
@@ -96,6 +98,7 @@ export class HellModem {
     this.cfg = { submode: DEFAULT_SUBMODE, reverse: false, squelch: false, squelchLevel: 20, filterHz: 0, rxHeight: 20,
       rxWidth: 2, blackboard: false, agc: 2, font: DEFAULT_FONT, txWidth: 1, pulse: 1, idleDots: false };
     this.configure({});
+    holdWhileSending(this);   // a transmission keeps the settings it started with
   }
 
   // { submode ('feld', 'slow', 'x5', 'x9', 'fsk245', 'fsk105', 'hell80'), reverse, squelch,

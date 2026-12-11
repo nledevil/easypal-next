@@ -16,6 +16,7 @@
 // decides what to do with what it says.
 import { modeOf } from './fsq-modes.js';
 import { PictureFeed } from '../keyboard/pictures-core.js';
+import { holdWhileSending } from '../keyboard/stream.js';
 
 export * from './fsq-modes.js';
 
@@ -30,6 +31,7 @@ export class FsqModem {
     this.cfg = { submode: 'fsq-4.5', squelch: true, squelchLevel: 20, myCall: '', myQth: '', lowercase: false, freqLock: true };
     this.pics = new PictureFeed(this.r);
     this.configure({});
+    holdWhileSending(this);   // a transmission keeps the settings it started with
   }
 
   // { submode ('fsq-2' … 'fsq-6', 'ifkp-0.5' … 'ifkp-2.0'), squelch, squelchLevel (0-100), myCall,

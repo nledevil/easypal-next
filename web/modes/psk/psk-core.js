@@ -51,6 +51,13 @@ export class PskRx {
     this.rx.setFrequency(hz, search);
     this.opts.hz = this.rx.frequency();
   }
+  // Start clean on the same frequency and settings: a new receiver and UTF-8 decoder, so nothing
+  // half-heard from before our own transmission joins what is heard after it (false characters).
+  reset() {
+    this.opts.hz = this.rx.frequency();
+    this.decoder = new TextDecoder('utf-8');
+    this.make();
+  }
   // 48 kHz audio in; the text decoded from it out.
   push(samples) {
     return cleanRx(this.decoder.decode(this.rx.push(samples), { stream: true }));

@@ -10,6 +10,9 @@
 // emergency nets use it for that, and for sending whole messages. The price is width (500 to
 // 2000 Hz) and a delay of the interleave (3.2 s at MT63-1000S, 6.4 s at 1000L).
 
+import { holdWhileSending } from '../keyboard/stream.js';
+import { RxText } from '../keyboard/text.js';
+
 export const PCM_SCALE = 29000;   // peak of the transmitted audio, as FT8's
 // fldigi's six modes, as its mode menu lists them: bandwidth and short (32) or long (64 symbols)
 // interleave. 1000L is what most nets use.
@@ -88,19 +91,9 @@ export function sendable(text, eightBit = true) {
 }
 export const prepare = (text, eightBit = true) => sendable(text, eightBit).text;
 
-// ---------------------------------------------------------------- receive
-// Received bytes as text: UTF-8 (across pushes), a line ending CR, LF or CR LF as one new line,
-// tab and backspace (delete the last character) kept, other control characters dropped (the
-// nulls MT63 idles with, when 8-bit characters are off).
-export class RxText {
-  constructor() { this.decoder = new TextDecoder('utf-8'); this.cr = false; }
-  add(bytes) {
-    let s = this.decoder.decode(bytes, { stream: true });
-    if (this.cr && s.startsWith('\n')) s = s.slice(1);
-    if (s) this.cr = s.endsWith('\r');
-    return s.replace(/\r\n?/g, '\n').replace(/[\x00-\x07\x0b-\x1f\x7f]/g, '');
-  }
-}
+// Received text: ../keyboard/text.js's RxText (UTF-8, CR LF as one new line, the nulls MT63
+// idles with when 8-bit characters are off dropped), shared with Olivia and THOR.
+export { RxText };
 
 export class MT63Modem {
   // m: the module from createMt63(). Only one at a time: fldigi's settings are global.
@@ -110,6 +103,7 @@ export class MT63Modem {
     this.cfg = { bandwidth: 1000, longInterleave: true, eightBit: true, longIntegration: false, squelch: true, squelchLevel: 7, ...START_TONES };
     this.rx = new RxText();
     this.configure({});
+    holdWhileSending(this);   // a transmission keeps the settings it started with
   }
 
   // { bandwidth (500, 1000, 2000), longInterleave, eightBit, longIntegration, squelch,

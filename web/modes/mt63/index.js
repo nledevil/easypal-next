@@ -21,6 +21,7 @@ const SIGNAL_METRIC = 7;   // the decoder's S/N over this is a signal: noise alo
 const cfg = () => parseSubmode(settings.mt63Submode);
 const freq = () => clampFreq(settings.mt63Freq, cfg());
 
+let sending = null;   // { eightBit } as a streamed transmission started, while it runs
 const kb = keyboardMode({
   id: 'mt63',
   name: 'MT63',
@@ -34,12 +35,13 @@ const kb = keyboardMode({
     // flushed and the end.
     async open() {
       await kb.worker.request({ type: 'txStart', hz: freq() });
+      sending = { eightBit: settings.mt63EightBit };   // the worker holds setting changes until txEnd: so does prepare()
       return {
         encode: (text, { finish }) => kb.worker.request({ type: 'txAdd', text, minSamples: text ? 0 : IDLE_SAMPLES, finish }),
-        close: () => kb.worker.post({ type: 'txEnd' }),
+        close: () => { sending = null; kb.worker.post({ type: 'txEnd' }); },
       };
     },
-    prepare: (text) => prepare(text, settings.mt63EightBit),
+    prepare: (text) => prepare(text, sending ? sending.eightBit : settings.mt63EightBit),
     note(text) {
       const c = { ...cfg(), ...startTones(), eightBit: settings.mt63EightBit };
       const { text: t, dropped } = sendable(text, c.eightBit);
