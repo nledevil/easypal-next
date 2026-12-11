@@ -1559,6 +1559,16 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "Es grande para la radio: puede tardar muchos minutos en el aire, y algunas pasarelas rechazan mensajes grandes.",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "Puesto en la bandeja de salida. Saldrá en un Enviar/Recibir, cuando esté hecho.",
   "Moved to the Archive.": "Movido al archivo.",
-  "Message deleted.": "Mensaje borrado."
+  "Message deleted.": "Mensaje borrado.",
+  "Release PTT": "Soltar PTT",
+  "Audio out and radio control can't be changed while transmitting.": "La salida de audio y el control de la radio no se pueden cambiar mientras se transmite.",
+  "Set the radio's own transmit time-out timer (TOT, often 3–5 minutes) too: if the browser or computer stops part way, the page can't always release PTT.": "Configure también el temporizador de transmisión de la propia radio (TOT, a menudo 3–5 minutos): si el navegador o el ordenador se detiene a mitad, la página no siempre puede soltar el PTT.",
+  "PTT may still be on: {1}. Trying again; check the radio and put it in receive by hand if it is transmitting.": "Puede que el PTT siga activo: {1}. Reintentando; revise la radio y póngala en recepción a mano si está transmitiendo.",
+  "PTT released: the radio was told to receive.": "PTT soltado: la radio pasó a recepción.",
+  "PTT may still be on ({1}): release it before transmitting again.": "Puede que el PTT siga activo ({1}): suéltelo antes de volver a transmitir.",
+  "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "No se pudo soltar el PTT: puede que la radio siga transmitiendo. Revísela y póngala en recepción a mano si es así.",
+  "Radio is receiving": "La radio está en recepción",
+  "Send PTT off again": "Enviar de nuevo PTT desactivado",
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "El puerto de la radio ha desaparecido, así que no se puede enviar el PTT desactivado. Compruebe que la radio no transmite y pulse aquí."
  }
 }

@@ -1559,6 +1559,16 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "这对电台来说很大:可能要占用很多分钟的发射时间,有些网关会拒绝大消息。",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "已放入发件箱。发送/接收功能完成后,它会在那时发出。",
   "Moved to the Archive.": "已移到存档。",
-  "Message deleted.": "消息已删除。"
+  "Message deleted.": "消息已删除。",
+  "Release PTT": "释放 PTT",
+  "Audio out and radio control can't be changed while transmitting.": "发射期间不能更改音频输出和电台控制。",
+  "Set the radio's own transmit time-out timer (TOT, often 3–5 minutes) too: if the browser or computer stops part way, the page can't always release PTT.": "请同时设置电台自身的发射超时定时器(TOT,通常 3–5 分钟):如果浏览器或电脑中途停止,页面不一定能释放 PTT。",
+  "PTT may still be on: {1}. Trying again; check the radio and put it in receive by hand if it is transmitting.": "PTT 可能仍处于开启状态:{1}。正在重试;请检查电台,如仍在发射,请手动切换到接收。",
+  "PTT released: the radio was told to receive.": "PTT 已释放:电台已切换到接收。",
+  "PTT may still be on ({1}): release it before transmitting again.": "PTT 可能仍处于开启状态({1}):请先释放再发射。",
+  "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "关闭 PTT 失败:电台可能仍在发射。请检查,如是请手动切换到接收。",
+  "Radio is receiving": "电台正在接收",
+  "Send PTT off again": "再次发送 PTT 关闭",
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "电台的端口已断开,无法发送 PTT 关闭。请确认电台没有在发射,然后按此按钮。"
  }
 }

@@ -1559,6 +1559,16 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "Das ist viel für Funk: es kann viele Minuten Sendezeit dauern, und manche Gateways lehnen große Nachrichten ab.",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "In den Postausgang gelegt. Sie geht bei einem Senden/Empfangen hinaus, sobald es das gibt.",
   "Moved to the Archive.": "Ins Archiv verschoben.",
-  "Message deleted.": "Nachricht gelöscht."
+  "Message deleted.": "Nachricht gelöscht.",
+  "Release PTT": "PTT freigeben",
+  "Audio out and radio control can't be changed while transmitting.": "Audioausgang und Funkgerätesteuerung lassen sich beim Senden nicht ändern.",
+  "Set the radio's own transmit time-out timer (TOT, often 3–5 minutes) too: if the browser or computer stops part way, the page can't always release PTT.": "Stellen Sie auch den Sende-Zeitbegrenzer (TOT, oft 3–5 Minuten) des Funkgeräts ein: Hält Browser oder Computer mittendrin an, kann die Seite PTT nicht immer freigeben.",
+  "PTT may still be on: {1}. Trying again; check the radio and put it in receive by hand if it is transmitting.": "PTT ist womöglich noch an: {1}. Neuer Versuch; prüfen Sie das Funkgerät und schalten Sie es von Hand auf Empfang, falls es sendet.",
+  "PTT released: the radio was told to receive.": "PTT freigegeben: Das Funkgerät wurde auf Empfang geschaltet.",
+  "PTT may still be on ({1}): release it before transmitting again.": "PTT ist womöglich noch an ({1}): Geben Sie es frei, bevor Sie wieder senden.",
+  "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "PTT aus fehlgeschlagen: Das Funkgerät sendet womöglich noch. Prüfen Sie es und schalten Sie es gegebenenfalls von Hand auf Empfang.",
+  "Radio is receiving": "Funkgerät ist auf Empfang",
+  "Send PTT off again": "PTT aus erneut senden",
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Der Port des Funkgeräts ist weg, daher kann PTT aus nicht gesendet werden. Prüfen Sie, dass das Funkgerät nicht sendet, und drücken Sie dann hier."
  }
 }

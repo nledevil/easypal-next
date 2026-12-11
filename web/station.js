@@ -3,11 +3,11 @@
 import { settings, save, refreshBound, onSettingsChange } from './settings.js';
 import {
   serialSupported, choosePort, restorePort, reconfigure, setPtt, needsPort, portInfo,
-  catEnabled, catProtocols, onFrequency, readFrequencyNow, canTune, initFrequency,
+  catEnabled, catProtocols, onFrequency, readFrequencyNow, canTune, initFrequency, isKeyed, pttStuck, onPttChange,
 } from './ptt.js';
 import { formatFrequency } from './cat.js';
 import { bandOf } from './log-format.js';
-import { setTxState } from './transmit.js';
+import { setTxState, transmitting, onTxChange } from './transmit.js';
 import { $, setStatus, sleep, openSetup } from './ui.js';
 
 function showCallsign() {
@@ -17,14 +17,23 @@ function showCallsign() {
 
 function showTxLevel() { $('tx-level-db').textContent = `${settings.txLevelDb} dB`; }
 
+// The radio connection and the audio out can't be changed while transmitting (or keyed by Test
+// PTT): changing them part way could leave the radio keyed or send the audio elsewhere (issue #24).
+// After a failed PTT off they can, so a port that went away can be chosen again.
 function showPttControls() {
   const port = needsPort();
   const cat = catEnabled();
-  $('ptt-port').disabled = !port || !serialSupported;
-  $('serial-baud').disabled = !port;
+  const busy = transmitting() || (isKeyed() && !pttStuck());
+  $('cat-rig').disabled = busy;
+  $('civ-address').disabled = busy;
+  $('ptt-method').disabled = busy;
+  $('ptt-port').disabled = busy || !port || !serialSupported;
+  $('serial-baud').disabled = busy || !port;
   $('civ-row').hidden = settings.catRig !== 'civ';
-  $('ptt-test').disabled = settings.pttMethod === 'none' || settings.pttMethod === 'vox';
-  $('cat-test').disabled = !cat || !portInfo();
+  $('ptt-test').disabled = busy || settings.pttMethod === 'none' || settings.pttMethod === 'vox';
+  $('cat-test').disabled = busy || !cat || !portInfo();
+  $('output-device').disabled = busy || !(globalThis.AudioContext && typeof AudioContext.prototype.setSinkId === 'function');
+  $('radio-locked').hidden = !busy;
   if (port && !serialSupported) $('ptt-port-name').textContent = 'Needs Chrome or Edge (Web Serial)';
   else $('ptt-port-name').textContent = port ? (portInfo() || 'none chosen') : '';
 }
@@ -72,7 +81,7 @@ $('ptt-test').onclick = async () => {
   } catch (err) {
     setStatus('ptt-status', err.message, 'bad');
   } finally {
-    await setPtt(false).catch(() => {});
+    await setPtt(false).catch((err) => setStatus('ptt-status', `Could not release PTT: ${err.message}`, 'bad'));
     setTxState(false);
     showPttControls();
   }
@@ -105,6 +114,9 @@ onSettingsChange((changes) => {
     showPttControls();
   }
 });
+
+onTxChange(showPttControls);
+onPttChange(showPttControls);
 
 export function initStation() {
   $('setup-open').onclick = () => openSetup();

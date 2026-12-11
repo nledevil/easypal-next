@@ -1559,6 +1559,16 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "Det er stort til radio: det kan tage mange minutter i luften, og nogle gateways afviser store beskeder.",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "Lagt i Udbakke. Den sendes ved et Send/Modtag, når det er bygget.",
   "Moved to the Archive.": "Flyttet til arkivet.",
-  "Message deleted.": "Besked slettet."
+  "Message deleted.": "Besked slettet.",
+  "Release PTT": "Slip PTT",
+  "Audio out and radio control can't be changed while transmitting.": "Lydudgang og radiostyring kan ikke ændres under sending.",
+  "Set the radio's own transmit time-out timer (TOT, often 3–5 minutes) too: if the browser or computer stops part way, the page can't always release PTT.": "Indstil også radioens egen sendetidsbegrænsning (TOT, ofte 3–5 minutter): hvis browseren eller computeren stopper undervejs, kan siden ikke altid slippe PTT.",
+  "PTT may still be on: {1}. Trying again; check the radio and put it in receive by hand if it is transmitting.": "PTT er måske stadig til: {1}. Prøver igen; tjek radioen og sæt den på modtagelse i hånden, hvis den sender.",
+  "PTT released: the radio was told to receive.": "PTT sluppet: radioen er sat på modtagelse.",
+  "PTT may still be on ({1}): release it before transmitting again.": "PTT er måske stadig til ({1}): slip den, før du sender igen.",
+  "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "PTT fra mislykkedes: radioen sender måske stadig. Tjek den, og sæt den på modtagelse i hånden, hvis den gør.",
+  "Radio is receiving": "Radioen modtager",
+  "Send PTT off again": "Send PTT fra igen",
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Radioens port er væk, så PTT fra kan ikke sendes. Tjek at radioen ikke sender, og tryk så her."
  }
 }

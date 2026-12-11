@@ -210,37 +210,60 @@ export class CatLink {
     }
   }
 
-  async write(bytes) {
-    const w = this.port.writable.getWriter();
-    try { await w.write(bytes); } finally { w.releaseLock(); }
+  // One write at a time: an urgent command (PTT off) may come while a queued one is writing.
+  write(bytes) {
+    const go = async () => {
+      const w = this.port.writable.getWriter();
+      try { await w.write(bytes); } finally { w.releaseLock(); }
+    };
+    const p = (this.writing || Promise.resolve()).then(go, go);
+    this.writing = p.catch(() => {});
+    return p;
   }
 
   // Sends a command; if a reply is expected, waits for it. Returns the reply message or null.
-  command(bytes, expect, timeoutMs = 600) {
+  // urgent: jump the queue (PTT off): a command waiting for its reply (a frequency poll) is given
+  // up, this one is sent at once, and the queued ones wait until it is done.
+  command(bytes, expect, timeoutMs = 600, { urgent = false, skip = null } = {}) {
     const run = async () => {
+      if (!urgent) while (this.urgent) await this.urgent;   // an urgent command first
       if (this.closed) throw new Error('The radio port is closed.');
+      if (skip?.()) throw new Error('Cancelled.');
       this.buf = new Uint8Array(0);
       if (!expect) { await this.write(bytes); return null; }
       const reply = new Promise((resolve, reject) => {
         this.waiter = {
           expect,
           done: (msg) => (msg.kind === 'nak' ? reject(new Error('The radio refused the command.')) : resolve(msg)),
+          fail: reject,
           timer: setTimeout(() => {
-            this.waiter = null;
+            if (this.waiter?.done === done) this.waiter = null;
             reject(new Error('No answer from the radio. Check the CAT settings, baud rate and port.'));
           }, timeoutMs),
         };
+        const { done } = this.waiter;
       });
       await this.write(bytes);
       return reply;
     };
+    if (urgent) {
+      const w = this.waiter;
+      if (w) { this.waiter = null; clearTimeout(w.timer); w.fail(new Error('Interrupted by PTT off.')); }
+      const p = run();
+      const settled = this.urgent = p.catch(() => {}).then(() => { if (this.urgent === settled) this.urgent = null; });
+      return p;
+    }
     const p = this.queue.then(run, run);
     this.queue = p.catch(() => {});
     return p;
   }
 
+  // PTT off is urgent: it goes before queued commands. A PTT on still queued when a later PTT
+  // command comes is dropped, so an on can never follow the off that was meant to end it.
   async setPtt(on) {
-    await this.command(this.proto.ptt(on, this.opts), this.proto.pttReply);
+    const seq = this.pttSeq = (this.pttSeq || 0) + 1;
+    await this.command(this.proto.ptt(on, this.opts), this.proto.pttReply, 600,
+      on ? { skip: () => this.pttSeq !== seq } : { urgent: true });
   }
 
   // Tunes the radio, then reads the dial back: the radio may round it or refuse a band it lacks.

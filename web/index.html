@@ -26,6 +26,7 @@
       <button id="station-call" type="button" class="pill" title="Station setup: callsign, grid, audio, radio">No callsign set</button>
       <span id="radio-freq" class="pill" hidden></span>
       <span id="tx-state" class="pill" role="status">RX</span>
+      <button id="ptt-release" type="button" class="danger" hidden>Release PTT</button>
       <div id="modem-state" class="pill" role="status">Loading modem…</div>
       <span id="offline-state" class="pill" hidden title="No network: running from the copy saved on this device. Everything works except hybrid mode.">Offline</span>
       <button id="mailbox-open" type="button" class="secondary" hidden title="Winlink mailbox (preview): write, read and keep Winlink messages in this browser. Sending and receiving them is not built yet."><span aria-hidden="true">✉</span> Mailbox</button>
@@ -800,6 +801,8 @@
         <button title="Ask the radio for its frequency, to check radio control works" id="cat-test" class="secondary">Read frequency</button>
         <span id="ptt-status" class="status" aria-live="polite"></span>
       </div>
+      <p id="radio-locked" class="hint" hidden>Audio out and radio control can't be changed while transmitting.</p>
+      <p class="hint">Set the radio's own transmit time-out timer (TOT, often 3–5 minutes) too: if the browser or computer stops part way, the page can't always release PTT.</p>
 
       <h3>Around each transmission</h3>
       <p class="hint">For every mode that waits its turn or adds an ID: not FT8, FT4, JT65, JT9 and WSPR, which go out on the clock, nor PSK and CW, where you key and identify yourself. Tune waits in every mode. The user guide says what each mode does.</p>

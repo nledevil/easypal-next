@@ -1559,6 +1559,16 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "Это много для радио: передача может занять много минут, а некоторые шлюзы отклоняют большие сообщения.",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "Положено в Исходящие. Уйдёт при «Отправить/Получить», когда это будет сделано.",
   "Moved to the Archive.": "Перемещено в архив.",
-  "Message deleted.": "Сообщение удалено."
+  "Message deleted.": "Сообщение удалено.",
+  "Release PTT": "Отпустить PTT",
+  "Audio out and radio control can't be changed while transmitting.": "Аудиовыход и управление радиостанцией нельзя менять во время передачи.",
+  "Set the radio's own transmit time-out timer (TOT, often 3–5 minutes) too: if the browser or computer stops part way, the page can't always release PTT.": "Включите также собственный таймер ограничения передачи радиостанции (TOT, обычно 3–5 минут): если браузер или компьютер остановится посреди передачи, страница не всегда сможет отпустить PTT.",
+  "PTT may still be on: {1}. Trying again; check the radio and put it in receive by hand if it is transmitting.": "PTT, возможно, всё ещё включён: {1}. Повторная попытка; проверьте радиостанцию и переключите её на приём вручную, если она передаёт.",
+  "PTT released: the radio was told to receive.": "PTT отпущен: радиостанция переведена на приём.",
+  "PTT may still be on ({1}): release it before transmitting again.": "PTT, возможно, всё ещё включён ({1}): отпустите его перед новой передачей.",
+  "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "Не удалось выключить PTT: радиостанция, возможно, всё ещё передаёт. Проверьте её и при необходимости переключите на приём вручную.",
+  "Radio is receiving": "Радиостанция на приёме",
+  "Send PTT off again": "Ещё раз выключить PTT",
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Порт радиостанции пропал, поэтому выключение PTT отправить нельзя. Убедитесь, что радиостанция не передаёт, и нажмите здесь."
  }
 }

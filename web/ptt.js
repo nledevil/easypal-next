@@ -10,7 +10,21 @@ import { CatLink, PROTOCOLS } from './cat.js';
 
 let port = null;
 let link = null;      // CatLink when a CAT protocol is chosen and the port is open
+// keyed: the radio may be transmitting. Set before PTT on is sent (it may get out even if the call
+// fails), cleared only once PTT off went out without an error. keyedVia: how it was keyed (method,
+// port, link), so it is released the same way even if the settings or the port changed since.
+// stuck: the error of a PTT off that failed; while set, the radio may still be on the air, the page
+// says so loudly, retries, and refuses to key again (issue #24).
 let keyed = false;
+let keyedVia = null;
+let keying = null;    // a PTT on in progress
+let releasing = null; // a PTT off in progress
+let stuck = null;
+let retryTimer = null;
+let retries = 0;
+const pttListeners = new Set();
+// How long a PTT command may take before it counts as failed (a serial write that never ends).
+export const pttLimits = { commandMs: 2000, retryMs: [1000, 2000, 4000, 5000] };
 let pollTimer = null;
 let pollGen = 0;      // a poll still in flight from an older link must not start a new loop
 const freqListeners = new Set();
@@ -33,6 +47,7 @@ export const needsPort = () => settings.pttMethod === 'rts' || settings.pttMetho
 export async function choosePort() {
   if (!serialSupported) throw new Error('This browser has no Web Serial (use Chrome or Edge).');
   const p = await navigator.serial.requestPort();
+  await releaseBeforeChange();
   await closePort();
   await openPort(p);
   return portInfo();
@@ -52,11 +67,23 @@ export async function restorePort() {
 }
 
 // Settings changed (baud, protocol, address): reopen the same port with them.
+// While keyed, the radio is released first, the way it was keyed (the old method and link): if
+// that fails, the port stays as it is, so the retries can still reach the radio.
 export async function reconfigure() {
+  await releaseBeforeChange();
   if (!port) return;
   const p = port;
   await closePort();
   if (needsPort()) await openPort(p);
+}
+
+async function releaseBeforeChange() {
+  if (!keyed || !canRelease()) return;   // the old port is gone: a new one is how to reach the radio again
+  try {
+    await releasePtt();
+  } catch (err) {
+    throw new Error(`PTT may still be on (${err.message}), so the radio connection was not changed.`);
+  }
 }
 
 async function openPort(p) {
@@ -64,11 +91,23 @@ async function openPort(p) {
   // Many systems raise RTS and DTR when a port opens, which would key some radios. Drop them now.
   await p.setSignals({ requestToSend: false, dataTerminalReady: false });
   port = p;
-  port.addEventListener?.('disconnect', () => { stopPolling(); link = null; port = null; keyed = false; setFrequency(settings.dialHz || 0); });
+  // Unplugged: nothing can be sent to it now. If it was keyed through it, the page keeps saying PTT
+  // may still be on (an interface in the radio may hold the line) until the radio is reached again.
+  port.addEventListener?.('disconnect', () => {
+    if (port !== p) return;
+    stopPolling(); link = null; port = null;
+    if (keyed && keyedVia?.port === p) setStuck(new Error('the radio\'s port was unplugged'));
+    setFrequency(settings.dialHz || 0);
+  });
   if (catEnabled()) {
     link = new CatLink(port, settings.catRig, { civAddress: settings.civAddress });
     link.onFrequency = setFrequency;
     startPolling();
+  }
+  // Still keyed from before (the port went away, or was closed): release through the new link.
+  if (stuck && (keyedVia?.method === 'cat' ? link : true)) {
+    keyedVia = { ...keyedVia, port, link: keyedVia?.method === 'cat' ? link : null };
+    releasePtt().catch(() => {});
   }
 }
 
@@ -82,24 +121,101 @@ async function closePort() {
   setFrequency(settings.dialHz || 0);
 }
 
+// PTT on or off. On is refused while a release failed (stuck). Off releases the way it was keyed.
 export async function setPtt(on) {
-  keyed = on;
+  if (!on) return releasePtt();
+  if (stuck) throw new Error(`PTT may still be on (${stuck.message}): not keying again until it is released.`);
+  if (releasing) await releasing.catch(() => {});
   const m = settings.pttMethod;
-  if (m === 'none' || m === 'vox') return;
-  if (!port) {
-    if (on) throw new Error('PTT: no serial port chosen. Pick one in Station setup.');
-    return;
+  if (m === 'none' || m === 'vox') { keyed = true; keyedVia = { method: m }; changed(); return; }
+  if (!port) throw new Error('PTT: no serial port chosen. Pick one in Station setup.');
+  if (m === 'cat' && !link) throw new Error('PTT by CAT: choose the radio type under Radio control.');
+  keyed = true;
+  keyedVia = { method: m, port, link: m === 'cat' ? link : null };
+  changed();
+  const p = keying = hardware(keyedVia, true);
+  try { await p; } finally { if (keying === p) keying = null; }
+}
+
+// Sends PTT off the way the radio was keyed. Resolves when the radio was told; rejects (and keeps
+// retrying in the background, with the page showing PTT may still be on) when it could not be.
+export function releasePtt() {
+  if (!keyed) return Promise.resolve();
+  if (!releasing) {
+    releasing = doRelease().finally(() => { releasing = null; });
   }
-  if (m === 'cat') {
-    if (!link) throw new Error('PTT by CAT: choose the radio type under Radio control.');
-    await link.setPtt(on);
-    return;
+  return releasing;
+}
+
+async function doRelease() {
+  if (keying) await keying.catch(() => {});   // a CAT PTT on still queued is dropped by the off (cat.js)
+  const via = keyedVia || { method: 'none' };
+  try {
+    if (via.method === 'none' || via.method === 'vox') {
+      // nothing was keyed by the page
+    } else if (!via.port || (via.method === 'cat' && !via.link)) {
+      throw new Error('the radio\'s port is closed');
+    } else {
+      await hardware(via, false);
+    }
+  } catch (err) {
+    dropLines(via.port);
+    setStuck(err);
+    throw err;
   }
-  const line = m === 'rts' ? 'requestToSend' : 'dataTerminalReady';
-  await port.setSignals({ [line]: on });
+  keyed = false;
+  keyedVia = null;
+  retries = 0;
+  clearTimeout(retryTimer);
+  retryTimer = null;
+  stuck = null;
+  changed();
+}
+
+// A PTT command, given up as failed if it takes too long.
+function hardware(via, on) {
+  let timer;
+  const call = via.method === 'cat'
+    ? via.link.setPtt(on)
+    : via.port.setSignals({ [via.method === 'rts' ? 'requestToSend' : 'dataTerminalReady']: on });
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('the radio did not take the PTT command in time')), pttLimits.commandMs); });
+  return Promise.race([call, late]).finally(() => clearTimeout(timer));
+}
+
+// Both serial control lines down, at once and without waiting: with RTS/DTR PTT that unkeys the
+// radio; with CAT it does no harm.
+function dropLines(p) {
+  try { p?.setSignals({ requestToSend: false, dataTerminalReady: false })?.catch?.(() => {}); } catch { /* port gone */ }
+}
+
+function setStuck(err) {
+  stuck = err;
+  changed();
+  clearTimeout(retryTimer);
+  const wait = pttLimits.retryMs[Math.min(retries++, pttLimits.retryMs.length - 1)];
+  retryTimer = setTimeout(() => { retryTimer = null; if (stuck && canRelease()) releasePtt().catch(() => {}); }, wait);   // a port that went away: retried when it is back (openPort)
+}
+
+// The operator says the radio is in receive (checked on the radio itself) when the page can no
+// longer reach it, the port having gone: clears the warning so the page can transmit again.
+export function forgetStuckPtt() {
+  clearTimeout(retryTimer);
+  retryTimer = null;
+  retries = 0;
+  stuck = null;
+  keyed = false;
+  keyedVia = null;
+  changed();
 }
 
 export const isKeyed = () => keyed;
+// The error of a failed PTT off, while the radio may still be transmitting; else null.
+export const pttStuck = () => stuck;
+// Whether a release can reach the radio now (its port, and for CAT its link, still open).
+export const canRelease = () => !!keyedVia && (keyedVia.method === 'none' || keyedVia.method === 'vox' || (!!keyedVia.port && (keyedVia.method !== 'cat' || !!keyedVia.link)));
+// fn({ keyed, stuck }) whenever either changes.
+export function onPttChange(fn) { pttListeners.add(fn); }
+function changed() { pttListeners.forEach((fn) => fn({ keyed, stuck })); }
 
 // ---------------------------------------------------------------- frequency
 export function onFrequency(fn) { freqListeners.add(fn); fn(lastFreq); }
@@ -155,5 +271,15 @@ export async function readFrequencyNow() {
   return hz;
 }
 
-// Never leave the radio keyed when the page goes away.
-addEventListener('pagehide', () => { if (keyed) setPtt(false); });
+// Never leave the radio keyed when the page goes away. The page may be gone before any of this
+// reaches the radio, so it starts everything at once, without waiting: the control lines dropped,
+// and CAT's PTT off sent ahead of anything queued (cat.js). Nothing here can be guaranteed (a
+// crash or power cut skips it): the guide recommends the radio's own transmit time-out timer.
+export function releaseNow() {
+  if (!keyed) return;
+  const via = keyedVia || {};
+  releasePtt().catch(() => {});   // starts the PTT off at once (CAT: ahead of the queue)
+  dropLines(via.port || port);
+}
+globalThis.addEventListener?.('pagehide', releaseNow);
+globalThis.addEventListener?.('beforeunload', releaseNow);

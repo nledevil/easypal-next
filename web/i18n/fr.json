@@ -1559,6 +1559,16 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "C'est gros pour la radio : cela peut prendre de nombreuses minutes d'émission, et certaines passerelles refusent les gros messages.",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "Mis dans la boîte d'envoi. Il partira lors d'un Envoyer/Recevoir, quand celui-ci sera construit.",
   "Moved to the Archive.": "Déplacé dans les archives.",
-  "Message deleted.": "Message supprimé."
+  "Message deleted.": "Message supprimé.",
+  "Release PTT": "Relâcher le PTT",
+  "Audio out and radio control can't be changed while transmitting.": "La sortie audio et la commande du poste ne peuvent pas être modifiées pendant l'émission.",
+  "Set the radio's own transmit time-out timer (TOT, often 3–5 minutes) too: if the browser or computer stops part way, the page can't always release PTT.": "Réglez aussi la minuterie d'émission du poste (TOT, souvent 3 à 5 minutes) : si le navigateur ou l'ordinateur s'arrête en cours, la page ne peut pas toujours relâcher le PTT.",
+  "PTT may still be on: {1}. Trying again; check the radio and put it in receive by hand if it is transmitting.": "Le PTT est peut-être encore actif : {1}. Nouvel essai ; vérifiez le poste et passez-le en réception à la main s'il émet.",
+  "PTT released: the radio was told to receive.": "PTT relâché : le poste a été mis en réception.",
+  "PTT may still be on ({1}): release it before transmitting again.": "Le PTT est peut-être encore actif ({1}) : relâchez-le avant d'émettre à nouveau.",
+  "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "Échec du relâchement du PTT : le poste émet peut-être encore. Vérifiez-le et passez-le en réception à la main si c'est le cas.",
+  "Radio is receiving": "Le poste est en réception",
+  "Send PTT off again": "Renvoyer l'arrêt du PTT",
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Le port du poste a disparu, l'arrêt du PTT ne peut donc pas être envoyé. Vérifiez que le poste n'émet pas, puis appuyez ici."
  }
 }

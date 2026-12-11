@@ -565,3 +565,8 @@ button.danger { color: var(--bad); border-color: var(--bad); }
   table.mb-list th:nth-child(1) { width: 34%; }
   .mailbox .setup-head .hint { order: 3; flex-basis: 100%; }
 }
+/* PTT off failed (ptt.js, issue #24): the TX pill says "PTT ON?" and pulses until it is released. */
+#tx-state.stuck { animation: ptt-stuck 1s ease-in-out infinite alternate; }
+@keyframes ptt-stuck { from { box-shadow: 0 0 0 0 transparent; } to { box-shadow: 0 0 0 4px var(--bad); } }
+@media (prefers-reduced-motion: reduce) { #tx-state.stuck { animation: none; outline: 3px solid var(--bad); } }
+#ptt-release { font-weight: 600; }

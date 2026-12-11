@@ -1559,6 +1559,16 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "Dat is groot voor de radio: het kan vele minuten zendtijd kosten, en sommige gateways weigeren grote berichten.",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "In Uit gezet. Het gaat weg bij een Verzenden/Ontvangen, zodra dat gebouwd is.",
   "Moved to the Archive.": "Naar het archief verplaatst.",
-  "Message deleted.": "Bericht verwijderd."
+  "Message deleted.": "Bericht verwijderd.",
+  "Release PTT": "PTT loslaten",
+  "Audio out and radio control can't be changed while transmitting.": "Audio-uitgang en radiobediening kunnen tijdens het zenden niet worden gewijzigd.",
+  "Set the radio's own transmit time-out timer (TOT, often 3–5 minutes) too: if the browser or computer stops part way, the page can't always release PTT.": "Stel ook de zendtijdbegrenzer van de radio zelf in (TOT, vaak 3–5 minuten): als de browser of computer halverwege stopt, kan de pagina PTT niet altijd loslaten.",
+  "PTT may still be on: {1}. Trying again; check the radio and put it in receive by hand if it is transmitting.": "PTT staat mogelijk nog aan: {1}. Nieuwe poging; controleer de radio en zet hem met de hand op ontvangst als hij zendt.",
+  "PTT released: the radio was told to receive.": "PTT losgelaten: de radio is op ontvangst gezet.",
+  "PTT may still be on ({1}): release it before transmitting again.": "PTT staat mogelijk nog aan ({1}): laat hem los voordat u weer zendt.",
+  "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "PTT uit mislukt: de radio zendt mogelijk nog. Controleer hem en zet hem zo nodig met de hand op ontvangst.",
+  "Radio is receiving": "Radio staat op ontvangst",
+  "Send PTT off again": "PTT uit opnieuw sturen",
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "De poort van de radio is weg, dus PTT uit kan niet worden gestuurd. Controleer dat de radio niet zendt en druk dan hierop."
  }
 }

@@ -32,8 +32,25 @@ for (const [proto, opt] of cases) {
   await link.setPtt(false);
   check(radio.ptt === false, 'PTT off');
   // several commands at once go out one at a time
-  const [a, , b] = await Promise.all([link.readFrequency(), link.setPtt(true), link.readFrequency(), link.setPtt(false)]);
-  check(a === opt.hz && b === opt.hz && radio.ptt === false, 'queued commands in order');
+  const [a, b] = await Promise.all([link.readFrequency(), link.readFrequency()]);
+  check(a === opt.hz && b === opt.hz, 'queued commands one at a time');
+  // PTT off jumps the queue, and a PTT on still queued behind it is dropped (issue #24, C4)
+  radio.log.length = 0;
+  const r = await Promise.allSettled([link.readFrequency(), link.setPtt(true), link.readFrequency(), link.setPtt(false)]);
+  check(r[0].status === 'fulfilled' && r[2].status === 'fulfilled' && r[1].status === 'rejected' && r[3].status === 'fulfilled' && radio.ptt === false,
+    `PTT off first, the queued PTT on dropped, the reads still answered (${radio.log.join(', ')})`);
+  check(!radio.log.some((c) => /^(PTT on|TX1?)$/.test(c)), 'the radio was never keyed');
+  // a frequency read waiting for its answer is given up for PTT off
+  if (PROTOCOLS[proto].pttReply) {
+    await link.setPtt(true);
+    radio.silent = true;
+    const read = link.readFrequency().then(() => false, () => true);   // true: given up
+    await new Promise((res) => setTimeout(res, 20));
+    radio.silent = false;
+    const t0 = Date.now();
+    await link.setPtt(false);
+    check(radio.ptt === false && Date.now() - t0 < 300 && await read, `PTT off did not wait behind an unanswered read (${Date.now() - t0} ms)`);
+  }
   // tune to FT8 on 20 m and back; the radio reads back what it is on
   check(await link.setFrequency(14074000) === 14074000 && radio.hz === 14074000, 'sets 14.074 MHz and reads it back');
   check(await link.setFrequency(opt.hz) === opt.hz, `sets ${formatFrequency(opt.hz)} again`);

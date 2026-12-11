@@ -1560,6 +1560,16 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "Isso é grande para o rádio: pode levar muitos minutos no ar, e alguns gateways recusam mensagens grandes.",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "Colocada na caixa de saída. Sairá num Enviar/Receber, quando ele existir.",
   "Moved to the Archive.": "Movida para o arquivo.",
-  "Message deleted.": "Mensagem apagada."
+  "Message deleted.": "Mensagem apagada.",
+  "Release PTT": "Libertar PTT",
+  "Audio out and radio control can't be changed while transmitting.": "A saída de áudio e o controlo do rádio não podem ser alterados durante a transmissão.",
+  "Set the radio's own transmit time-out timer (TOT, often 3–5 minutes) too: if the browser or computer stops part way, the page can't always release PTT.": "Configure também o temporizador de transmissão do próprio rádio (TOT, muitas vezes 3–5 minutos): se o navegador ou o computador parar a meio, a página nem sempre consegue libertar o PTT.",
+  "PTT may still be on: {1}. Trying again; check the radio and put it in receive by hand if it is transmitting.": "O PTT pode ainda estar ligado: {1}. A tentar de novo; verifique o rádio e passe-o à mão para receção se estiver a transmitir.",
+  "PTT released: the radio was told to receive.": "PTT libertado: o rádio passou para receção.",
+  "PTT may still be on ({1}): release it before transmitting again.": "O PTT pode ainda estar ligado ({1}): liberte-o antes de transmitir de novo.",
+  "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "Falhou desligar o PTT: o rádio pode ainda estar a transmitir. Verifique-o e passe-o à mão para receção se for o caso.",
+  "Radio is receiving": "O rádio está em receção",
+  "Send PTT off again": "Enviar de novo PTT desligado",
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "A porta do rádio desapareceu, por isso não é possível enviar PTT desligado. Verifique que o rádio não está a transmitir e depois prima aqui."
  }
 }

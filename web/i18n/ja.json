@@ -1559,6 +1559,16 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "無線には大きすぎます:送信に何分もかかることがあり、大きなメッセージを拒否するゲートウェイもあります。",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "送信トレイに入れました。送受信が作られたら、そのときに送られます。",
   "Moved to the Archive.": "アーカイブに移動しました。",
-  "Message deleted.": "メッセージを削除しました。"
+  "Message deleted.": "メッセージを削除しました。",
+  "Release PTT": "PTTを解除",
+  "Audio out and radio control can't be changed while transmitting.": "送信中はオーディオ出力と無線機制御を変更できません。",
+  "Set the radio's own transmit time-out timer (TOT, often 3–5 minutes) too: if the browser or computer stops part way, the page can't always release PTT.": "無線機自体の送信タイムアウトタイマー(TOT、多くは3〜5分)も設定してください。ブラウザーやコンピューターが途中で止まると、ページがPTTを解除できない場合があります。",
+  "PTT may still be on: {1}. Trying again; check the radio and put it in receive by hand if it is transmitting.": "PTTがまだオンの可能性があります: {1}。再試行中です。無線機を確認し、送信中なら手動で受信にしてください。",
+  "PTT released: the radio was told to receive.": "PTTを解除しました: 無線機を受信にしました。",
+  "PTT may still be on ({1}): release it before transmitting again.": "PTTがまだオンの可能性があります({1}): 再び送信する前に解除してください。",
+  "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "PTTオフに失敗しました: 無線機がまだ送信中の可能性があります。確認し、送信中なら手動で受信にしてください。",
+  "Radio is receiving": "無線機は受信中",
+  "Send PTT off again": "PTTオフを再送",
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "無線機のポートがなくなったため、PTTオフを送れません。無線機が送信していないことを確認してから、これを押してください。"
  }
 }

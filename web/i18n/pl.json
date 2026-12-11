@@ -1559,6 +1559,16 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "To dużo jak na radio: może zająć wiele minut nadawania, a niektóre bramki odrzucają duże wiadomości.",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "Włożono do Nadawczej. Wyjdzie przy Wyślij/Odbierz, gdy ta funkcja powstanie.",
   "Moved to the Archive.": "Przeniesiono do archiwum.",
-  "Message deleted.": "Wiadomość usunięta."
+  "Message deleted.": "Wiadomość usunięta.",
+  "Release PTT": "Zwolnij PTT",
+  "Audio out and radio control can't be changed while transmitting.": "Wyjścia audio i sterowania radiem nie można zmieniać podczas nadawania.",
+  "Set the radio's own transmit time-out timer (TOT, often 3–5 minutes) too: if the browser or computer stops part way, the page can't always release PTT.": "Ustaw też w radiu jego własny ogranicznik czasu nadawania (TOT, zwykle 3–5 minut): jeśli przeglądarka lub komputer zatrzyma się w trakcie, strona nie zawsze zdoła zwolnić PTT.",
+  "PTT may still be on: {1}. Trying again; check the radio and put it in receive by hand if it is transmitting.": "PTT może być nadal włączone: {1}. Ponawiam; sprawdź radio i przełącz je ręcznie na odbiór, jeśli nadaje.",
+  "PTT released: the radio was told to receive.": "PTT zwolnione: radio przełączono na odbiór.",
+  "PTT may still be on ({1}): release it before transmitting again.": "PTT może być nadal włączone ({1}): zwolnij je przed ponownym nadawaniem.",
+  "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "Nie udało się wyłączyć PTT: radio może nadal nadawać. Sprawdź je i w razie potrzeby przełącz ręcznie na odbiór.",
+  "Radio is receiving": "Radio jest na odbiorze",
+  "Send PTT off again": "Wyślij ponownie wyłączenie PTT",
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Port radia zniknął, więc nie można wysłać wyłączenia PTT. Sprawdź, czy radio nie nadaje, a potem naciśnij tutaj."
  }
 }
