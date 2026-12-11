@@ -18,16 +18,22 @@ concurrency:
   group: deploy-easypal-org
   cancel-in-progress: false
 
+# Every action is pinned to a commit (the comment names its release), and every installer to a version:
+# a moved tag or a new release can't change what builds and publishes the site. To update one, look up
+# the new release's commit with `gh api repos/<owner>/<repo>/git/ref/tags/<tag>` and change both.
 env:
   EMSDK_VERSION: 5.0.5
+  # The emsdk repository's commit for its 5.0.5 tag.
+  EMSDK_COMMIT: c9ef2c9d6000341d667a32a807ba47ca489d1e1b
   QT_VERSION: 6.12.1
+  AQTINSTALL_VERSION: 3.3.0
 
 jobs:
   test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       - name: Web tests
@@ -36,40 +42,43 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
       - name: Cache Emscripten
         id: emsdk-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/emsdk
-          key: emsdk-${{ env.EMSDK_VERSION }}-${{ runner.os }}
+          key: emsdk-${{ env.EMSDK_VERSION }}-${{ env.EMSDK_COMMIT }}-${{ runner.os }}
       - name: Install Emscripten
         if: steps.emsdk-cache.outputs.cache-hit != 'true'
         run: |
-          git clone --depth 1 https://github.com/emscripten-core/emsdk.git ~/emsdk
+          git init -q ~/emsdk
+          git -C ~/emsdk fetch -q --depth 1 https://github.com/emscripten-core/emsdk.git "$EMSDK_COMMIT"
+          git -C ~/emsdk checkout -q --detach FETCH_HEAD
+          [ "$(git -C ~/emsdk rev-parse HEAD)" = "$EMSDK_COMMIT" ]
           ~/emsdk/emsdk install "$EMSDK_VERSION"
           ~/emsdk/emsdk activate "$EMSDK_VERSION"
 
       - name: Cache Qt
         id: qt-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/Qt
           key: qt-${{ env.QT_VERSION }}-wasm_singlethread-gcc_64-${{ runner.os }}
       - name: Install Qt (wasm, plus the host Qt its tools need)
         if: steps.qt-cache.outputs.cache-hit != 'true'
         run: |
-          pipx install aqtinstall
+          pipx install "aqtinstall==$AQTINSTALL_VERSION"
           aqt install-qt all_os wasm "$QT_VERSION" wasm_singlethread -O ~/Qt
           aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O ~/Qt
 
       - name: Cache FFTW and OpenJPEG (wasm)
         id: deps-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             modem/wasm/deps/fftw
@@ -110,7 +119,7 @@ jobs:
         # (as in the test job above); here they all run.
         run: for t in web/test/*.test.mjs; do echo "== $t"; node "$t"; done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: hamdrm-wasm
           path: |
@@ -127,8 +136,8 @@ jobs:
       name: easypal.org
       url: https://easypal.org/app/
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: hamdrm-wasm
           path: wasm-build
