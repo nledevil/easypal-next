@@ -1568,6 +1568,16 @@
   "Skipped the {1} transmission: no band hop was made for it.": "Émission de {1} sautée : aucun changement de bande n’a été fait pour elle.",
   "Skipped the {1} transmission: the hop to {2} failed.": "Émission de {1} sautée : le passage sur {2} a échoué.",
   "Skipped the {1} transmission: the radio's frequency isn't known, and the slot is on {2}.": "Émission de {1} sautée : la fréquence du poste est inconnue, et le créneau est sur {2}.",
-  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "Émission de {1} sautée : le poste est sur {2}, et non sur {3}."
+  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "Émission de {1} sautée : le poste est sur {2}, et non sur {3}.",
+  "Release PTT": "Relâcher le PTT",
+  "Audio out and radio control can't be changed while transmitting.": "La sortie audio et la commande du poste ne peuvent pas être modifiées pendant l'émission.",
+  "Set the radio's own transmit time-out timer (TOT, often 3–5 minutes) too: if the browser or computer stops part way, the page can't always release PTT.": "Réglez aussi la minuterie d'émission du poste (TOT, souvent 3 à 5 minutes) : si le navigateur ou l'ordinateur s'arrête en cours, la page ne peut pas toujours relâcher le PTT.",
+  "PTT may still be on: {1}. Trying again; check the radio and put it in receive by hand if it is transmitting.": "Le PTT est peut-être encore actif : {1}. Nouvel essai ; vérifiez le poste et passez-le en réception à la main s'il émet.",
+  "PTT released: the radio was told to receive.": "PTT relâché : le poste a été mis en réception.",
+  "PTT may still be on ({1}): release it before transmitting again.": "Le PTT est peut-être encore actif ({1}) : relâchez-le avant d'émettre à nouveau.",
+  "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "Échec du relâchement du PTT : le poste émet peut-être encore. Vérifiez-le et passez-le en réception à la main si c'est le cas.",
+  "Radio is receiving": "Le poste est en réception",
+  "Send PTT off again": "Renvoyer l'arrêt du PTT",
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Le port du poste a disparu, l'arrêt du PTT ne peut donc pas être envoyé. Vérifiez que le poste n'émet pas, puis appuyez ici."
  }
 }

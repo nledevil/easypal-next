@@ -35,13 +35,32 @@ export function audioContext() {
   return ctx;
 }
 
-async function applyOutputDevice() {
-  if (!ctx || typeof ctx.setSinkId !== 'function') return;
-  try {
-    await ctx.setSinkId(settings.outputDevice || '');
-  } catch (err) {
-    setTxStatus(`Audio out: ${err.message}`, 'bad');
-  }
+// The output device is set asynchronously; outputReady() waits for it, so the radio is never keyed
+// while the audio still goes to the default output (issue #24, C5). sinkError: why the device the
+// user chose could not be used, or null.
+let sinkReady = Promise.resolve();
+let sinkError = null;
+function applyOutputDevice() {
+  if (!ctx || typeof ctx.setSinkId !== 'function') return sinkReady;
+  const want = settings.outputDevice || '';
+  const p = sinkReady = ctx.setSinkId(want).then(
+    () => { if (sinkReady === p) sinkError = null; },
+    (err) => {
+      if (sinkReady !== p) return;
+      sinkError = want ? err : null;   // the default output failing is left to the browser
+      setTxStatus(`Audio out: ${err.message}`, 'bad');
+    });
+  return p;
+}
+
+// Resolves once the audio goes to the output chosen in Station setup. Throws if a device was
+// chosen and can't be used (unplugged, or refused): the transmitter then doesn't key the radio.
+export async function outputReady() {
+  audioContext();
+  let p;
+  do { p = sinkReady; await p; } while (p !== sinkReady);   // a newer choice made meanwhile
+  if (sinkError) await applyOutputDevice();   // plugged back in since?
+  if (sinkError) throw new Error(`The audio out chosen in Station setup can't be used (${sinkError.message}), so the radio was not keyed. Plug it in or choose another.`);
 }
 
 export function pcmToFloat(pcm) {

@@ -1568,6 +1568,16 @@
   "Skipped the {1} transmission: no band hop was made for it.": "已跳过 {1} 的发射：没有为它切换波段。",
   "Skipped the {1} transmission: the hop to {2} failed.": "已跳过 {1} 的发射：切换到 {2} 失败。",
   "Skipped the {1} transmission: the radio's frequency isn't known, and the slot is on {2}.": "已跳过 {1} 的发射：电台频率未知，而该时隙在 {2}。",
-  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "已跳过 {1} 的发射：电台在 {2}，而不是 {3}。"
+  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "已跳过 {1} 的发射：电台在 {2}，而不是 {3}。",
+  "Release PTT": "释放 PTT",
+  "Audio out and radio control can't be changed while transmitting.": "发射期间不能更改音频输出和电台控制。",
+  "Set the radio's own transmit time-out timer (TOT, often 3–5 minutes) too: if the browser or computer stops part way, the page can't always release PTT.": "请同时设置电台自身的发射超时定时器(TOT,通常 3–5 分钟):如果浏览器或电脑中途停止,页面不一定能释放 PTT。",
+  "PTT may still be on: {1}. Trying again; check the radio and put it in receive by hand if it is transmitting.": "PTT 可能仍处于开启状态:{1}。正在重试;请检查电台,如仍在发射,请手动切换到接收。",
+  "PTT released: the radio was told to receive.": "PTT 已释放:电台已切换到接收。",
+  "PTT may still be on ({1}): release it before transmitting again.": "PTT 可能仍处于开启状态({1}):请先释放再发射。",
+  "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "关闭 PTT 失败:电台可能仍在发射。请检查,如是请手动切换到接收。",
+  "Radio is receiving": "电台正在接收",
+  "Send PTT off again": "再次发送 PTT 关闭",
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "电台的端口已断开,无法发送 PTT 关闭。请确认电台没有在发射,然后按此按钮。"
  }
 }

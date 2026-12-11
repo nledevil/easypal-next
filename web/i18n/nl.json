@@ -1568,6 +1568,16 @@
   "Skipped the {1} transmission: no band hop was made for it.": "Uitzending van {1} overgeslagen: er is geen bandwissel voor gemaakt.",
   "Skipped the {1} transmission: the hop to {2} failed.": "Uitzending van {1} overgeslagen: de wissel naar {2} is mislukt.",
   "Skipped the {1} transmission: the radio's frequency isn't known, and the slot is on {2}.": "Uitzending van {1} overgeslagen: de frequentie van de radio is onbekend en het slot is op {2}.",
-  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "Uitzending van {1} overgeslagen: de radio staat op {2}, niet op {3}."
+  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "Uitzending van {1} overgeslagen: de radio staat op {2}, niet op {3}.",
+  "Release PTT": "PTT loslaten",
+  "Audio out and radio control can't be changed while transmitting.": "Audio-uitgang en radiobediening kunnen tijdens het zenden niet worden gewijzigd.",
+  "Set the radio's own transmit time-out timer (TOT, often 3–5 minutes) too: if the browser or computer stops part way, the page can't always release PTT.": "Stel ook de zendtijdbegrenzer van de radio zelf in (TOT, vaak 3–5 minuten): als de browser of computer halverwege stopt, kan de pagina PTT niet altijd loslaten.",
+  "PTT may still be on: {1}. Trying again; check the radio and put it in receive by hand if it is transmitting.": "PTT staat mogelijk nog aan: {1}. Nieuwe poging; controleer de radio en zet hem met de hand op ontvangst als hij zendt.",
+  "PTT released: the radio was told to receive.": "PTT losgelaten: de radio is op ontvangst gezet.",
+  "PTT may still be on ({1}): release it before transmitting again.": "PTT staat mogelijk nog aan ({1}): laat hem los voordat u weer zendt.",
+  "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "PTT uit mislukt: de radio zendt mogelijk nog. Controleer hem en zet hem zo nodig met de hand op ontvangst.",
+  "Radio is receiving": "Radio staat op ontvangst",
+  "Send PTT off again": "PTT uit opnieuw sturen",
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "De poort van de radio is weg, dus PTT uit kan niet worden gestuurd. Controleer dat de radio niet zendt en druk dan hierop."
  }
 }

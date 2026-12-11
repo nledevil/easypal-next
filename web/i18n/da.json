@@ -1568,6 +1568,16 @@
   "Skipped the {1} transmission: no band hop was made for it.": "Udsendelsen kl. {1} sprunget over: der blev ikke skiftet bånd til den.",
   "Skipped the {1} transmission: the hop to {2} failed.": "Udsendelsen kl. {1} sprunget over: skiftet til {2} mislykkedes.",
   "Skipped the {1} transmission: the radio's frequency isn't known, and the slot is on {2}.": "Udsendelsen kl. {1} sprunget over: radioens frekvens kendes ikke, og perioden er på {2}.",
-  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "Udsendelsen kl. {1} sprunget over: radioen er på {2}, ikke {3}."
+  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "Udsendelsen kl. {1} sprunget over: radioen er på {2}, ikke {3}.",
+  "Release PTT": "Slip PTT",
+  "Audio out and radio control can't be changed while transmitting.": "Lydudgang og radiostyring kan ikke ændres under sending.",
+  "Set the radio's own transmit time-out timer (TOT, often 3–5 minutes) too: if the browser or computer stops part way, the page can't always release PTT.": "Indstil også radioens egen sendetidsbegrænsning (TOT, ofte 3–5 minutter): hvis browseren eller computeren stopper undervejs, kan siden ikke altid slippe PTT.",
+  "PTT may still be on: {1}. Trying again; check the radio and put it in receive by hand if it is transmitting.": "PTT er måske stadig til: {1}. Prøver igen; tjek radioen og sæt den på modtagelse i hånden, hvis den sender.",
+  "PTT released: the radio was told to receive.": "PTT sluppet: radioen er sat på modtagelse.",
+  "PTT may still be on ({1}): release it before transmitting again.": "PTT er måske stadig til ({1}): slip den, før du sender igen.",
+  "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "PTT fra mislykkedes: radioen sender måske stadig. Tjek den, og sæt den på modtagelse i hånden, hvis den gør.",
+  "Radio is receiving": "Radioen modtager",
+  "Send PTT off again": "Send PTT fra igen",
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Radioens port er væk, så PTT fra kan ikke sendes. Tjek at radioen ikke sender, og tryk så her."
  }
 }

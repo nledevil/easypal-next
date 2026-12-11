@@ -1568,6 +1568,16 @@
   "Skipped the {1} transmission: no band hop was made for it.": "Transmisión de las {1} omitida: no se hizo el cambio de banda para ella.",
   "Skipped the {1} transmission: the hop to {2} failed.": "Transmisión de las {1} omitida: falló el cambio a {2}.",
   "Skipped the {1} transmission: the radio's frequency isn't known, and the slot is on {2}.": "Transmisión de las {1} omitida: no se conoce la frecuencia de la radio y el intervalo es en {2}.",
-  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "Transmisión de las {1} omitida: la radio está en {2}, no en {3}."
+  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "Transmisión de las {1} omitida: la radio está en {2}, no en {3}.",
+  "Release PTT": "Soltar PTT",
+  "Audio out and radio control can't be changed while transmitting.": "La salida de audio y el control de la radio no se pueden cambiar mientras se transmite.",
+  "Set the radio's own transmit time-out timer (TOT, often 3–5 minutes) too: if the browser or computer stops part way, the page can't always release PTT.": "Configure también el temporizador de transmisión de la propia radio (TOT, a menudo 3–5 minutos): si el navegador o el ordenador se detiene a mitad, la página no siempre puede soltar el PTT.",
+  "PTT may still be on: {1}. Trying again; check the radio and put it in receive by hand if it is transmitting.": "Puede que el PTT siga activo: {1}. Reintentando; revise la radio y póngala en recepción a mano si está transmitiendo.",
+  "PTT released: the radio was told to receive.": "PTT soltado: la radio pasó a recepción.",
+  "PTT may still be on ({1}): release it before transmitting again.": "Puede que el PTT siga activo ({1}): suéltelo antes de volver a transmitir.",
+  "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "No se pudo soltar el PTT: puede que la radio siga transmitiendo. Revísela y póngala en recepción a mano si es así.",
+  "Radio is receiving": "La radio está en recepción",
+  "Send PTT off again": "Enviar de nuevo PTT desactivado",
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "El puerto de la radio ha desaparecido, así que no se puede enviar el PTT desactivado. Compruebe que la radio no transmite y pulse aquí."
  }
 }

@@ -2,9 +2,9 @@
 // with the CW ID and waterfall text around it, and logs what went out. Tune, CW ID and waterfall
 // text are sent from here too. Modes hand it their audio with sendAudio().
 import { settings, onSettingsChange } from './settings.js';
-import { setPtt, currentFrequency } from './ptt.js';
+import { setPtt, releasePtt, isKeyed, pttStuck, canRelease, forgetStuckPtt, onPttChange, currentFrequency } from './ptt.js';
 import { tonePcm, morsePcm, joinPcm, waterfallTextPcm as textInWaterfallPcm } from './ops.js';
-import { SAMPLE_RATE, audioContext, pcmToFloat, ensureAnalyser, channel, setOnAir, isListening } from './audio.js';
+import { SAMPLE_RATE, audioContext, outputReady, pcmToFloat, ensureAnalyser, channel, setOnAir, isListening } from './audio.js';
 import { log } from './log.js';
 import { $, setTxStatus, setTxStatusTarget, txStatusElement, openSetup, fmtTime, sleep, quietStatus } from './ui.js';
 
@@ -13,7 +13,16 @@ export function setTransmitMode(m) { mode = m; setTxStatusTarget(m.txStatusId); 
 
 let txRun = null;           // { source, stop() } while transmitting
 export const transmitting = () => !!txRun;
-export const stopTransmitting = () => txRun?.stop();
+// Stop: ends the transmission, and starts unkeying at once (not after the transmitter's own steps).
+// With nothing transmitting but the radio still keyed (a failed release), it tries PTT off again.
+export function stopTransmitting() {
+  if (txRun) return txRun.stop();
+  if (isKeyed()) releasePtt().catch(() => {});
+}
+// How long a mode's more() may take to hand over the next audio before the transmission is ended
+// as failed (a modem worker that hung or died): PTT is released rather than held for ever.
+export const txLimits = { moreMs: 20000 };
+const STOPPED = Symbol('stopped');
 
 // Called when a transmission starts or ends, so modes can enable and disable their buttons.
 // Buttons with class "needs-tx" are disabled during a transmission here.
@@ -31,10 +40,42 @@ export function onPictureSent(fn) { pictureListeners.add(fn); }
 
 export function setTxState(on) {
   setOnAir(on);
-  $('tx-state').textContent = on ? 'TX' : 'RX';
-  $('tx-state').className = 'pill' + (on ? ' bad' : '');
+  showTxPill(on);
   mode?.txActive(on);
 }
+
+// The header's TX/RX pill. While a PTT off failed it says so loudly instead of RX, with a button to
+// try again (or, when the radio's port is gone, to say the radio was checked by hand).
+function showTxPill(on = !!txRun) {
+  const pill = $('tx-state'), stuck = pttStuck(), button = $('ptt-release');
+  if (stuck) {
+    pill.textContent = 'PTT ON?';
+    pill.className = 'pill bad stuck';
+    pill.title = 'PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.';
+  } else {
+    pill.textContent = on ? 'TX' : 'RX';
+    pill.className = 'pill' + (on ? ' bad' : '');
+    pill.removeAttribute('title');
+  }
+  button.hidden = !stuck;
+  button.textContent = !stuck || canRelease() ? 'Release PTT' : 'Radio is receiving';
+  button.title = !stuck || canRelease() ? 'Send PTT off again' : 'The radio\'s port is gone, so PTT off can\'t be sent. Check the radio is not transmitting, then press this.';
+}
+
+let wasStuck = null;
+onPttChange(({ stuck }) => {
+  if (stuck && stuck.message !== wasStuck?.message) {
+    setTxStatus(`PTT may still be on: ${stuck.message}. Trying again; check the radio and put it in receive by hand if it is transmitting.`, 'bad');
+  } else if (!stuck && wasStuck) {
+    setTxStatus('PTT released: the radio was told to receive.', 'ok');
+  }
+  wasStuck = stuck;
+  showTxPill();
+});
+$('ptt-release').onclick = () => {
+  if (canRelease()) releasePtt().catch(() => {});
+  else forgetStuckPtt();
+};
 
 // Waiting for a clear channel, shown alike in every mode: the header's TX pill says "Wait" (with
 // what is heard in its tooltip), the transmitter's status line (the mode's txStatusId) says what is
@@ -90,6 +131,10 @@ async function waitForClearChannel(run) {
 // Returns true if it went out in full.
 export async function sendAudio(item) {
   if (txRun) return false;
+  if (pttStuck()) {
+    setTxStatus(`PTT may still be on (${pttStuck().message}): release it before transmitting again.`, 'bad');
+    return false;
+  }
   if (!settings.callsign) {
     setTxStatus('Set your callsign in Station setup before transmitting.', 'bad');
     openSetup('callsign');
@@ -99,7 +144,18 @@ export async function sendAudio(item) {
   await ac.resume();
   let completed = false;
   let tick = null;   // the status line's countdown
-  const run = { sources: [], stopped: false, stop: () => { run.stopped = true; for (const src of run.sources) src.stop(); } };
+  let onStop;
+  const stopped = new Promise((r) => { onStop = r; });
+  const run = {
+    sources: [], stopped: false,
+    stop: () => {
+      if (run.stopped) return;
+      run.stopped = true;
+      for (const src of run.sources) { try { src.stop(); } catch { /* not started */ } }
+      onStop(STOPPED);
+      releasePtt().catch(() => {});   // unkey now; the finally below waits for the same release
+    },
+  };
   txRun = run;
   txChanged();
   if (!item.noId && !item.more && (settings.cwId || settings.wfId)) {
@@ -112,6 +168,9 @@ export async function sendAudio(item) {
   }
   try {
     if (!item.noWait && !(await waitForClearChannel(run))) throw Object.assign(new Error('Stopped.'), { quiet: true });
+    // The audio must go to the radio's interface before the radio is keyed (issue #24, C5).
+    await Promise.race([outputReady(), stopped]);
+    if (run.stopped) throw Object.assign(new Error('Stopped.'), { quiet: true });
     setTxState(true);
     await setPtt(true);
     setTxStatus('PTT on…');
@@ -149,8 +208,13 @@ export async function sendAudio(item) {
       if (item.more) {
         while (!run.stopped) {
           if (endAt - ac.currentTime < 1) {
-            const next = await item.more();
-            if (!next) break;
+            // Stop, or a worker that never answers, must not leave PTT held (issue #24, C3).
+            let timer;
+            const late = new Promise((_, reject) => {
+              timer = setTimeout(() => reject(new Error('The modem stopped answering: transmission ended.')), txLimits.moreMs);
+            });
+            const next = await Promise.race([item.more(), stopped, late]).finally(() => clearTimeout(timer));
+            if (next === STOPPED || !next) break;
             if (next.length && !run.stopped) { play(next); seconds += next.length / SAMPLE_RATE; }
           }
           await sleep(100);
@@ -184,7 +248,9 @@ export async function sendAudio(item) {
   } finally {
     clearInterval(tick);
     quietStatus(txStatusElement(), false);
-    try { await setPtt(false); } catch (err) { setTxStatus(`Could not release PTT: ${err.message}`, 'bad'); }
+    // A failed release leaves the header saying PTT may still be on, not RX, and the status line
+    // says so (onPttChange above); ptt.js keeps trying.
+    try { await setPtt(false); } catch { /* shown by onPttChange */ }
     setTxState(false);
     txRun = null;
     txChanged();

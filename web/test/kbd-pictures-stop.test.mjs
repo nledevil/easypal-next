@@ -142,12 +142,13 @@ async function send({ stopAfter = null, slowPull = 0, avatar = false } = {}) {
   audio.playedAfterStop = 0;
   audio.stopAt = null;
   const pulls = { n: 0, afterStop: 0 };
-  const pull = async () => {
+  let inflight = Promise.resolve();
+  const pull = () => (inflight = (async () => {
     pulls.n++;
     if (slowPull) await sleep(slowPull);
     if (audio.stopAt != null) pulls.afterStop++;
     return over.pull();
-  };
+  })());
   const first = await pull();
   let ended = false;
   const more = async () => {
@@ -165,8 +166,12 @@ async function send({ stopAfter = null, slowPull = 0, avatar = false } = {}) {
     stopTransmitting();
   }
   const ok = await going;
+  const stopToEnd = audio.stopAt != null ? performance.now() - audio.stopAt : null;
+  // Stop doesn't wait for a piece being made (issue #24, C3); the modem finishes it before the
+  // next over, as the worker does its messages in order.
+  await inflight;
   over.end();
-  return { ok, ms: performance.now() - t0, pulls, over };
+  return { ok, ms: performance.now() - t0, pulls, over, stopToEnd };
 }
 
 console.log('Stop part way through a picture over');
@@ -193,6 +198,7 @@ console.log('Stop while the next piece is being asked for');
   const r = await send({ stopAfter: 22, slowPull: 2000 });
   check(r.ok === false && statusLog.at(-1)?.[1] === 'Stopped.', `stopped: "${statusLog.at(-1)?.[1]}"`);
   check(r.pulls.afterStop === 1 && audio.playedAfterStop === 0, `the piece that came after Stop (${r.pulls.afterStop}) was not played`);
+  check(r.stopToEnd < 500, `Stop did not wait for the piece being made (${Math.round(r.stopToEnd)} ms, the worker took 2000)`);
   const count = statusLog.length;
   await sleep(1200);
   check(statusLog.length === count, 'no countdown after Stop');
