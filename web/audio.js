@@ -344,8 +344,8 @@ export async function startListening() {
     stream = await open(deviceId);
   } catch (err) {
     // A saved input that isn't plugged in now: fall back to the default one, and say so.
-    if (!deviceId || !['OverconstrainedError', 'NotFoundError'].includes(err.name)) throw new Error(micError(err));
-    stream = await open('').catch((e) => { throw new Error(micError(e)); });
+    if (!deviceId || !['OverconstrainedError', 'NotFoundError'].includes(err.name)) throw new Error(micError(err), { cause: err });
+    stream = await open('').catch((e) => { throw new Error(micError(e), { cause: e }); });
     fellBack = true;
   }
   await ac.audioWorklet.addModule(new URL('./capture-worklet.js', import.meta.url));

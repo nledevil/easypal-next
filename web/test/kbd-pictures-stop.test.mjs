@@ -58,6 +58,7 @@ class El {
   get previousElementSibling() { return null; }
 }
 const els = new Map();
+/* global document -- the fake one set here */
 globalThis.document = {
   getElementById: (id) => els.get(id) || els.set(id, new El(id)).get(id),
   createElement: () => new El(''),

@@ -6,7 +6,7 @@ import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { actions, handleHybrid, WEB_PREFIX as RELAY_PREFIX, TX1_NAME as RELAY_TX1 } from '../hybrid-relay.mjs';
-import { pickPictures, webFileName, buildIndex, escapeHtml, WEB_PREFIX, PICTURE_BUDGET, RELAY_LIMIT, base64Length, fitsRelay, scaledSize, fitLadder, fitPicture, pictureSize,
+import { pickPictures, webFileName, escapeHtml, WEB_PREFIX, PICTURE_BUDGET, RELAY_LIMIT, base64Length, fitsRelay, scaledSize, fitLadder, fitPicture, pictureSize,
   publishWebPage, thumbName, tagText, TX1_NAME, addToUploadList, UPLOAD_LIST_MAX } from '../webpage-core.js';
 import { bundleRelay } from '../../scripts/bundle-relay.mjs';
 import { startFtpServer } from './ftp-server.mjs';

@@ -319,8 +319,7 @@ console.log('Pat\'s gzip rules against scripted peers');
   const p = settle(runSession({ conn: L.a, mycall: 'K1ABC', targetcall: 'N0XYZ', locator: 'FN31PR', gzip: false }));
   const s = scripted(L.b);
   await s.send('[PAT-0.16.0-B2FHMG$]\rN0XYZ >\r');
-  let line;
-  while ((line = await s.line()) !== 'FF') { /* handshake */ }
+  while ((await s.line()) !== 'FF') { /* handshake */ }
   const pl = 'FD EM GZRULEMSG002 100 80 0';
   await s.send(`${pl}\rF> ${proposalChecksum([pl]).toString(16).toUpperCase().padStart(2, '0')}\r`);
   check((await s.line()) === 'FS =', 'an FD to an LZHUF-only station is deferred (FS =)');

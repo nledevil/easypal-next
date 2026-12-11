@@ -82,7 +82,7 @@ async function releaseBeforeChange() {
   try {
     await releasePtt();
   } catch (err) {
-    throw new Error(`PTT may still be on (${err.message}), so the radio connection was not changed.`);
+    throw new Error(`PTT may still be on (${err.message}), so the radio connection was not changed.`, { cause: err });
   }
 }
 
