@@ -1559,6 +1559,15 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "Dat is groot voor de radio: het kan vele minuten zendtijd kosten, en sommige gateways weigeren grote berichten.",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "In Uit gezet. Het gaat weg bij een Verzenden/Ontvangen, zodra dat gebouwd is.",
   "Moved to the Archive.": "Naar het archief verplaatst.",
-  "Message deleted.": "Bericht verwijderd."
+  "Message deleted.": "Bericht verwijderd.",
+  "It will be sent as shown.": "Het wordt verzonden zoals getoond.",
+  "Send as shown": "Verzend zoals getoond",
+  "Transmit this message even though the other station will decode the text shown, not what is typed": "Dit bericht zenden, ook al decodeert het andere station de getoonde tekst en niet de getypte",
+  "Not sent: {1} would send \"{2}\", not \"{3}\". Press \"Send as shown\" to send it anyway.": "Niet verzonden: {1} zou \"{2}\" zenden, niet \"{3}\". Druk op \"Verzend zoals getoond\" om het toch te zenden.",
+  "Not sent: {1} can't send \"{2}\".": "Niet verzonden: {1} kan \"{2}\" niet zenden.",
+  "Skipped the {1} transmission: no band hop was made for it.": "Uitzending van {1} overgeslagen: er is geen bandwissel voor gemaakt.",
+  "Skipped the {1} transmission: the hop to {2} failed.": "Uitzending van {1} overgeslagen: de wissel naar {2} is mislukt.",
+  "Skipped the {1} transmission: the radio's frequency isn't known, and the slot is on {2}.": "Uitzending van {1} overgeslagen: de frequentie van de radio is onbekend en het slot is op {2}.",
+  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "Uitzending van {1} overgeslagen: de radio staat op {2}, niet op {3}."
  }
 }

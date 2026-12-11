@@ -143,3 +143,16 @@ export class BandHopper {
     return { dial: this.perm.shift(), coordinated: false };
   }
 }
+
+// ---------------------------------------------------------------- keying after a hop
+// Whether a hopping beacon may key up for slot: only on the band hopped to. hopped is the last
+// hop made, {slot, dial, failed} (failed: the radio couldn't be tuned, or went elsewhere); dialNow
+// the dial as the radio reports it right before keying. Returns '' to transmit, or why not:
+// 'no-hop' (none made for this slot), 'failed', or 'dial' (the radio isn't on the slot's band,
+// as when the hop is still under way, or the band was set by hand and isn't yet).
+export function hopGate(hopped, slot, dialNow) {
+  if (!hopped || hopped.slot !== slot) return 'no-hop';
+  if (hopped.failed) return 'failed';
+  if (dialNow !== hopped.dial) return 'dial';
+  return '';
+}

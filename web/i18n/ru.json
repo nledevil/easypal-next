@@ -1559,6 +1559,15 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "Это много для радио: передача может занять много минут, а некоторые шлюзы отклоняют большие сообщения.",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "Положено в Исходящие. Уйдёт при «Отправить/Получить», когда это будет сделано.",
   "Moved to the Archive.": "Перемещено в архив.",
-  "Message deleted.": "Сообщение удалено."
+  "Message deleted.": "Сообщение удалено.",
+  "It will be sent as shown.": "Будет отправлено так, как показано.",
+  "Send as shown": "Отправить как показано",
+  "Transmit this message even though the other station will decode the text shown, not what is typed": "Передать это сообщение, хотя корреспондент декодирует показанный текст, а не набранный",
+  "Not sent: {1} would send \"{2}\", not \"{3}\". Press \"Send as shown\" to send it anyway.": "Не отправлено: {1} передаст «{2}», а не «{3}». Нажмите «Отправить как показано», чтобы всё равно отправить.",
+  "Not sent: {1} can't send \"{2}\".": "Не отправлено: {1} не может передать «{2}».",
+  "Skipped the {1} transmission: no band hop was made for it.": "Передача в {1} пропущена: смена диапазона для неё не выполнена.",
+  "Skipped the {1} transmission: the hop to {2} failed.": "Передача в {1} пропущена: переход на {2} не удался.",
+  "Skipped the {1} transmission: the radio's frequency isn't known, and the slot is on {2}.": "Передача в {1} пропущена: частота трансивера неизвестна, а слот на {2}.",
+  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "Передача в {1} пропущена: трансивер на {2}, а не на {3}."
  }
 }

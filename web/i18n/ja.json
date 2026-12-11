@@ -1559,6 +1559,15 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "無線には大きすぎます:送信に何分もかかることがあり、大きなメッセージを拒否するゲートウェイもあります。",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "送信トレイに入れました。送受信が作られたら、そのときに送られます。",
   "Moved to the Archive.": "アーカイブに移動しました。",
-  "Message deleted.": "メッセージを削除しました。"
+  "Message deleted.": "メッセージを削除しました。",
+  "It will be sent as shown.": "表示どおりに送信されます。",
+  "Send as shown": "表示どおり送信",
+  "Transmit this message even though the other station will decode the text shown, not what is typed": "相手局には入力した文ではなく表示された文がデコードされますが、このメッセージを送信します",
+  "Not sent: {1} would send \"{2}\", not \"{3}\". Press \"Send as shown\" to send it anyway.": "送信していません：{1}では「{3}」ではなく「{2}」が送られます。それでも送るには「表示どおり送信」を押してください。",
+  "Not sent: {1} can't send \"{2}\".": "送信していません：{1}では「{2}」を送れません。",
+  "Skipped the {1} transmission: no band hop was made for it.": "{1}の送信をスキップしました：バンド切替が行われていません。",
+  "Skipped the {1} transmission: the hop to {2} failed.": "{1}の送信をスキップしました：{2}への切替に失敗しました。",
+  "Skipped the {1} transmission: the radio's frequency isn't known, and the slot is on {2}.": "{1}の送信をスキップしました：無線機の周波数が不明で、このスロットは{2}です。",
+  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "{1}の送信をスキップしました：無線機は{3}ではなく{2}にあります。"
  }
 }

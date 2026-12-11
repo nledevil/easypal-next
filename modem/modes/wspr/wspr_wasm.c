@@ -18,8 +18,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <math.h>
 #include <emscripten/emscripten.h>
 #include "wsprsim_utils.h"
+#include "wsprd_utils.h"
+#include "fano.h"
+#include "nhash.h"
 
 int wsprd_main(int argc, char *argv[]);
 extern int optind;
@@ -45,9 +49,58 @@ EMSCRIPTEN_KEEPALIVE int wspr_run(const char *dir, const char *path, const char 
     return rc;
 }
 
+/* Whether two messages are the same words ("K1ABC FN42  7" and "K1ABC FN42 7" are). */
+static int same_words(const char *a, const char *b)
+{
+    for (;;) {
+        while (*a == ' ') a++;
+        while (*b == ' ') b++;
+        if (!*a || !*b) return !*a && !*b;
+        while (*a && *a != ' ' && *a == *b) { a++; b++; }
+        if ((*a && *a != ' ') || (*b && *b != ' ')) return 0;
+    }
+}
+
+/* What a receiver gets from the symbols: they are taken back through wsprd's own deinterleaver,
+ * Fano decoder (with wsprd's metric table and settings) and unpacker, into call_loc_pow (23
+ * bytes). The call the message carries is put in the hash table first, so a type 3 message
+ * unpacks to "<call>" if its hash is that call's. Returns 1 if it unpacks. */
+static int wspr_self_decode(const char *message, const unsigned char *symbols, char *call_loc_pow)
+{
+#include "metric_tables.c"
+    int mettab[2][256];
+    for (int i = 0; i < 256; i++) {
+        mettab[0][i] = round(10 * (metric_tables[2][i] - 0.45));
+        mettab[1][i] = round(10 * (metric_tables[2][255 - i] - 0.45));
+    }
+    unsigned char sym[162], decdata[11];
+    for (int i = 0; i < 162; i++) sym[i] = 255 * (symbols[i] >> 1);   /* symbol = 2 x data bit + sync bit */
+    deinterleave(sym);
+    memset(decdata, 0, sizeof decdata);
+    unsigned int metric, cycles, maxnp;
+    if (fano(&metric, &cycles, &maxnp, decdata, sym, 81, mettab, 60, 10000)) return 0;
+    signed char packed[11];
+    for (int i = 0; i < 11; i++) packed[i] = (signed char)decdata[i];
+    char *hashtab = calloc(32768 * 13, 1), *loctab = calloc(32768 * 5, 1);
+    char call[23], callsign[13];
+    memset(call, 0, sizeof call);
+    const char *c = message + (message[0] == '<');
+    for (int i = 0; c[i] && c[i] != '>' && c[i] != ' ' && i < 12; i++) call[i] = c[i];
+    strcpy(hashtab + nhash(call, strlen(call), (uint32_t)146) * 13, call);
+    memset(call_loc_pow, 0, 23);
+    memset(callsign, 0, sizeof callsign);
+    int noprint = unpk_(packed, hashtab, loctab, call_loc_pow, callsign);
+    free(hashtab);
+    free(loctab);
+    return !noprint;
+}
+
 /* The 162 channel symbols (0-3) of a message such as "K1ABC FN42 37", "PJ4/K1ABC 37" or
- * "<K1ABC> FN42AB 37", into out. Returns 1, or 0 if wsprsim can't encode it. The hash tables
- * are only for the self-check wsprsim does by decoding its own message. */
+ * "<K1ABC> FN42AB 37", into out. Returns 1, or 0 if wsprsim can't encode it, or if the symbols
+ * don't decode to that very message: wsprsim packs whatever it is given, and a call it can't
+ * carry (PJ4/K1ABC/P, K1ABC/AB) would go out as some other call, or as nothing that decodes.
+ * The decoded text (or "" when nothing decodes) is left in wspr_sent for wspr_encode_check. */
+static char wspr_sent[23];
 EMSCRIPTEN_KEEPALIVE int wspr_encode(const char *message, unsigned char *out)
 {
     static char *hashtab = NULL, *loctab = NULL;
@@ -57,6 +110,12 @@ EMSCRIPTEN_KEEPALIVE int wspr_encode(const char *message, unsigned char *out)
     }
     char msg[23];
     memset(msg, 0, sizeof msg);
+    memset(wspr_sent, 0, sizeof wspr_sent);
     strncpy(msg, message, 22);
-    return get_wspr_channel_symbols(msg, hashtab, loctab, out);
+    if (!get_wspr_channel_symbols(msg, hashtab, loctab, out)) return 0;
+    if (!wspr_self_decode(message, out, wspr_sent)) { wspr_sent[0] = 0; return 0; }
+    return same_words(wspr_sent, message);
 }
+
+/* What the last wspr_encode's symbols decode to ("" if nothing). */
+EMSCRIPTEN_KEEPALIVE const char *wspr_encode_check(void) { return wspr_sent; }

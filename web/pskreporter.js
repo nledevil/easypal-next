@@ -177,10 +177,12 @@ const plainCall = (c) => {
 
 // FT8/FT4 decodes ({snr, freq (audio Hz), msg, ap}) of one period as spots: the sender of a CQ or a
 // standard message, with its grid when the message carries one. Not: free text, hashed calls
-// (<...>), a priori decodes (more often wrong), ourselves.
+// (<...>), a priori decodes (more often wrong), ourselves. Only FT8 and FT4: the setting the user
+// turned on says so (JT65 and JT9 share the decode handler, but nothing of theirs is reported).
+export const FT8_SPOT_MODES = ['FT8', 'FT4'];
 export function spotsFromFt8(list, { mode, dialHz, timeMs, me = '' }) {
   const out = [];
-  if (!(dialHz > 0)) return out;
+  if (!(dialHz > 0) || !FT8_SPOT_MODES.includes(mode)) return out;
   for (const d of list) {
     if (d.ap) continue;
     const m = parse(d.msg || '');

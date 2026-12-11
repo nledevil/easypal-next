@@ -14,6 +14,9 @@
 //       '' in a type 2 message) and dbm.
 //   m.encode(message)  -> Uint8Array(162) of channel symbols 0-3, or null if it can't be sent.
 //       "K1ABC FN42 37" (type 1), "PJ4/K1ABC 37" (type 2), "<K1ABC> FN42AB 37" (type 3).
+//       The symbols are decoded again by wsprd's own decoder before they are returned: a message
+//       that wouldn't arrive as it was given (a call type 2 can't carry) gives null.
+//   m.encodedAs()      -> what the last encode()'s symbols decode to ('' if nothing): why it refused.
 
 const WSPR_DIR = '/wspr';
 const WSPR_NPOINTS = 114 * 12000;
@@ -83,4 +86,8 @@ Module.encode = function (message) {
   } finally {
     _free(out);
   }
+};
+
+Module.encodedAs = function () {
+  return ccall('wspr_encode_check', 'string', [], []).trim().replace(/\s+/g, ' ');
 };

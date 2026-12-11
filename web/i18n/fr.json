@@ -1559,6 +1559,15 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "C'est gros pour la radio : cela peut prendre de nombreuses minutes d'émission, et certaines passerelles refusent les gros messages.",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "Mis dans la boîte d'envoi. Il partira lors d'un Envoyer/Recevoir, quand celui-ci sera construit.",
   "Moved to the Archive.": "Déplacé dans les archives.",
-  "Message deleted.": "Message supprimé."
+  "Message deleted.": "Message supprimé.",
+  "It will be sent as shown.": "Il sera envoyé tel qu’affiché.",
+  "Send as shown": "Envoyer tel quel",
+  "Transmit this message even though the other station will decode the text shown, not what is typed": "Émettre ce message même si l’autre station décodera le texte affiché, et non celui saisi",
+  "Not sent: {1} would send \"{2}\", not \"{3}\". Press \"Send as shown\" to send it anyway.": "Non envoyé : {1} enverrait « {2} », et non « {3} ». Appuyez sur « Envoyer tel quel » pour l’envoyer quand même.",
+  "Not sent: {1} can't send \"{2}\".": "Non envoyé : {1} ne peut pas envoyer « {2} ».",
+  "Skipped the {1} transmission: no band hop was made for it.": "Émission de {1} sautée : aucun changement de bande n’a été fait pour elle.",
+  "Skipped the {1} transmission: the hop to {2} failed.": "Émission de {1} sautée : le passage sur {2} a échoué.",
+  "Skipped the {1} transmission: the radio's frequency isn't known, and the slot is on {2}.": "Émission de {1} sautée : la fréquence du poste est inconnue, et le créneau est sur {2}.",
+  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "Émission de {1} sautée : le poste est sur {2}, et non sur {3}."
  }
 }

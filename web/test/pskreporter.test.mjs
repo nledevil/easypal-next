@@ -148,6 +148,9 @@ console.log('Spots from FT8 decodes');
   check(desc === 'W1AW FN31 -12 14075234, N0XYZ EM10 -3 14074800, K1ABC/P - 0 14076000, N0XYZ - -20 14075500', `CQs and standard messages; not free text, hashed calls, AP decodes or me: ${desc}`);
   check(got.every((s) => s.mode === 'FT8' && s.timeMs === t0), 'mode and time');
   check(spotsFromFt8(list, { mode: 'FT8', dialHz: 0, timeMs: t0 }).length === 0, 'no dial frequency: no spots');
+  // The setting promises FT8/FT4 (#29 D7): JT65 and JT9 share the decode handler but are never reported.
+  check(spotsFromFt8(list, { mode: 'FT4', dialHz: 14080000, timeMs: t0, me: 'K9XX' }).length === got.length, 'FT4: the same spots');
+  check(['JT65', 'JT9', 'JT65B', ''].every((mode) => spotsFromFt8(list, { mode, dialHz: 14076000, timeMs: t0, me: 'K9XX' }).length === 0), 'JT65, JT9 (or no mode): no spots');
 }
 
 console.log('Callsigns from keyboard text (fldigi\'s patterns)');

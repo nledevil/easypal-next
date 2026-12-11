@@ -12,13 +12,13 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import {
   SLOT_MS, TX_SECONDS, slotOf, slotStart, txStartOf, utcHm, DIALS, POWERS, validDbm, nearestDbm, dbmLabel,
-  standardCall, beaconMessages, nextTxSlot, gridLatLon, gridDistance,
+  standardCall, compoundCall, beaconMessages, nextTxSlot, gridLatLon, gridDistance,
 } from '../modes/wspr/wspr.js';
 import { wsprPcm, Decimator, decimate } from '../modes/wspr/signal.js';
 import {
   WSPRNET_URL, PAUSE_MS, RETRY_MS, slotDateTime, parseMessage, spotBody, noSpotBody, slotBodies, uploadProblem, retryDelay, SpotUploader,
 } from '../modes/wspr/wsprnet.js';
-import { COORDINATED, coordinatedIndex, coordinatedDial, createTxSchedule, tablePlace, TxTable, BandHopper } from '../modes/wspr/hopping.js';
+import { COORDINATED, coordinatedIndex, coordinatedDial, createTxSchedule, tablePlace, TxTable, BandHopper, hopGate } from '../modes/wspr/hopping.js';
 import { bandOf } from '../log-format.js';
 
 let failures = 0;
@@ -50,6 +50,12 @@ console.log('Beacon messages');
   check(beaconMessages('K1ABC', 'FN42hn', 37).messages.join('|') === 'K1ABC FN42 37', 'a 6-character grid sends its first 4 in type 1');
   check(beaconMessages('PJ4/K1ABC', 'FK52UD', 37).messages.join('|') === 'PJ4/K1ABC 37|<PJ4/K1ABC> FK52UD 37', 'a compound call: type 2 and type 3 in turn');
   check(beaconMessages('K1ABC/P', 'FN42', 30).messages.join('|') === 'K1ABC/P 30', 'a compound call with a 4-character grid: type 2 only');
+  // Type 2's grammar (#28 D1): a prefix of 1-3 OR a suffix of one character or two digits, never both.
+  const ok2 = ['PJ4/K1ABC', 'VE3/W1AW', 'K1ABC/P', 'K1ABC/7', 'K1ABC/12', 'A/K1ABC'];
+  const bad2 = ['PJ4/K1ABC/P', 'K1ABC/AB', 'K1ABC/P1', 'K1ABC/123', 'ABCD/K1ABC', 'PJ4/K1ABCDEF', 'PJ4/', '/K1ABC', 'K1ABC/'];
+  check(ok2.every(compoundCall), `type 2 carries ${ok2.join(', ')}`);
+  check(!bad2.some(compoundCall), `type 2 can't carry ${bad2.join(', ')}`);
+  check(bad2.every((c) => /can't send the callsign/.test(beaconMessages(c, 'FK52UD', 37).error)), 'so no beacon is made for them');
   check(/callsign/.test(beaconMessages('', 'FN42', 37).error) && /grid/.test(beaconMessages('K1ABC', '', 37).error) && /dBm/.test(beaconMessages('K1ABC', 'FN42', 36).error), 'says what is missing');
 }
 
@@ -58,15 +64,27 @@ console.log('TX schedule');
   let seed = 3;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   check(nextTxSlot(100, 0) === null, '0%: receive only');
-  for (const pct of [10, 20, 25, 50]) {
-    let s = 0, n = 0, twice = 0;
-    const until = 100000;
-    let last = -10;
+  // The long-run share of slots that transmit, over 400 000 slots (#29 D6: it was 75% at 100%).
+  // The standard error of the share is under 0.1 point here, so a 0.5-point limit is many times it.
+  const share = (pct) => {
+    let s = 0, n = 0, twice = 0, last = -10;
+    const until = 400000;
     while (s < until) { s = nextTxSlot(s, pct, rnd); if (s < until) { n++; if (s === last + 1) twice++; last = s; } }
-    const got = (100 * n) / until;
-    check(near(got, pct, pct * 0.12) && (pct > 25 || twice === 0), `${pct}%: ${got.toFixed(1)}% of slots${pct <= 25 ? ', never two in a row' : ''}`);
+    return { got: (100 * n) / until, twice };
+  };
+  const off = [];
+  for (let pct = 1; pct <= 100; pct += pct < 20 ? 1 : 3) {
+    const { got, twice } = share(pct);
+    if (!near(got, pct, 0.5) || (pct <= 25 && twice)) off.push(`${pct}%: ${got.toFixed(2)}%${twice && pct <= 25 ? ` (${twice} twice in a row)` : ''}`);
   }
-  check(nextTxSlot(7, 100, rnd) === 8, '100%: every slot');
+  check(off.length === 0, `1-100%: each within half a point of the setting in the long run${off.length ? ` (not: ${off.join(', ')})` : ''}`);
+  for (const pct of [10, 25, 33, 50, 75, 90, 100]) {
+    const { got, twice } = share(pct);
+    check(near(got, pct, 0.5) && (pct > 25 || twice === 0), `${pct}%: ${got.toFixed(2)}% of slots${pct <= 25 ? ', never two in a row' : ''}`);
+  }
+  let every = true;
+  for (let s = 0; s < 1000; s++) every &&= nextTxSlot(s, 100, rnd) === s + 1;
+  check(every && nextTxSlot(7, 150, rnd) === 8, '100%: every slot, always (and above 100 the same)');
 }
 
 console.log('Maidenhead');
@@ -285,6 +303,16 @@ console.log('Band hopping (WSJT-X\'s coordinated schedule)');
   check(hopper.next(at(18, 0), []) === null, 'no bands: no hop');
 }
 
+console.log('Keying after a hop (#29 D4)');
+{
+  const slot = 1000, hopped = { slot, dial: 14095600, failed: false };
+  check(hopGate(hopped, slot, 14095600) === '', 'hopped, and the radio is on the slot\'s dial: transmit');
+  check(hopGate(hopped, slot, 7038600) === 'dial', 'the radio still on the band before (CAT slow, or the band not set by hand): skip');
+  check(hopGate(hopped, slot, 0) === 'dial', 'the frequency not known: skip');
+  check(hopGate({ ...hopped, failed: true }, slot, 14095600) === 'failed', 'the hop failed: skip, whatever the radio says');
+  check(hopGate(null, slot, 14095600) === 'no-hop' && hopGate(hopped, slot + 1, 14095600) === 'no-hop', 'no hop made for this slot: skip');
+}
+
 const here = dirname(fileURLToPath(import.meta.url));
 const modPath = process.argv[2] || join(here, '../../modem/build-wasm/wspr.mjs');
 if (!existsSync(modPath)) {
@@ -333,6 +361,10 @@ if (!existsSync(modPath)) {
   check(r2[0]?.call === 'PJ4/K1ABC' && r2[0]?.grid === '' && r2[0]?.dbm === 37, `type 2: ${r2[0]?.msg}`);
   check(r3[0]?.call === '<PJ4/K1ABC>' && r3[0]?.grid === 'FK52UD' && r3[0]?.dbm === 37, `type 3: ${r3[0]?.msg}`);
   check(m.decode(new Float32Array(12000 * 114), { depth: 1 }).length === 0, 'silence: nothing');
+  // The encoder decodes its own symbols and refuses what wouldn't arrive as given (#28 D1).
+  for (const t of ['K1ABC FN42 0', 'K1ABC/P 30', 'K1ABC/12 30', 'VE3/W1AW 37', '<K1ABC/P> FN42AB 30']) check(m.encode(t)?.length === 162 && m.encodedAs() === t, `"${t}" encodes, and decodes back the same`);
+  check(m.encode('PJ4/K1ABC/P 37') === null && m.encodedAs() === 'PJ4/000AAA 37', `"PJ4/K1ABC/P 37" refused: it would arrive as "${m.encodedAs()}"`);
+  check(m.encode('K1ABC/AB 30') === null && m.encode('ABCD/K1ABC 37') === null, '"K1ABC/AB 30" and "ABCD/K1ABC 37" refused: they decode to nothing');
 }
 
 console.log(failures ? `${failures} FAILED` : 'all passed');

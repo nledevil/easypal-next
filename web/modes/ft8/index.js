@@ -25,6 +25,7 @@ import { emptyConversation, addDecode, addSent, followQso } from './conversation
 import { draftFromQso } from './logentry.js';
 import { confirmLog, logDraft } from './log-dialog.js';
 import { reportFt8 } from '../../pskreporter-ui.js';
+import { DialTrack } from '../../dial-track.js';
 import { checkFreeText, freeTextWarning, freeTextCount, customTx5, FREE_TEXT_HELP } from './freetext.js';
 
 const MAX_ROWS = 400;
@@ -171,7 +172,17 @@ function onDecodes({ proto: from, slot, list, ms, avg }) {
   showClockCheck();
   for (const d of list) heard(d, slot);
   for (const d of list) convHeard(d, slot);
-  if (typeof slot === 'number') reportFt8(list, { mode: proto.name, dialHz: currentFrequency() || 0, timeMs: slotStart(slot) });   // live only
+  reportPeriod(slot, list);
+}
+
+// PSK Reporter: live FT8 and FT4 periods only (the setting says FT8/FT4: not JT65 or JT9, nor a
+// recording), on the dial the period was heard on. A period during which the dial moved isn't
+// reported: its decodes might be from either band.
+const dials = new DialTrack();
+function reportPeriod(slot, list) {
+  if (typeof slot !== 'number' || proto.jt) return;
+  const { hz, steady } = dials.period(slotStart(slot), slotStart(slot) + proto.periodMs);
+  if (steady) reportFt8(list, { mode: proto.name, dialHz: hz, timeMs: slotStart(slot) });
 }
 
 // ---------------------------------------------------------------- JT65's VHF features
@@ -265,6 +276,7 @@ function heard(d, slot) {
 
 function setQso(q) {
   if (!q?.dx) dxHz = null;
+  sendAsShown = '';
   conv = followQso(conv, qso, q);
   qso = q;
   showConversation();
@@ -384,8 +396,9 @@ function enableTx(on) {
 
 // What the next message will say on the air, checked once per text (see signal.js).
 const onAirCache = new Map();
+const onAirKey = (text) => `${proto.jt ? proto.id : 'ft'} ${text}`;   // FT8 and FT4 carry the same messages
 function onAirWarning(text) {
-  const key = `${proto.jt ? proto.id : 'ft'} ${text}`;   // FT8 and FT4 carry the same messages
+  const key = onAirKey(text);
   if (!onAirCache.has(key)) {
     onAirCache.set(key, null);
     request({ type: 'check', text, proto: proto.id }).then((got) => { onAirCache.set(key, got); showTxState(); }, () => {});
@@ -394,6 +407,16 @@ function onAirWarning(text) {
   if (got == null || sameText(got, text)) return '';
   return got ? `${proto.name} can't carry all of "${text}": it goes out as "${got}".` : `${proto.name} can't send "${text}".`;
 }
+// The same, waited for: the text a receiver will decode ('' if nothing).
+async function onAirText(text) {
+  const key = onAirKey(text);
+  if (onAirCache.get(key) == null) onAirCache.set(key, await request({ type: 'check', text, proto: proto.id }));
+  return onAirCache.get(key);
+}
+// A message that wouldn't arrive as it reads (a compound call the protocol can't carry, free text
+// cut short) is not transmitted, by hand or by auto-sequencing, unless the operator has seen what
+// would go out and pressed "Send as shown" for that very text and protocol.
+let sendAsShown = '';
 
 function showTxState() {
   $('ft8-enable').textContent = txEnabled ? 'Disable TX' : 'Enable TX';
@@ -404,8 +427,19 @@ function showTxState() {
   else if (!validGrid(settings.grid)) [note, field] = [`Set your grid square: ${proto.name} sends it to the stations you answer.`, 'grid'];
   else if (txEnabled) note = `Sending Tx${qso?.next ?? 6} in the ${txEven ? '1st' : '2nd'} period.`;
   const el = $('ft8-tx-note');
-  el.textContent = [warn, note].filter(Boolean).join(' ');
+  const text = myCall() ? currentMessages()[qso?.next ?? 6] : '';
+  const allowed = warn && sendAsShown === onAirKey(text);
+  el.textContent = [warn, allowed && 'It will be sent as shown.', note].filter(Boolean).join(' ');
   el.classList.toggle('bad', !!warn);
+  if (warn && !allowed && onAirCache.get(onAirKey(text))) {   // something does go out: it may be sent as it is, if the operator says so
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'secondary';
+    b.textContent = 'Send as shown';
+    b.title = 'Transmit this message even though the other station will decode the text shown, not what is typed';
+    b.onclick = () => { sendAsShown = onAirKey(text); enableTx(true); };
+    el.append(' ', b);
+  }
   if (field) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -479,6 +513,7 @@ $('ft8-band').onchange = async () => {
 onSettingsChange((c) => { if ('catRig' in c) showBands(); });
 let lastBand = '';
 onFrequency((hz) => {
+  dials.set(hz, correctedNow());
   const band = bandOf(hz);
   if (band && lastBand && band !== lastBand) $('ft8-clear').click();
   if (band) lastBand = band;
@@ -508,6 +543,14 @@ async function transmitIn(slot) {
     if (!txEnabled) return;
     const n = qso?.next ?? 6;
     const text = currentMessages()[n];
+    const got = await onAirText(text).catch(() => '');
+    if (!txEnabled || !active) return;
+    if (!sameText(got, text) && sendAsShown !== onAirKey(text)) {
+      enableTx(false);
+      if (got) setStatus('ft8-status', `Not sent: ${proto.name} would send "${got}", not "${text}". Press "Send as shown" to send it anyway.`, 'bad');
+      else setStatus('ft8-status', `Not sent: ${proto.name} can't send "${text}".`, 'bad');
+      return;
+    }
     let pcm;
     try {
       if (proto.jt) {

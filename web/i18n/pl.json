@@ -1559,6 +1559,15 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "To dużo jak na radio: może zająć wiele minut nadawania, a niektóre bramki odrzucają duże wiadomości.",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "Włożono do Nadawczej. Wyjdzie przy Wyślij/Odbierz, gdy ta funkcja powstanie.",
   "Moved to the Archive.": "Przeniesiono do archiwum.",
-  "Message deleted.": "Wiadomość usunięta."
+  "Message deleted.": "Wiadomość usunięta.",
+  "It will be sent as shown.": "Zostanie wysłana tak, jak pokazano.",
+  "Send as shown": "Wyślij jak pokazano",
+  "Transmit this message even though the other station will decode the text shown, not what is typed": "Nadaj tę wiadomość, choć druga stacja zdekoduje pokazany tekst, a nie wpisany",
+  "Not sent: {1} would send \"{2}\", not \"{3}\". Press \"Send as shown\" to send it anyway.": "Nie wysłano: {1} wysłałby „{2}”, a nie „{3}”. Naciśnij „Wyślij jak pokazano”, aby wysłać mimo to.",
+  "Not sent: {1} can't send \"{2}\".": "Nie wysłano: {1} nie może wysłać „{2}”.",
+  "Skipped the {1} transmission: no band hop was made for it.": "Pominięto nadawanie o {1}: nie zmieniono dla niego pasma.",
+  "Skipped the {1} transmission: the hop to {2} failed.": "Pominięto nadawanie o {1}: zmiana na {2} nie powiodła się.",
+  "Skipped the {1} transmission: the radio's frequency isn't known, and the slot is on {2}.": "Pominięto nadawanie o {1}: częstotliwość radia jest nieznana, a slot jest na {2}.",
+  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "Pominięto nadawanie o {1}: radio jest na {2}, a nie na {3}."
  }
 }
