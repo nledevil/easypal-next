@@ -29,7 +29,7 @@ emcc -O3 -ffast-math -std=gnu11 \
   -sENVIRONMENT=web,worker,node \
   -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8MB \
   -sINVOKE_RUN=0 -sFORCE_FILESYSTEM=1 \
-  -sEXPORTED_FUNCTIONS=_malloc,_free,_wspr_run,_wspr_encode \
+  -sEXPORTED_FUNCTIONS=_malloc,_free,_wspr_run,_wspr_encode,_wspr_encode_check \
   -sEXPORTED_RUNTIME_METHODS=FS,ccall,HEAPU8 \
   -o "$out/wspr.mjs"
 ls -l "$out/wspr.mjs" "$out/wspr.wasm"

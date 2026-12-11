@@ -15,6 +15,11 @@ console.log('Free text or a standard message');
   check(isFreeText('TNX73 GL') && isFreeText('W1AW 73') && isFreeText('CQ TEST'), 'words that only look like calls: free text');
   check(!isFreeText('VE3/K1ABC W1AW RR73') && !isFreeText('<K1ABC> W1AW 73') && !isFreeText('K1ABC/P 3DA0XYZ R-09') && !isFreeText('CQ POTA W1AW FN31'), 'portable, hashed and directed calls: standard');
   check(normalize('  tnx   73  gl ') === 'TNX 73 GL', 'upper case, single spaces, trimmed');
+  // A prefix and a suffix both (#28 D3): no call FT8 can carry, so not a standard message.
+  check(isFreeText('PJ4/K1ABC/P W1AW FN42') && isFreeText('CQ PJ4/K1ABC/P'), 'PJ4/K1ABC/P is not a call FT8 carries: free text');
+  check(freeTextWarning('PJ4/K1ABC/P W1AW FN42') === 'FT8 free text is at most 13 characters: it goes out as "PJ4/K1ABC/P W".', '... and the warning says what goes out');
+  check(sameText(onAir('PJ4/K1ABC/P W1AW FN42'), 'PJ4/K1ABC/P W'), 'as ft8ts really sends it (the round trip index.js checks before sending)');
+  check(!sameText(onAir('VE3/K1ABC W1AW FN42'), 'VE3/K1ABC W1AW FN42'), 'a round trip that differs, which index.js won\'t send without "Send as shown"');
 }
 
 console.log('The 13-character check');

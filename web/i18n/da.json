@@ -1559,6 +1559,15 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "Det er stort til radio: det kan tage mange minutter i luften, og nogle gateways afviser store beskeder.",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "Lagt i Udbakke. Den sendes ved et Send/Modtag, når det er bygget.",
   "Moved to the Archive.": "Flyttet til arkivet.",
-  "Message deleted.": "Besked slettet."
+  "Message deleted.": "Besked slettet.",
+  "It will be sent as shown.": "Den sendes som vist.",
+  "Send as shown": "Send som vist",
+  "Transmit this message even though the other station will decode the text shown, not what is typed": "Send denne besked, selv om modstationen vil afkode den viste tekst, ikke den indtastede",
+  "Not sent: {1} would send \"{2}\", not \"{3}\". Press \"Send as shown\" to send it anyway.": "Ikke sendt: {1} ville sende \"{2}\", ikke \"{3}\". Tryk \"Send som vist\" for at sende den alligevel.",
+  "Not sent: {1} can't send \"{2}\".": "Ikke sendt: {1} kan ikke sende \"{2}\".",
+  "Skipped the {1} transmission: no band hop was made for it.": "Udsendelsen kl. {1} sprunget over: der blev ikke skiftet bånd til den.",
+  "Skipped the {1} transmission: the hop to {2} failed.": "Udsendelsen kl. {1} sprunget over: skiftet til {2} mislykkedes.",
+  "Skipped the {1} transmission: the radio's frequency isn't known, and the slot is on {2}.": "Udsendelsen kl. {1} sprunget over: radioens frekvens kendes ikke, og perioden er på {2}.",
+  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "Udsendelsen kl. {1} sprunget over: radioen er på {2}, ikke {3}."
  }
 }

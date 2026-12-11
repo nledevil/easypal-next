@@ -1560,6 +1560,15 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "Isso é grande para o rádio: pode levar muitos minutos no ar, e alguns gateways recusam mensagens grandes.",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "Colocada na caixa de saída. Sairá num Enviar/Receber, quando ele existir.",
   "Moved to the Archive.": "Movida para o arquivo.",
-  "Message deleted.": "Mensagem apagada."
+  "Message deleted.": "Mensagem apagada.",
+  "It will be sent as shown.": "Será enviada como mostrado.",
+  "Send as shown": "Enviar como mostrado",
+  "Transmit this message even though the other station will decode the text shown, not what is typed": "Transmitir esta mensagem mesmo que a outra estação vá decodificar o texto mostrado, não o digitado",
+  "Not sent: {1} would send \"{2}\", not \"{3}\". Press \"Send as shown\" to send it anyway.": "Não enviada: {1} enviaria \"{2}\", não \"{3}\". Pressione \"Enviar como mostrado\" para enviá-la mesmo assim.",
+  "Not sent: {1} can't send \"{2}\".": "Não enviada: {1} não consegue enviar \"{2}\".",
+  "Skipped the {1} transmission: no band hop was made for it.": "Transmissão das {1} ignorada: não foi feita a troca de banda para ela.",
+  "Skipped the {1} transmission: the hop to {2} failed.": "Transmissão das {1} ignorada: a troca para {2} falhou.",
+  "Skipped the {1} transmission: the radio's frequency isn't known, and the slot is on {2}.": "Transmissão das {1} ignorada: a frequência do rádio não é conhecida e o intervalo é em {2}.",
+  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "Transmissão das {1} ignorada: o rádio está em {2}, não em {3}."
  }
 }

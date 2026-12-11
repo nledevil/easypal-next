@@ -22,7 +22,7 @@ import {
 } from './wspr.js';
 import { wsprPcm } from './signal.js';
 import { SpotUploader, SPREAD_MS, slotBodies, uploadProblem } from './wsprnet.js';
-import { BandHopper, TxTable, TUNE_SECONDS, COORDINATED, coordinatedDial } from './hopping.js';
+import { BandHopper, TxTable, TUNE_SECONDS, COORDINATED, coordinatedDial, hopGate } from './hopping.js';
 
 const MAX_ROWS = 400;
 
@@ -78,9 +78,12 @@ function decodeRow(d, label) {
   });
 }
 
-function onDecodes({ slot, list, ms, dialHz }) {
+function onDecodes({ slot, list, ms, dialHz, dialSteady }) {
   list.sort((a, b) => a.freqMHz - b.freqMHz);
-  if (settings.wsprUpload) queueUpload(slot, list, dialHz ?? currentFrequency());
+  if (settings.wsprUpload) {
+    if (dialSteady) queueUpload(slot, list, dialHz);
+    else { netNote = `${utcHm(slotStart(slot))} not uploaded: the dial changed during the slot.`; showNet(); }
+  }
   for (const d of list) decodeRow(d, utcHm(slotStart(slot)));
   $('wspr-count').textContent = `${list.length} decoded at ${utcHm(slotStart(slot))} in ${ms} ms`;
   if (list.length) $('wspr-list').tBodies[0].rows[$('wspr-list').tBodies[0].rows.length - list.length]?.classList.add('slot-start');
@@ -193,8 +196,24 @@ function txTick() {
   });
 }
 
+// While hopping, a slot transmits only if its hop was made and the radio reports the slot's dial
+// right now (hopGate): otherwise the beacon would go out on the band before. The slot is skipped.
+function hopProblem(slot) {
+  if (!hopping()) return '';
+  const why = hopGate(hopped, slot, currentFrequency()), at = utcHm(slotStart(slot));
+  if (!why) return '';
+  if (why === 'no-hop') return `Skipped the ${at} transmission: no band hop was made for it.`;
+  const want = formatFrequency(hopped.dial);
+  if (why === 'failed') return `Skipped the ${at} transmission: the hop to ${want} failed.`;
+  const now = currentFrequency();
+  if (!now) return `Skipped the ${at} transmission: the radio's frequency isn't known, and the slot is on ${want}.`;
+  return `Skipped the ${at} transmission: the radio is on ${formatFrequency(now)}, not ${want}.`;
+}
+
 async function transmitIn(slot, text, hz, pcm) {
   try {
+    const skip = hopProblem(slot);
+    if (skip) { setStatus('wspr-status', skip, 'bad'); return; }
     const w = text.split(' ');   // call [grid] dBm
     addRow([utcHm(slotStart(slot)), 'TX', '', (((currentFrequency() || 0) + hz) / 1e6).toFixed(6), '', w[0], w.length === 3 ? w[1] : '', w.at(-1), '', ''],
       { mine: true, title: `Our beacon: ${text}` });
@@ -286,6 +305,7 @@ const hopper = new BandHopper();
 const txTable = new TxTable();
 let hopPlan = null;   // {slot, dial, coordinated}
 let hopDone = null;   // the slot last hopped for
+let hopped = null;    // the last hop made, {slot, dial, failed}: whether a hopping slot may transmit
 function hopBands() { return (settings.wsprHopBands || []).filter((f) => DIALS.includes(f)); }
 function hopping() { return !!settings.wsprHop && hopBands().length > 0; }
 function hopFor(slot) {
@@ -300,20 +320,22 @@ async function hop(slot) {
   const h = hopFor(slot);
   if (!h) return;
   const at = utcHm(slotStart(slot)), where = `${bandOf(h.dial)} (${formatFrequency(h.dial)})`;
+  const made = hopped = { slot, dial: h.dial, failed: false };
   if (currentFrequency() === h.dial) return;
-  if (!canTune()) {
+  if (!canTune()) {   // the band picked by hand under Band, in time, lets the slot transmit
     setStatus('wspr-status', `Band hopping: set the radio to ${where} USB for the ${at} slot, then pick it under Band.`, 'bad');
     return;
   }
   try {
     const got = await tuneTo(h.dial);
-    if (got !== h.dial) { setStatus('wspr-status', `Band hopping: the radio went to ${formatFrequency(got)}, not ${formatFrequency(h.dial)}.`, 'bad'); return; }
+    if (got !== h.dial) { made.failed = true; setStatus('wspr-status', `Band hopping: the radio went to ${formatFrequency(got)}, not ${formatFrequency(h.dial)}.`, 'bad'); return; }
     setStatus('wspr-status', [`Hopped to ${where} for ${at}.`, !h.coordinated && ` The schedule's ${bandOf(coordinatedDial(slotStart(slot)))} isn't one of yours: picked at random.`], 'ok');
     if (settings.wsprHopTune && txEnabled && !transmitting()) {
       const pcm = tonePcm({ seconds: TUNE_SECONDS });
       sendAudio({ pcm, seconds: TUNE_SECONDS, name: 'tune-up after a hop', logName: '', kind: 'tune', noId: true, noWait: true, mode: '1500 Hz' });
     }
   } catch (err) {
+    made.failed = true;
     setStatus('wspr-status', `Band hopping: could not tune the radio: ${err.message}`, 'bad');
   }
 }

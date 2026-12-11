@@ -51,7 +51,15 @@ export function dbmLabel(dbm) {
 // the type 2) in turn. A standard call with a 6-character grid sends type 1 with its first 4,
 // as WSJT-X does by default.
 export const standardCall = (call) => /^[A-Z0-9]?[A-Z0-9][0-9][A-Z]{0,3}$/.test(call) && call.length <= 6 && /[A-Z]/.test(call);
-export const compoundCall = (call) => /^([A-Z0-9]{1,4}\/)?[A-Z0-9]{3,7}(\/[A-Z0-9]{1,3})?$/.test(call) && call.includes('/');
+// Type 2 carries a standard call with EITHER a prefix of 1-3 letters or digits (PJ4/K1ABC) OR a
+// suffix of one letter or digit (K1ABC/P, K1ABC/7) or two digits (K1ABC/12), never both: that
+// is all wsprsim's pack_prefix() can pack. Anything else (PJ4/K1ABC/P, K1ABC/AB) would go out as
+// some other call, or as nothing that decodes. (The encoder checks again, by decoding its own
+// symbols: wspr_wasm.c.)
+export function compoundCall(call) {
+  const m = /^(?:([A-Z0-9]{1,3})\/([A-Z0-9]+)|([A-Z0-9]+)\/([A-Z0-9]|[0-9]{2}))$/.exec(call || '');
+  return !!m && standardCall(m[2] ?? m[3]);
+}
 export const validGrid = (g) => /^[A-R]{2}[0-9]{2}([A-X]{2})?$/i.test(g || '');
 
 // The messages a beacon sends in turn, or {error} saying why it can't send.
@@ -70,13 +78,21 @@ export function beaconMessages(call, grid, dbm) {
 
 // ---------------------------------------------------------------- the TX schedule
 // WSJT-X's "Tx Pct": transmit in about pct% of slots, chosen at random, never two in a row at 25%
-// or less. This is K1JT's method from WSJT-X (WSPR/WsprTxScheduler.cpp): after each transmission,
-// skip rxavg + 3x - 1 slots (x random in 0-0.99, rxavg = 100/pct - 1), so on average pct% of slots
-// transmit. Above 25% WSJT-X builds band-hopping tables instead; here the same gaps are used,
-// down to none (pct 100: every slot). 0: receive only (null).
+// or less. At 25% and under this is K1JT's method from WSJT-X (WSPR/WsprTxScheduler.cpp): after
+// each transmission, skip rxavg + 3x - 1 slots (x random in 0-0.99, rxavg = 100/pct - 1), so on
+// average pct% of slots transmit. Above 25% that method no longer averages out (it can't skip
+// fewer than none: at 100% it transmitted in only 3 slots of 4), and WSJT-X builds band-hopping
+// tables instead. Here the gap from one transmission to the next is then 100/pct slots on
+// average: the whole number either side of it, the longer one as often as makes the mean right
+// (at 40%, 2 or 3 slots, half and half; at 100% always 1). 0: receive only (null).
 export function nextTxSlot(afterSlot, pct, random = Math.random) {
   if (!(pct > 0)) return null;
-  const rxavg = 100 / Math.min(100, pct) - 1;
+  pct = Math.min(100, pct);
+  if (pct > 25) {
+    const mean = 100 / pct, lo = Math.floor(mean);
+    return afterSlot + lo + (random() < mean - lo ? 1 : 0);
+  }
+  const rxavg = 100 / pct - 1;
   const x = Math.floor(random() * 100) / 100;
   const nrx = Math.max(0, Math.trunc(rxavg + 3 * x - 1));
   return afterSlot + nrx + 1;

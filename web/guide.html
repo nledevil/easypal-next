@@ -226,6 +226,7 @@
       <h3>Your own Tx5</h3>
       <p>As in WSJT-X, you can sign off with your own words: click into Tx5 and type, for example, <b>TNX 73 GL</b>. It is sent in place of the standard 73, ends the QSO and logs it just the same. It stays while you work that station; the next QSO starts with the standard 73 again. Empty the field, or press <b>↺</b>, to go back to it.</p>
       <p>Text that isn't a standard message is sent as <b>free text</b>: at most 13 characters, using only A–Z, 0–9, space and <code>+ - . / ?</code>. A count beside the field shows how many you have used (9/13). Go over, or type a character FT8 can't carry, and the field turns red with a note saying what will go out instead: the first 13 characters, with other characters sent as spaces.</p>
+      <p><b>Messages that wouldn't arrive as typed are not sent.</b> Before each transmission the page decodes the message itself, as the other station would. If what comes out differs from what you see (a callsign with both a prefix and a suffix, such as PJ4/K1ABC/P, or a call the message type can't carry), TX is turned off and the note says exactly what would go out. This also stops an automatic reply to a station whose call can't be sent. To send it anyway, press <b>Send as shown</b>: it is allowed for that one message only.</p>
       <h3 id="ft8-clock">The clock</h3>
       <p>FT8 needs your clock within about a second of UTC, FT4 within about half a second. The DT column shows how far each station's timing is from yours: if most stations show DT well away from 0, your clock is off. Turn on automatic time setting in your computer's settings, or, once a few stations are decoded, press <b>Correct from the stations heard</b>.</p>
       <h3>Tips</h3>
@@ -274,6 +275,7 @@
         <li>Press <b>Enable TX</b>. The line under the clock says what this slot and the next are for, and when your next transmission is. Each one starts 1 s into its slot and lasts 110.6 s. <b>Transmit next slot</b> sends one in the next slot, whether TX is enabled or not; <b>Halt TX</b> stops at once and turns TX off.</li>
       </ol>
       <p>A standard callsign sends one message with a 4-character grid. A callsign with a prefix or suffix (PJ4/K1ABC, K1ABC/P) can't go in that message: it is sent alone with the power, and, if your grid square has 6 characters, alternately with a second message carrying the grid, as WSJT-X does.</p>
+      <p>WSPR carries a callsign with a prefix of up to 3 letters or digits (PJ4/K1ABC) or a suffix of one letter or digit or two digits (K1ABC/P, K1ABC/12), never both. Other forms, such as PJ4/K1ABC/P or K1ABC/AB, can't be sent: the Beacon box says so. Each message is also decoded again before it goes out, and not sent unless it decodes to exactly your call and power.</p>
       <p>Your transmissions go in the station log (not in the ADIF, as there is no QSO). Decodes are not logged.</p>
       <h3>Good to know</h3>
       <ul>
@@ -287,6 +289,7 @@
       <p>The line under the box says what was last <b>sent</b>. wsprnet.org doesn't let web pages read its answers, so the page can't tell whether it took them: look your callsign up on wsprnet.org to see your spots.</p>
       <h3 id="wspr-hopping">Band hopping</h3>
       <p>Tick <b>Band hopping</b> to change band every slot, as WSJT-X does, then tick your bands under <b>More</b>. Hopping stations all follow one schedule, so they meet on the same band at the same time: 160 m at :00, :20 and :40 past the hour, then 80, 60, 40, 30, 20, 17, 15, 12 and 10 m, 2 minutes each. When the scheduled band isn't one of yours, one of yours is picked at random. The line under the clock shows the next slot's band. With CAT the radio is tuned just after each slot is decoded; without CAT the page tells you which band to set (pick it under Band once you have). While hopping, your transmissions follow WSJT-X's 2-hour schedule, which spreads them over the bands. With an automatic antenna tuner, tick <b>Tune 2.5 s after each hop</b>: a short tone, sent only with TX on, lets it tune before the next slot.</p>
+      <p>A hopping transmission goes out only on the band of its slot: just before keying, the page checks that the hop was made and that the radio reports that band. If the radio couldn't be tuned, went elsewhere, or (without CAT) the band wasn't picked in time, that slot is skipped and the status line says why. Spots, to WSPRnet and from FT8 to PSK Reporter, carry the frequency the slot was heard on; a slot during which the dial changed isn't uploaded at all.</p>
     </section>
 
     <section class="panel wide" id="psk">

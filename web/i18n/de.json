@@ -1559,6 +1559,15 @@
   "That is large for the radio: it can take many minutes on the air, and some gateways refuse big messages.": "Das ist viel für Funk: es kann viele Minuten Sendezeit dauern, und manche Gateways lehnen große Nachrichten ab.",
   "Put in the Outbox. It goes out at a Send/Receive, once that is built.": "In den Postausgang gelegt. Sie geht bei einem Senden/Empfangen hinaus, sobald es das gibt.",
   "Moved to the Archive.": "Ins Archiv verschoben.",
-  "Message deleted.": "Nachricht gelöscht."
+  "Message deleted.": "Nachricht gelöscht.",
+  "It will be sent as shown.": "Sie wird wie angezeigt gesendet.",
+  "Send as shown": "Wie angezeigt senden",
+  "Transmit this message even though the other station will decode the text shown, not what is typed": "Diese Nachricht senden, obwohl die Gegenstation den angezeigten Text dekodiert, nicht den eingegebenen",
+  "Not sent: {1} would send \"{2}\", not \"{3}\". Press \"Send as shown\" to send it anyway.": "Nicht gesendet: {1} würde „{2}“ senden, nicht „{3}“. Drücken Sie „Wie angezeigt senden“, um sie trotzdem zu senden.",
+  "Not sent: {1} can't send \"{2}\".": "Nicht gesendet: {1} kann „{2}“ nicht senden.",
+  "Skipped the {1} transmission: no band hop was made for it.": "Sendung um {1} ausgelassen: für sie wurde kein Bandwechsel gemacht.",
+  "Skipped the {1} transmission: the hop to {2} failed.": "Sendung um {1} ausgelassen: der Wechsel auf {2} ist fehlgeschlagen.",
+  "Skipped the {1} transmission: the radio's frequency isn't known, and the slot is on {2}.": "Sendung um {1} ausgelassen: die Frequenz des Funkgeräts ist unbekannt, und der Slot liegt auf {2}.",
+  "Skipped the {1} transmission: the radio is on {2}, not {3}.": "Sendung um {1} ausgelassen: das Funkgerät steht auf {2}, nicht auf {3}."
  }
 }

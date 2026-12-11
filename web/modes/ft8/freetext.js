@@ -15,8 +15,11 @@ export const FREE_TEXT_CHARS = ' 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-./?';
 export const normalize = (text) => String(text ?? '').toUpperCase().trim().replace(/\s+/g, ' ');
 
 // A call as a standard message carries it: prefix, digit, 1-4 letters (K1ABC, 3DA0XYZ), maybe
-// with a /P-style suffix or a VE3/-style prefix, or a hashed call in <>. "TNX73" is not one.
-const CALL = /^(<[^<>\s]+>|([A-Z0-9]+\/)?[A-Z0-9]{1,3}[0-9][A-Z]{1,4}(\/[A-Z0-9]+)?)$/;
+// with a /P-style suffix or a VE3/-style prefix (one or the other, never both: PJ4/K1ABC/P is no
+// call FT8 can carry), or a hashed call in <>. "TNX73" is not one. Whether a message with such a
+// call really arrives as typed is for signal.js's onAir(): index.js won't send it if not.
+const BASE = '[A-Z0-9]{1,3}[0-9][A-Z]{1,4}';
+const CALL = new RegExp(`^(<[^<>\\s]+>|[A-Z0-9]+\\/${BASE}|${BASE}(\\/[A-Z0-9]+)?)$`);
 
 // Standard messages (a CQ, or two calls and a grid, report, RRR, RR73 or 73) are packed by their
 // parts and have no 13-character limit. Anything else is free text. (qso.parse() is lenient about
