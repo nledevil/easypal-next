@@ -4,6 +4,10 @@ Local changes to these files are tracked in this repo's git history.
 
 Removed: drmrx/nrutil.{cpp,h}, drmrx/ludcmp.cpp and drmrx/lubksb.cpp are Numerical Recipes code, which cannot be redistributed. drmrx/matinv.{cpp,h} replaces them (written for easypal-next).
 
+Kept on purpose: drmrx/newfft.cpp (MiXViews FFT, (c) 1993-94 Regents of the University of California, licensed for
+research and/or educational use without fee, not GPL). Used only by drmrx/psdmean.cpp and psdcmean.cpp. Decided
+2026-12-11 by the owner; see PLAN.md "MiXViews FFT kept on purpose" and THIRD-PARTY-NOTICES.txt [T4].
+
 Built for the SSTV mode (modem/modes/sstv/build.sh), unchanged and without Qt: src/sstv/sstvparam.cpp, sstvrx.cpp,
 sstvtx.cpp, syncprocessor.cpp, visfskid.cpp, src/sstv/modes/modebase.cpp, modegbr.cpp, modegbr2.cpp, modergb.cpp,
 moderobot1.cpp, moderobot2.cpp, modepd.cpp, modebw.cpp, modeavt.cpp, and src/dsp/filter.cpp, filters.cpp,
