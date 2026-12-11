@@ -17,19 +17,22 @@
 //     ";PR: ********"), not in errors or the summary.
 //   - gzip: offer Pat's gzip ("G" in our SID). We send FD proposals only when this is on AND the remote's SID has G;
 //     otherwise FC (LZHUF), so a station that only knows LZHUF never gets gzip. We accept FD only when we offered G
-//     (an FD from a station we didn't offer G to is deferred, never decoded).
+//     (an FD from a station we didn't offer G to is deferred, never decoded). In a browser without
+//     CompressionStream/DecompressionStream gzip is off whatever this says (no G in the SID, FC only).
 //   - outbox(info): Promise<Message[]> of messages (message.js Message) to send. Called at the start of each of our
 //     turns, with info = { remoteForwarders: [calls the remote asked traffic for] }. MIDs already sent, rejected or
 //     deferred in this session are left out of later turns, so the mailbox needn't do that itself. Invalid messages
 //     are skipped (logged). At most 5 go in one block, Flash/Immediate/Priority first, then smallest first.
-//   - onReceived(message, { mid, code }): async; called once a received message has arrived whole and parsed. If it
+//   - onReceived(message, { mid, code }): async; called once a received message has arrived whole and parsed (and its
+//     MID matches the proposal's; a mismatch is a protocol error and onReceived is not called). If it
 //     throws, the session stops (the error is reported to the remote, as wl2k-go does).
 //   - onSent(mid, { rejected }): async; called when the remote has confirmed a message (its next line after our
 //     transfers starts its turn). rejected: true means the remote said it already has it (wl2k-go's SetSent(mid,
 //     true)): the mailbox should treat it as sent too.
 //   - log(line): optional; protocol lines as they pass ("> ..." sent, "< ..." received) and notes ("# ...").
 //   Optional extras: answerInbound(proposal) -> '+' | '-' | '=' (accept, reject = "I already have it", defer; may be
-//   async; default accept); ua = { name, version } for our SID (no dashes; default EasyPalNext 0.1);
+//   async; default accept; a proposal whose sizes are over proposal.js's MAX_MESSAGE_BYTES / MAX_COMPRESSED_BYTES is
+//   deferred before this is asked); ua = { name, version } for our SID (no dashes; default EasyPalNext 0.1);
 //   timeoutMs (default 300000): give up if the remote sends nothing for this long (0 = never).
 //   Returns Promise<summary>: { sent: [mids], received: [mids], rejected: [mids], deferred: [mids], inboundRejected,
 //   inboundDeferred, remoteSid, remoteForwarders, pendingMessages }. sent/rejected/deferred are OUR messages, as the
@@ -47,7 +50,8 @@
 
 import { MAX_BLOCK, PROPOSAL, ANSWER, buildSid, isSid, parseSid, sidHas, chooseProposalCode, proposalForMessage,
   proposalMessage, formatProposal, parseProposal, proposalChecksum, formatProposalAnswer, parseProposalAnswer,
-  encodeTransfer } from './proposal.js';
+  encodeTransfer, proposalSizeProblem } from './proposal.js';
+import { gzipAvailable } from './gzip.js';
 import { md5 } from './mid.js';
 import { bytesToByteString, byteStringToBytes, decodeHeaderText, parseAddress } from './message.js';
 
@@ -200,7 +204,8 @@ class B2fSession {
     this.mycall = String(o.mycall).toUpperCase();
     this.targetcall = String(o.targetcall || '').toUpperCase();
     this.locator = o.locator || '';
-    this.gzip = o.gzip !== false;
+    // Offer G only if this runtime can actually gzip (CompressionStream/DecompressionStream; see gzip.js).
+    this.gzip = o.gzip !== false && gzipAvailable();
     this.ua = o.ua || DEFAULT_UA;
     if (/-/.test(this.ua.name) || /-/.test(this.ua.version)) throw new TypeError('ua name and version must not contain dashes');
     this.outbox = o.outbox || (async () => []);
@@ -451,6 +456,8 @@ class B2fSession {
       await this.readCompressed(prop);
       let msg;
       try { msg = await proposalMessage(prop); } catch (e) { throw new SessionError(`Unable to decode ${prop.mid}: ${e.message}`, 'protocol'); }
+      // The message must be the one proposed: a different MID inside would defeat the mailbox's duplicate check.
+      if (msg.mid !== prop.mid) throw new SessionError(`Proposed ${prop.mid} but the message inside is ${msg.mid || '(no MID)'}`, 'protocol');
       await this.handler(() => this.onReceived(msg, { mid: prop.mid, code: prop.code }));
       this.summary.received.push(prop.mid);
     }
@@ -463,6 +470,7 @@ class B2fSession {
       if (seen.has(p.mid)) { p.answer = ANSWER.defer; this.log(`# Deferring duplicate ${p.mid}`); }
       else if (p.code !== PROPOSAL.lzhuf && p.code !== PROPOSAL.gzip) { p.answer = ANSWER.defer; this.log(`# Deferring ${p.mid || '?'} (unsupported format)`); }
       else if (p.code === PROPOSAL.gzip && !this.gzip) { p.answer = ANSWER.defer; this.log(`# Deferring ${p.mid}: gzip proposed but we didn't offer it`); }
+      else if (proposalSizeProblem(p)) { p.answer = ANSWER.defer; this.log(`# Deferring ${p.mid}: ${proposalSizeProblem(p)}`); }
       else {
         const a = await this.handler(() => this.answerInbound({ ...p }));
         p.answer = [ANSWER.accept, ANSWER.reject, ANSWER.defer].includes(a) ? a : ANSWER.defer;

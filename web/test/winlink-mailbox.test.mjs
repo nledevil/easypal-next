@@ -117,22 +117,57 @@ async function storeChecks(mb, label) {
   try { await mb.importB2f(new TextEncoder().encode('not a message at all')); } catch (e) { bad = e instanceof B2fError; }
   check(bad, 'importB2f of something else: a B2fError');
   check(changes >= 8, `onChange: called on each change (${changes})`);
+
+  // Races (issue #25 E5): each check-and-write is one transaction, so concurrent calls can't overwrite each other.
+  const r1 = buildMessage({ from: 'W1AW', to: 'K1ABC', subject: 'Race', body: 'race one', date: new Date(date.getTime() + 600000) });
+  const both = await Promise.all([mb.addReceived(r1), mb.addReceived(Message.parse(r1.toBytes()))]);
+  check(both.filter(Boolean).length === 1, `two addReceived of one MID at once: exactly one added (${both})`);
+  await Promise.all([mb.move(r1.mid, 'archive'), mb.markRead(r1.mid)]);
+  const rr = await mb.get(r1.mid);
+  check(rr.folder === 'archive' && rr.unread === false, `move and markRead at once: both kept (${rr.folder}, unread ${rr.unread})`);
+  await Promise.all([mb.move(r1.mid, 'inbox'), mb.remove(r1.mid)]);
+  check(!(await mb.has(r1.mid)), 'move and remove at once: the removed message does not come back');
+  const r2 = buildMessage({ from: 'K1ABC', to: 'W1AW', subject: 'Race out', body: 'race two', date: new Date(date.getTime() + 660000) });
+  await mb.addOutgoing(r2);
+  const [ms] = await Promise.all([mb.markSent(r2.mid), mb.remove(r2.mid)]);
+  check(ms === true && !(await mb.has(r2.mid)), 'markSent and remove at once: the removed message does not come back');
+  const twice = await Promise.all([mb.addOutgoing(r2).then(() => 'ok', () => 'dup'), mb.addOutgoing(r2).then(() => 'ok', () => 'dup')]);
+  check(twice.sort().join() === 'dup,ok', `two addOutgoing of one MID at once: one refused (${twice})`);
   await mb.clear();
   check((await mb.list('sent')).length === 0 && (await mb.outbox()).length === 0, 'clear(): empty');
 }
 
 // A small IndexedDB fake: one database, object stores with keyPath, requests and transactions that complete
-// asynchronously. Enough for indexedDbBackend's calls.
+// asynchronously. Read-write transactions run one at a time, in the order they were opened, as IndexedDB runs
+// overlapping read-write transactions on one store; read-only ones run at once (and can interleave with them).
+// add() of a key already there fails with a ConstraintError that aborts the transaction unless the request's onerror
+// calls preventDefault(). Enough for indexedDbBackend's calls.
 function fakeIndexedDb() {
   const dbs = new Map();
   const later = (fn) => setTimeout(fn, 0);
+  let writeLock = Promise.resolve();
   const request = (fn, t) => {
     const req = {};
     t.pending++;
-    later(() => { req.result = fn(); req.onsuccess?.(); t.pending--; t.maybeDone(); });
+    t.ready.then(() => later(() => {
+      if (t.aborted) return;
+      try {
+        req.result = fn();
+        req.onsuccess?.();
+      } catch (err) {
+        req.error = err;
+        let prevented = false, stopped = false;
+        req.onerror?.({ preventDefault() { prevented = true; }, stopPropagation() { stopped = true; } });
+        if (!stopped) t.onerror?.();
+        if (!prevented) { t.aborted = true; t.error = err; t.finish(); later(() => t.onabort?.()); return; }
+      }
+      t.pending--;
+      t.maybeDone();
+    }));
     return req;
   };
   const clone = (v) => structuredClone(v);
+  const constraint = () => Object.assign(new Error('Key already exists in the object store.'), { name: 'ConstraintError' });
   return {
     open(name, version) {
       const req = {};
@@ -144,12 +179,22 @@ function fakeIndexedDb() {
           db = { stores, version, objectStoreNames: { contains: (n) => stores.has(n) },
             createObjectStore(n, { keyPath }) { stores.set(n, { keyPath, map: new Map() }); },
             close() {},
-            transaction(n) {
+            transaction(n, mode = 'readonly') {
               const store = stores.get(n);
-              const t = { pending: 0, done: false, maybeDone() { if (!t.pending && !t.done) { t.done = true; later(() => t.oncomplete?.()); } } };
+              const t = { pending: 0, done: false, aborted: false, error: null,
+                maybeDone() { if (!t.pending && !t.done) { t.done = true; t.finish(); later(() => t.oncomplete?.()); } } };
+              const whenDone = new Promise((r) => { t.finish = r; });
+              if (mode === 'readwrite') { t.ready = writeLock; writeLock = writeLock.then(() => whenDone); }
+              else t.ready = Promise.resolve();
+              t.ready.then(() => later(() => { if (!t.pending) t.maybeDone(); }));
               t.objectStore = () => ({
                 get: (k) => request(() => clone(store.map.get(k)), t),
                 put: (v) => request(() => { store.map.set(v[store.keyPath], clone(v)); return v[store.keyPath]; }, t),
+                add: (v) => request(() => {
+                  if (store.map.has(v[store.keyPath])) throw constraint();
+                  store.map.set(v[store.keyPath], clone(v));
+                  return v[store.keyPath];
+                }, t),
                 delete: (k) => request(() => { store.map.delete(k); }, t),
                 getAll: () => request(() => [...store.map.values()].map(clone), t),
                 clear: () => request(() => store.map.clear(), t),

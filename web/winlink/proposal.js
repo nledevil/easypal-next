@@ -16,6 +16,24 @@ import { compress as lzhufCompress, decompress as lzhufDecompress } from './lzhu
 import { gzip, gunzip } from './gzip.js';
 import { qEncode, decodeHeaderText, bytesToByteString, byteStringToBytes, Message, B2fError } from './message.js';
 
+// Size limits for what a remote proposes to us. A proposal's sizes come from the other station and are not trusted:
+// a size that isn't a plain decimal safe integer makes the proposal line malformed (a protocol error); a size over
+// these limits is deferred ("FS =", so the sender keeps the message) before we answer, and nothing is read for it.
+// Our own choice, not a number from Pat or the Winlink spec (wl2k-go sets no limit; Winlink's own clients cap
+// messages far lower than this): Winlink traffic is a few kilobytes and attachments are small (compose.js warns
+// above ATTACHMENT_WARN_BYTES), and over radio even 1 MB takes hours, so 8 MiB is generous for a real message
+// while a hostile peer can't make the page allocate or inflate more than that.
+export const MAX_MESSAGE_BYTES = 8 << 20;      // a proposal's (uncompressed) size
+export const MAX_COMPRESSED_BYTES = 8 << 20;   // a proposal's compressed size
+
+/** Why a parsed proposal is too large to accept (a short reason), or '' if its sizes are within the limits. */
+export function proposalSizeProblem(p) {
+  if (!Number.isSafeInteger(p.size) || !Number.isSafeInteger(p.compressedSize) || p.size < 0 || p.compressedSize < 0) return 'bad size';
+  if (p.size > MAX_MESSAGE_BYTES) return `size ${p.size} over the ${MAX_MESSAGE_BYTES}-byte limit`;
+  if (p.compressedSize > MAX_COMPRESSED_BYTES) return `compressed size ${p.compressedSize} over the ${MAX_COMPRESSED_BYTES}-byte limit`;
+  return '';
+}
+
 export const PROPOSAL = { basic: 'B', ascii: 'A', lzhuf: 'C', gzip: 'D' };
 export const ANSWER = { accept: '+', reject: '-', defer: '=' };
 
@@ -68,7 +86,10 @@ export async function proposalForMessage(message, code = PROPOSAL.lzhuf) {
 /** The message bytes a received proposal carries (its compressedData filled in by decodeTransfer). */
 export async function proposalData(prop) {
   if (!prop.compressedData || prop.compressedData.length !== prop.compressedSize) throw new B2fError('Proposal data incomplete', 'Proposal');
-  const data = prop.code === PROPOSAL.gzip ? await gunzip(prop.compressedData) : lzhufDecompress(prop.compressedData);
+  // Never inflate more than the proposal said (or the limit, if it said 0): a gzip bomb or a lying LZHUF length
+  // header stops there instead of filling memory.
+  const limit = prop.size > 0 ? Math.min(prop.size, MAX_MESSAGE_BYTES) : MAX_MESSAGE_BYTES;
+  const data = prop.code === PROPOSAL.gzip ? await gunzip(prop.compressedData, { maxBytes: limit }) : lzhufDecompress(prop.compressedData, { maxSize: limit });
   if (prop.size && data.length !== prop.size) throw new B2fError(`Message is ${data.length} bytes, the proposal said ${prop.size}`, 'Proposal');
   return data;
 }
@@ -97,7 +118,8 @@ export function parseProposal(line) {
   const [msgType, mid, size, csize] = parts;
   if (msgType !== 'EM' && msgType !== 'CM') throw new B2fError(`Expected message type CM or EM, but found ${msgType}`, 'Proposal');
   // wl2k-go reads a bad number as 0; we refuse the line instead.
-  if (!/^\d+$/.test(size) || !/^\d+$/.test(csize) || mid === '') throw new B2fError(`Malformed proposal: ${line}`, 'Proposal');
+  // Sizes must be plain decimal safe integers: a 400-digit field would otherwise become Infinity.
+  if (!/^\d{1,15}$/.test(size) || !/^\d{1,15}$/.test(csize) || mid === '') throw new B2fError(`Malformed proposal: ${line}`, 'Proposal');
   return { code, msgType, mid, size: +size, compressedSize: +csize, offset: 0 };
 }
 
@@ -143,7 +165,7 @@ export function parseProposalBlock(lines) {
 
 /**
  * Our answers to a received block, as wl2k-go chooses before asking the user's handler: a MID already proposed in
- * this block is deferred, an unsupported format (A/B, or unknown) is deferred; the rest get `decide(prop)`
+ * this block is deferred, an unsupported format (A/B, or unknown) is deferred, a size over the limits is deferred; the rest get `decide(prop)`
  * (default accept). Returns the answer characters.
  */
 export function answerProposals(props, decide = () => ANSWER.accept) {
@@ -152,6 +174,7 @@ export function answerProposals(props, decide = () => ANSWER.accept) {
     let a;
     if (seen.has(p.mid)) a = ANSWER.defer;
     else if (p.code !== PROPOSAL.lzhuf && p.code !== PROPOSAL.gzip) a = ANSWER.defer;
+    else if (proposalSizeProblem(p)) a = ANSWER.defer;
     else a = decide(p);
     if (p.mid) seen.add(p.mid);
     return a;

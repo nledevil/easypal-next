@@ -18,7 +18,7 @@ The files in `web/winlink/` are JavaScript ports, not copies: no upstream file i
 | `mid.js` | `fbb/mid.go` (MD5 written here from RFC 1321, as WebCrypto has none) |
 | `proposal.js` | `fbb/proposal.go`, `b2f.go`, `handshake.go`, `wl2k.go` (proposals, answers, checksum, SID, transfer framing) |
 | `session.js` | `fbb/wl2k.go`, `b2f.go`, `handshake.go`, `secure.go` (the salt and the ;PR formula), `helpers.go` (the B2F session: handshake, secure login, proposal blocks, transfers, turnover) |
-| `gzip.js` | written here: a wrapper over CompressionStream / Node zlib for the gzip ("D") proposals |
+| `gzip.js` | written here: a wrapper over CompressionStream / DecompressionStream for the gzip ("D") proposals, with a bounded inflate; no gzip (and no G in the SID) where they are missing |
 
 Where the port is deliberately stricter than wl2k-go (it throws instead of reading on with a zero or a broken file):
 non-numeric sizes in a proposal line or a Body/File header, a File header without a size, and a corrupt attachment.

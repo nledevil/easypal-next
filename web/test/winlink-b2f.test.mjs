@@ -8,7 +8,8 @@ import { createHash } from 'node:crypto';
 import zlib from 'node:zlib';
 import {
   compress, decompress, crc16, LzhufError,
-  gzip, gunzip, setGzipBackend, gzipBackendName, GzipError,
+  gzip, gunzip, setGzipBackend, gzipBackendName, gzipAvailable, GzipError, MAX_MESSAGE_BYTES, MAX_COMPRESSED_BYTES,
+  proposalSizeProblem,
   md5, base32, goTimeString, midFromPayload, generateMid, isValidMid,
   Message, Header, B2fError, parseAddress, formatAddress, parseDate, formatDate, qEncode, decodeHeaderText,
   bytesToByteString, textToBody,
@@ -89,7 +90,7 @@ console.log('LZHUF (byte-exact with wl2k-go)');
 
 console.log('Gzip (Pat\'s experiment) wrapper');
 {
-  check(['streams', 'zlib'].includes(await gzipBackendName()), `backend: ${await gzipBackendName()}`);
+  check(gzipBackendName() === 'streams' && gzipAvailable(), `backend: ${gzipBackendName()} (CompressionStream/DecompressionStream)`);
   const plain = enc('Mid: TESTMID00001\r\nBody: 5\r\n\r\nHello'.repeat(20));
   const gz = await gzip(plain);
   check(gz[0] === 0x1f && gz[1] === 0x8b && same(await gunzip(gz), plain), 'gzip round trip (CompressionStream/DecompressionStream)');
@@ -102,10 +103,38 @@ console.log('Gzip (Pat\'s experiment) wrapper');
   trailer.writeUInt32LE(plain.length, 4);
   const goStyle = new Uint8Array(Buffer.concat([Buffer.from('1f8b08000000000002ff', 'hex'), deflated, trailer]));
   check(same(await gunzip(goStyle), plain), 'reads a stream with Go\'s gzip header (XFL 2, OS 255)');
-  // The Node zlib fallback, as used where CompressionStream is missing.
-  setGzipBackend({ name: 'zlib', gzip: async (b) => new Uint8Array(zlib.gzipSync(b, { level: 9 })), gunzip: async (b) => new Uint8Array(zlib.gunzipSync(b)) });
-  check(same(await gunzip(gz), plain) && same(zlib.gunzipSync(await gzip(plain)), plain), 'zlib backend reads and writes the same format');
+  // A forced backend (tests) gets the output limit too.
+  let seenMax = 0;
+  setGzipBackend({ name: 'zlib', gzip: async (b) => new Uint8Array(zlib.gzipSync(b, { level: 9 })), gunzip: async (b, max) => { seenMax = max; return new Uint8Array(zlib.gunzipSync(b, { maxOutputLength: max })); } });
+  check(same(await gunzip(gz, { maxBytes: 5000 }), plain) && seenMax === 5000 && same(zlib.gunzipSync(await gzip(plain)), plain), 'a forced backend reads and writes the same format, and is given the limit');
   setGzipBackend(null);
+  // No CompressionStream/DecompressionStream (issue #25 E7): no gzip at all, rather than a fallback that can't load
+  // in a page; the session then leaves G out of its SID (winlink-session.test.mjs).
+  {
+    const { CompressionStream: CS, DecompressionStream: DS } = globalThis;
+    delete globalThis.CompressionStream; delete globalThis.DecompressionStream;
+    try {
+      check(!gzipAvailable() && gzipBackendName() === null, 'without the streams: gzipAvailable() is false');
+      check(await rejects(gzip(plain), GzipError) && await rejects(gunzip(gz), GzipError), 'without the streams: gzip/gunzip throw GzipError (no node:zlib import)');
+    } finally { globalThis.CompressionStream = CS; globalThis.DecompressionStream = DS; }
+    check(gzipAvailable(), 'streams back: gzip available again');
+  }
+  // Bounded inflate (issue #25 E2): a gzip bomb stops at the limit. 2048 copies of one full-flushed deflate segment
+  // of 1 MiB of zeros make a ~2 MB stream that would inflate to 2 GiB; with a 1 MiB limit it must stop at once.
+  {
+    const seg = zlib.deflateRawSync(new Uint8Array(1 << 20), { level: 9, finishFlush: zlib.constants.Z_FULL_FLUSH });
+    const parts = [Buffer.from('1f8b08000000000002ff', 'hex')];
+    for (let i = 0; i < 2048; i++) parts.push(seg);
+    parts.push(Buffer.from([3, 0]), Buffer.alloc(8)); // final empty block; a trailer we never reach
+    const bomb = new Uint8Array(Buffer.concat(parts));
+    const t0 = Date.now();
+    let err = null;
+    try { await gunzip(bomb, { maxBytes: 1 << 20 }); } catch (e) { err = e; }
+    const ms = Date.now() - t0;
+    check(err instanceof GzipError && /more than 1048576 bytes/.test(err.message) && ms < 5000, `gzip bomb (${bomb.length} bytes -> 2 GiB): stopped at the 1 MiB limit (${ms} ms, ${err?.message})`);
+    const small = await gzip(plain);
+    check(await rejects(gunzip(small, { maxBytes: plain.length - 1 }), GzipError) && same(await gunzip(small, { maxBytes: plain.length }), plain), 'the limit is exact: one byte over fails, the exact size passes');
+  }
   // Corrupt gzip.
   const badCrc = new Uint8Array(goStyle); badCrc[badCrc.length - 6] ^= 1;
   check(await rejects(gunzip(badCrc), GzipError), 'wrong CRC32 rejected');
@@ -202,6 +231,10 @@ console.log('Messages');
   }
   check(bytesToByteString(textToBody('a\nb\n')) === 'a\r\nb\r\n' && bytesToByteString(textToBody('')) === '' &&
     textToBody('x'.repeat(2000)).length === 2000 + 6 && bytesToByteString(textToBody('€')) === '?\r\n', 'body lines: CRLF, cut at 998 bytes, non-Latin-1 as ?');
+  // Issue #25 E3: the cut is made in the final Latin-1 bytes, so a character at byte 998 is never split.
+  check(bytesToByteString(textToBody(`${'a'.repeat(997)}é`)) === `${'a'.repeat(997)}é\r\n`, 'body: 997 ASCII + é at the 998-byte cut stays é (one line)');
+  check(bytesToByteString(textToBody(`${'a'.repeat(997)}éü`)) === `${'a'.repeat(997)}é\r\nü\r\n`, 'body: a Latin-1 line over 998 bytes is cut between characters');
+  check(bytesToByteString(textToBody('é'.repeat(1000))) === `${'é'.repeat(998)}\r\néé\r\n`, 'body: 1000 é are 1000 Latin-1 bytes, cut at 998');
 
   // Validation.
   const v = (f) => { const m = Message.create({ from: 'N0XYZ', mid: 'TESTMID00004' }); m.addTo('K1ABC'); m.setSubject('s'); m.setBody('b'); f(m); try { m.validate(); return ''; } catch (e) { return e.field; } };
@@ -243,9 +276,17 @@ console.log('Proposals');
   const d = parseProposal('FD EM ABCDEFGHIJKL 1000 400 0');
   check(d.code === 'D' && d.size === 1000 && d.compressedSize === 400, 'parses a gzip (FD) proposal');
   check(parseProposal('FB P K1ABC W1AW 12345 200').supported === false, 'old FBB B proposals recognised but unsupported');
-  for (const badLine of ['FC', 'FC EM MID 1 2', 'FC EM MID 1 2 0 9', 'FC XX MID 1 2 0', 'FC EM MID one 2 0', 'FE EM MID 1 2 0', 'GC EM MID 1 2 0']) {
+  for (const badLine of ['FC', 'FC EM MID 1 2', 'FC EM MID 1 2 0 9', 'FC XX MID 1 2 0', 'FC EM MID one 2 0', 'FE EM MID 1 2 0', 'GC EM MID 1 2 0',
+    `FC EM MID ${'9'.repeat(400)} 2 0`, 'FC EM MID 1 9007199254740993 0', 'FC EM MID -1 2 0', 'FC EM MID 1e9 2 0']) {
     check(throws(() => parseProposal(badLine), B2fError), `malformed proposal rejected: "${badLine}"`);
   }
+  // Issue #25 E2: sizes over the limits are deferred before anyone is asked (no allocation, no read).
+  const huge = parseProposal(`FC EM HUGEMSG00001 ${MAX_MESSAGE_BYTES + 1} 400 0`);
+  const hugeC = parseProposal(`FD EM HUGEMSG00002 1000 ${MAX_COMPRESSED_BYTES + 1} 0`);
+  const atLimit = parseProposal(`FC EM LIMITMSG0001 ${MAX_MESSAGE_BYTES} ${MAX_COMPRESSED_BYTES} 0`);
+  check(proposalSizeProblem(huge) && proposalSizeProblem(hugeC) && !proposalSizeProblem(atLimit) && !proposalSizeProblem(p), 'proposalSizeProblem: over the limits, not at them');
+  check(formatProposalAnswer(answerProposals([huge, hugeC, atLimit], () => ANSWER.accept)) === 'FS ==+', 'answers: a size or compressed size over the limit is deferred');
+  check(proposalSizeProblem({ size: Infinity, compressedSize: 1 }) === 'bad size' && proposalSizeProblem({ size: 1.5, compressedSize: 1 }) === 'bad size', 'proposalSizeProblem: non-integers refused');
   // Answers.
   check(formatProposalAnswer(answerProposals([p, p, parseProposal('FB P K1ABC W1AW 12345 200'), d])) === 'FS +==+', 'answers: duplicate MID and unsupported type deferred');
   check(formatProposalAnswer(answerProposals([p, d], (q) => (q.mid === p.mid ? ANSWER.reject : ANSWER.accept))) === 'FS -+', 'answers from a handler');
@@ -301,6 +342,12 @@ console.log('A message through a proposal and the link, both compressions');
   check(await rejects(proposalData({ ...dz, code: 'C' }), LzhufError), 'gzip data proposed as C (LZHUF) is rejected, not misread');
   check(await rejects(proposalData({ ...c, code: 'D' }), GzipError), 'LZHUF data proposed as D (gzip) is rejected');
   check(await rejects(proposalData({ ...c, size: 4 }), B2fError), 'size different from the proposal rejected');
+  // Inflation is bounded by the proposal's own size: gzip stops at it, LZHUF refuses a length header past it.
+  const bigData = enc('0123456789'.repeat(1000));
+  const dBig = await createProposal({ mid: 'X', title: 't', data: bigData, code: PROPOSAL.gzip });
+  const cBig = await createProposal({ mid: 'X', title: 't', data: bigData, code: PROPOSAL.lzhuf });
+  check(await rejects(proposalData({ ...dBig, size: 100 }), GzipError), 'D: data that inflates past the proposed size stops there (GzipError)');
+  check(await rejects(proposalData({ ...cBig, size: 100 }), LzhufError), 'C: an LZHUF length header past the proposed size is refused');
 
   console.log('Transfer framing corrupt input');
   const prop = await createProposal({ mid: 'TESTMID00006', title: 'T', data: Uint8Array.from({ length: 600 }, prng(5)) });

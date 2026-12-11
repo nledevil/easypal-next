@@ -5,8 +5,9 @@
 // Secure-login vectors are wl2k-go's fbb/secure_test.go. Nothing here opens a network connection.
 import {
   runSession, answerSession, secureLoginResponse, isLoginFailure, errLine, parseFW, parsePM, sortProposals, SessionError,
-  Message, createProposal, encodeTransfer, proposalChecksum, buildSid,
+  Message, createProposal, encodeTransfer, proposalChecksum, buildSid, MAX_MESSAGE_BYTES, PROPOSAL,
 } from '../winlink/index.js';
+import zlib from 'node:zlib';
 
 let failures = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };
@@ -429,6 +430,87 @@ async function clientAgainst(script, opts = {}) {
   check(!r2.ok && r2.e.code === 'protocol' && /B2 Forwarding/.test(r2.e.message), 'a remote without B2 in its SID is refused');
 }
 check(buildSid('EasyPalNext', '0.1') === '[EasyPalNext-0.1-B2FHMG$]', 'our default SID offers gzip');
+
+console.log('Untrusted input (issue #25)');
+const ck = (pl) => proposalChecksum([pl]).toString(16).toUpperCase().padStart(2, '0');
+{
+  // E2: a proposal over the size limit is deferred before FS, and nothing is read for it.
+  const pl = `FC EM HUGEMSG00001 ${MAX_MESSAGE_BYTES + 1} 1000 0`;
+  let asked = 0;
+  const { r, extra } = await clientAgainst(async (s) => {
+    await s.send(`${pl}\rF> ${ck(pl)}\r`);
+    const fs = await s.line();
+    await s.send('FQ\r');
+    return fs;
+  }, { answerInbound: () => { asked++; return '+'; } });
+  check(extra === 'FS =' && r.ok && JSON.stringify(r.v.inboundDeferred) === '["HUGEMSG00001"]' && asked === 0, `size over ${MAX_MESSAGE_BYTES}: deferred (FS =) without asking the mailbox`);
+}
+{
+  // E2: a compressed size over the limit too.
+  const pl = 'FC EM HUGEMSG00002 1000 999999999999 0';
+  const { r, extra } = await clientAgainst(async (s) => { await s.send(`${pl}\rF> ${ck(pl)}\r`); const fs = await s.line(); await s.send('FQ\r'); return fs; });
+  check(extra === 'FS =' && r.ok, 'a 1 TB compressed size: deferred, nothing allocated');
+}
+{
+  // E2: a size that isn't a safe integer is a malformed proposal: a protocol error, never FS +.
+  const pl = `FC EM HUGEMSG00003 ${'9'.repeat(400)} 100 0`;
+  const { r, tail } = await clientAgainst(async (s) => { await s.send(`${pl}\rF> ${ck(pl)}\r`); });
+  check(!r.ok && r.e.code === 'protocol' && /Unable to parse proposal/.test(r.e.message) && !tail.includes('FS'), 'a 400-digit size: protocol error, no answer sent');
+}
+{
+  // E2: a gzip bomb behind a small FD proposal: inflating stops at the proposed size; nothing delivered.
+  const seg = zlib.deflateRawSync(new Uint8Array(1 << 20), { level: 9, finishFlush: zlib.constants.Z_FULL_FLUSH });
+  const parts = [Buffer.from('1f8b08000000000002ff', 'hex')];
+  for (let i = 0; i < 16; i++) parts.push(seg);
+  parts.push(Buffer.from([3, 0]), Buffer.alloc(8));
+  const bomb = new Uint8Array(Buffer.concat(parts));
+  const prop = { code: PROPOSAL.gzip, msgType: 'EM', mid: 'BOMBMSG00001', title: 'Bomb', size: 2000, compressedSize: bomb.length, compressedData: bomb, offset: 0 };
+  const pl = `FD EM ${prop.mid} ${prop.size} ${prop.compressedSize} 0`;
+  let received = 0;
+  const t0 = Date.now();
+  const { r, extra, tail } = await clientAgainst(async (s) => {
+    await s.send(`${pl}\rF> ${ck(pl)}\r`);
+    const fs = await s.line();
+    await s.sendBytes(encodeTransfer(prop));
+    return fs;
+  }, { onReceived: async () => { received++; } });
+  check(extra === 'FS +' && !r.ok && r.e.code === 'protocol' && /more than 2000 bytes/.test(r.e.message) && tail.includes('*** Unable to decode') && received === 0,
+    `gzip bomb (${bomb.length} bytes -> 16 MiB) proposed as 2000 bytes: stopped at 2000, protocol error, nothing delivered (${Date.now() - t0} ms)`);
+}
+{
+  // E4: the message inside must carry the proposed MID.
+  const m = makeMessage('W1AW', 'K1ABC', 'INNERMSG0001', 'Inner', 'Body text');
+  const prop = await createProposal({ mid: 'OUTERMSG0001', title: m.subject(), data: m.toBytes() });
+  const pl = `FC EM ${prop.mid} ${prop.size} ${prop.compressedSize} 0`;
+  let received = 0;
+  const { r, tail } = await clientAgainst(async (s) => {
+    await s.send(`${pl}\rF> ${ck(pl)}\r`);
+    await s.line();
+    await s.sendBytes(encodeTransfer(prop));
+  }, { onReceived: async () => { received++; } });
+  check(!r.ok && r.e.code === 'protocol' && /Proposed OUTERMSG0001 but the message inside is INNERMSG0001/.test(r.e.message) && tail.includes('*** Proposed OUTERMSG0001') &&
+    received === 0 && r.e.summary.received.length === 0, 'MID mismatch between proposal and message: protocol error before onReceived');
+}
+{
+  // E7: a browser without CompressionStream/DecompressionStream does not offer G, and proposes FC to a G peer.
+  const { CompressionStream: CS, DecompressionStream: DS } = globalThis;
+  delete globalThis.CompressionStream; delete globalThis.DecompressionStream;
+  try {
+    const L = link();
+    const msg = makeMessage('K1ABC', 'N0XYZ', 'NOGZIPMSG001', 'No gzip here', 'Hello');
+    const p = settle(runSession({ conn: L.a, mycall: 'K1ABC', targetcall: 'N0XYZ', locator: 'FN31PR', outbox: async () => [msg] }));
+    const s = scripted(L.b);
+    await s.send('[PAT-0.16.0-B2FHMG$]\rN0XYZ >\r');
+    let line;
+    while ((line = await s.line()) !== null && !line.startsWith('F')) { /* handshake */ }
+    check(line.startsWith('FC EM NOGZIPMSG001 ') && L.text('ab').includes('-B2FHM$]') && !L.text('ab').includes('B2FHMG$'), 'no gzip in this runtime: no G in our SID, FC to a G peer');
+    await s.send('FS =\rFF\r');
+    await s.line();
+    s.close();
+    await p;
+  } finally { globalThis.CompressionStream = CS; globalThis.DecompressionStream = DS; }
+}
+
 
 console.log(failures ? `\n${failures} FAILED` : '\nall ok');
 process.exit(failures ? 1 : 0);
