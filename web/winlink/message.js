@@ -233,23 +233,30 @@ export function parseDate(str) {
 
 /**
  * wl2k-go's StringToBody: every line (split at \n, a trailing \r dropped) ends with \r\n, lines longer than 998
- * bytes are cut, then the text goes to ISO-8859-1.
+ * bytes are cut. Each line goes to its final ISO-8859-1 bytes first and is then cut every 998 bytes, so a cut never
+ * falls inside a character (wl2k-go cuts the UTF-8 text, which can split one).
  */
 export function textToBody(text) {
   const lines = text.split('\n');
   if (lines.length && lines[lines.length - 1] === '') lines.pop(); // bufio.Scanner: no empty token after a final \n
-  let out = '';
+  const parts = [];
+  let total = 0;
   for (let line of lines) {
     if (line.endsWith('\r')) line = line.slice(0, -1);
-    let bytes = utf8(line);
+    let bytes = toLatin1(line);
     do {
       const n = Math.min(bytes.length, 998);
-      out += new TextDecoder().decode(bytes.subarray(0, n)) + '\r\n';
+      parts.push(bytes.subarray(0, n), CRLF);
+      total += n + 2;
       bytes = bytes.subarray(n);
     } while (bytes.length);
   }
-  return toLatin1(out);
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
 }
+const CRLF = Uint8Array.of(13, 10);
 
 // ---- the message -------------------------------------------------------------------------------------------
 

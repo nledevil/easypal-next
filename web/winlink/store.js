@@ -11,7 +11,11 @@
 // without upgrading the database the gallery and the log use. Record:
 //   { mid, folder, bytes: Uint8Array, added (ms), date (ms | null), from, to: [..], cc: [..], subject, size,
 //     files: number, unread: boolean }
-// createMailbox(backend) takes any { get, put, delete, getAll, clear } (memoryBackend() for the tests).
+// createMailbox(backend) takes any { get, put, add, update, delete, getAll, clear } (memoryBackend() for the tests).
+// add(rec) and update(mid, fn) are each one read-write transaction, so two tabs or two calls can't race:
+//   add(rec)         -> Promise<boolean>   false (nothing written) if a record with that MID exists (objectStore.add)
+//   update(mid, fn)  -> Promise<rec|null>  fn(current record or undefined) returns the new record, or null for no
+//                                          change; read and write happen in the same transaction
 import { Message, formatAddress } from './message.js';
 
 export const FOLDERS = ['inbox', 'outbox', 'sent', 'archive'];
@@ -45,6 +49,14 @@ export function memoryBackend() {
   return {
     async get(mid) { return copy(map.get(mid)); },
     async put(rec) { map.set(rec.mid, copy(rec)); },
+    // No await between the check and the write: each is atomic, like one IndexedDB transaction.
+    async add(rec) { if (map.has(rec.mid)) return false; map.set(rec.mid, copy(rec)); return true; },
+    async update(mid, fn) {
+      const next = fn(copy(map.get(mid)));
+      if (!next) return null;
+      map.set(mid, copy(next));
+      return copy(next);
+    },
     async delete(mid) { map.delete(mid); },
     async getAll() { return [...map.values()].map(copy); },
     async clear() { map.clear(); },
@@ -75,6 +87,28 @@ export function indexedDbBackend(idb = globalThis.indexedDB) {
   return {
     get: (mid) => tx('readonly', (s) => s.get(mid)),
     put: (rec) => tx('readwrite', (s) => s.put(rec)),
+    // objectStore.add fails with a ConstraintError for a key already there: that is our "duplicate", not an error.
+    add: (rec) => tx('readwrite', (s) => {
+      const out = { result: true };
+      const req = s.add(rec);
+      req.onerror = (e) => {
+        if (req.error?.name !== 'ConstraintError') return;
+        out.result = false;
+        e.preventDefault(); // don't abort the transaction
+        e.stopPropagation(); // nor reach the transaction's onerror
+      };
+      return out;
+    }),
+    // Read, decide and write in one read-write transaction (it stays alive while we answer the get).
+    update: (mid, fn) => tx('readwrite', (s) => {
+      const out = { result: null };
+      const req = s.get(mid);
+      req.onsuccess = () => {
+        const next = fn(req.result);
+        if (next) { s.put(next); out.result = next; }
+      };
+      return out;
+    }),
     delete: (mid) => tx('readwrite', (s) => s.delete(mid)),
     getAll: () => tx('readonly', (s) => s.getAll()),
     clear: () => tx('readwrite', (s) => s.clear()),
@@ -87,10 +121,17 @@ export function createMailbox(backend = indexedDbBackend()) {
   const toMessage = (rec) => Message.parse(rec.bytes);
 
   // bytes: the wire format as it came (an import keeps the file byte for byte), else built from the message.
-  async function put(message, folder, extra, bytes = message.toBytes()) {
+  // Added only if no record has that MID yet (one transaction); null if one does.
+  async function add(message, folder, extra, bytes = message.toBytes()) {
     const rec = summarize(Message.parse(bytes), bytes, folder, extra);
-    await backend.put(rec);
+    if (!(await backend.add(rec))) return null;
     changed();
+    return rec;
+  }
+  // A conditional change in one transaction: fn(rec) returns the new record or null. The new record, or null.
+  async function update(mid, fn) {
+    const rec = await backend.update(mid, (r) => (r ? fn(r) : null));
+    if (rec) changed();
     return rec;
   }
 
@@ -118,8 +159,9 @@ export function createMailbox(backend = indexedDbBackend()) {
     /** A message written here: checked (validate() throws a B2fError naming the field), then into the Outbox. */
     async addOutgoing(message) {
       message.validate();
-      if (await backend.get(message.mid)) throw new Error(`A message with MID ${message.mid} is already in the mailbox`);
-      return put(message, 'outbox');
+      const rec = await add(message, 'outbox');
+      if (!rec) throw new Error(`A message with MID ${message.mid} is already in the mailbox`);
+      return rec;
     },
 
     /** For the session: the messages waiting in the Outbox, oldest first. */
@@ -134,11 +176,7 @@ export function createMailbox(backend = indexedDbBackend()) {
 
     /** For the session: a message from the Outbox went out; it moves to Sent. False if it isn't in the Outbox. */
     async markSent(mid) {
-      const rec = await backend.get(mid);
-      if (!rec || rec.folder !== 'outbox') return false;
-      await backend.put({ ...rec, folder: 'sent', sentAt: Date.now() });
-      changed();
-      return true;
+      return !!(await update(mid, (r) => (r.folder === 'outbox' ? { ...r, folder: 'sent', sentAt: Date.now() } : null)));
     },
 
     /** For the session: a message came in. Into the Inbox, unread; false (and nothing kept) for a MID already here. */
@@ -146,26 +184,17 @@ export function createMailbox(backend = indexedDbBackend()) {
       const raw = message instanceof Uint8Array ? message : undefined;
       const msg = raw ? Message.parse(raw) : message;
       if (!msg?.mid) throw new Error('A received message without a MID');
-      if (await backend.get(msg.mid)) return false;
-      await put(msg, folder, { unread: folder === 'inbox' }, raw);
-      return true;
+      return !!(await add(msg, folder, { unread: folder === 'inbox' }, raw));
     },
 
     async markRead(mid, read = true) {
-      const rec = await backend.get(mid);
-      if (!rec || rec.unread === !read) return;
-      await backend.put({ ...rec, unread: !read });
-      changed();
+      await update(mid, (r) => (r.unread === !read ? null : { ...r, unread: !read }));
     },
 
     /** To another folder (Archive). */
     async move(mid, folder) {
       if (!FOLDERS.includes(folder)) throw new Error(`No folder ${folder}`);
-      const rec = await backend.get(mid);
-      if (!rec) return false;
-      await backend.put({ ...rec, folder });
-      changed();
-      return true;
+      return !!(await update(mid, (r) => ({ ...r, folder })));
     },
 
     /** Gone for good. */
