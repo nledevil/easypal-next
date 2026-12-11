@@ -25,6 +25,9 @@ export const NOTIFY_DIR = 'RxOkNotifications1';
 export const WEB_PREFIX = 'epn-';
 export const TX1_NAME = 'TX1.jpg';
 const MAX_BODY = 4 * 1024 * 1024;
+// A download comes from whatever server an announcement off the air names: it is cut off past
+// this size, while it streams (EasyPal pictures are tens of kilobytes).
+export const MAX_DOWNLOAD = 8 * 1024 * 1024;
 
 const join = (...parts) => parts.filter(Boolean).join('/');
 const safeName = (n) => typeof n === 'string' && n.length > 0 && n.length < 200 && !/[\/\\\r\n]/.test(n);
@@ -32,12 +35,12 @@ const safeName = (n) => typeof n === 'string' && n.length > 0 && n.length < 200 
 const webName = (n) => n === 'index.html' || n === TX1_NAME || (typeof n === 'string' && n.startsWith(WEB_PREFIX) && /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}$/.test(n) && !n.includes('..'));
 const safeHost = (h) => typeof h === 'string' && /^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(h);
 
-async function withFtp(server, fn) {
+async function withFtp(server, fn, options = {}) {
   if (!safeHost(server?.host)) throw Object.assign(new Error('bad server host'), { status: 400 });
   // EasyPal always uses port 21 and the announcement carries no port. HYBRID_FTP_PORT overrides
   // it for every server, to test against a local server that can't have port 21.
   const port = Number(process.env.HYBRID_FTP_PORT) || Number(server.port) || 21;
-  const ftp = await FtpClient.connect({ host: server.host, port, user: server.user || 'anonymous', password: server.password || '' });
+  const ftp = await FtpClient.connect({ host: server.host, port, user: server.user || 'anonymous', password: server.password || '', ...options });
   try {
     return await fn(ftp);
   } finally {
@@ -56,12 +59,18 @@ export const actions = {
     return { ok: true };
   },
 
-  async download({ server, name }) {
+  // ftpOptions: for tests only (FtpClient timeouts); not taken from the page's request.
+  async download({ server, name }, { maxBytes = MAX_DOWNLOAD, ftpOptions } = {}) {
     if (!safeName(name)) throw Object.assign(new Error('bad request'), { status: 400 });
     return withFtp(server, async (ftp) => {
       await ftp.cd(join(server.directory, FILES_DIR));
-      return ftp.get(name);
-    });
+      try {
+        return await ftp.get(name, { maxBytes });
+      } catch (err) {
+        if (err.code === 'too-large') err.status = 413;
+        throw err;
+      }
+    }, ftpOptions);
   },
 
   async notify({ server, name, callsign, snr }) {

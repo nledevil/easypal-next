@@ -49,6 +49,7 @@ The picture goes to an FTP server, and only a short announcement goes over the a
 
 - Sending: upload the file as `hybridFileName(call, n, name)` to `<directory>/HybridFiles1`, then `encodeHybrid(name, server, call)`.
 - Receiving: `setHybridEnabled(true)` and `onHybridRequest`. The receiver calls it with the server and file to fetch. The app downloads the file, saves it at `localPath`, and calls `hybridDownloadFinished(true)`; `onFile` then delivers it like any other file.
+- Each `HybridRequest` has an `id`; finish it with `hybridDownloadFinished(id, ok)` (JS: `rx.finishHybridDownload(id, bytes)`). A second announcement can arrive while the first file is still being fetched, and each file is saved under its own request's path. `hybridDownloadFinished(ok)` without an id finishes the oldest open download.
 - `parseHybridAnnouncement` only accepts a plausible host name and printable fields, because any bytes "decrypt" to something.
 - `./build/hamdrm-hybrid-test picture.jp2` and `node wasm/test/hybrid.mjs build-wasm/hamdrm.mjs picture.jp2` test all of this in memory.
 - QSSTV fix: `hybridCrypt::reverseString` wrote into an empty `QString` by index. Qt 5 grew the string, Qt 6 doesn't, so it crashed. It now reverses in place.
@@ -250,3 +251,11 @@ Reed–Solomon decoder `ftrsd`, Karn's RS code, `igray.c`, wsprd's `fano.c`) is 
   half at about -24.5 dB (WSJT-X: -25 dB), every one at -23; JT9-1 half at about -26 dB (WSJT-X:
   -27), every one at -25. Shorthand RRR at -29 dB. JT65's reported S/N is within 1–2 dB; JT9's
   reads 2–4 dB low (not tracked down: the constant in `symspec2` is WSJT-X's).
+
+## Received data is untrusted (2026-12-10, #26)
+
+- **File names:** `safeFileName()` keeps only the part after the last `/` or `\`, drops control characters, turns `:` into `_`, refuses `.`/`..`/empty (`unnamed`) and caps the length at 200. QSSTV's joins of a received name to the receive directory go through it (`shim/rxpath.h`), so a name from the air can't point outside it; `onFile`, `onProgress`, `incompleteFiles()` and BSR names report the safe name.
+- **BSRs:** `parseBsr()` accepts only segment numbers 0–32767, ranges that go up, and at most 32768 segments; anything else is "a BSR that could not be read".
+- **JPEG 2000:** `decodeJp2()` refuses a picture whose header claims more than 8192 on a side or 8 megapixels, before OpenJPEG decodes (and allocates) it.
+- **Hybrid:** a second hybrid file in one session was never delivered: QSSTV's `ff->disconnect()` reached `QObject::disconnect()`. The `ftpFunctions` stand-in now hides it.
+- Tested by `node web/test/easypal-rx.test.mjs [hamdrm.mjs]`.

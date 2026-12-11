@@ -2,19 +2,25 @@
 // for the page. Passive mode only (EPSV, else PASV), binary transfers.
 //   const ftp = await FtpClient.connect({ host, port, user, password });
 //   await ftp.cd('n0call/HybridFiles1', { create: true });
-//   await ftp.put('de_N0CALL-1-photo.jp2', bytes);  const bytes = await ftp.get(name);
+//   await ftp.put('de_N0CALL-1-photo.jp2', bytes);  const bytes = await ftp.get(name, { maxBytes });
 //   await ftp.list(); await ftp.delete(name); await ftp.close();
+// Deadlines: each command's reply, and a data connection that goes quiet, get timeoutMs. While a
+// transfer runs the control connection is quiet by design, so its timeout is suspended then and
+// the transfer as a whole gets transferMs instead. A download larger than maxBytes is cut off.
 import net from 'node:net';
 
-const TIMEOUT_MS = 20000;
+const TIMEOUT_MS = 20000;                 // a reply, or a stalled data connection
+const TRANSFER_MS = 10 * 60 * 1000;       // a whole upload or download
+export const MAX_GET_BYTES = 16 * 1024 * 1024;
+const MAX_LIST_BYTES = 1024 * 1024;
 
 export class FtpError extends Error {
   constructor(message, code) { super(message); this.code = code; }
 }
 
 export class FtpClient {
-  static async connect({ host, port = 21, user = 'anonymous', password = '' }) {
-    const c = new FtpClient(host);
+  static async connect({ host, port = 21, user = 'anonymous', password = '', timeoutMs = TIMEOUT_MS, transferMs = TRANSFER_MS }) {
+    const c = new FtpClient(host, { timeoutMs, transferMs });
     await c.open(host, port);
     try {
       await c.expect(null, [220]);
@@ -28,8 +34,10 @@ export class FtpClient {
     return c;
   }
 
-  constructor(host) {
+  constructor(host, { timeoutMs = TIMEOUT_MS, transferMs = TRANSFER_MS } = {}) {
     this.host = host;
+    this.timeoutMs = timeoutMs;
+    this.transferMs = transferMs;
     this.lines = [];
     this.waiters = [];
     this.partial = '';
@@ -37,7 +45,7 @@ export class FtpClient {
 
   open(host, port) {
     return new Promise((resolve, reject) => {
-      this.socket = net.connect({ host, port, timeout: TIMEOUT_MS }, resolve);
+      this.socket = net.connect({ host, port, timeout: this.timeoutMs }, resolve);
       this.socket.setEncoding('latin1');
       this.socket.on('data', (d) => this.onData(d));
       this.socket.on('timeout', () => this.socket.destroy(new FtpError(`FTP: ${host} timed out`)));
@@ -108,7 +116,7 @@ export class FtpClient {
     }
     if (!port) throw new FtpError('FTP: no data port');
     return new Promise((resolve, reject) => {
-      const s = net.connect({ host: this.host, port, timeout: TIMEOUT_MS }, () => resolve(s));
+      const s = net.connect({ host: this.host, port, timeout: this.timeoutMs }, () => resolve(s));
       s.on('error', reject);
       s.on('timeout', () => s.destroy(new FtpError('FTP: data connection timed out')));
     });
@@ -127,65 +135,87 @@ export class FtpClient {
     }
   }
 
-  async put(name, bytes) {
-    const data = await this.dataConnection();
-    const closed = new Promise((resolve, reject) => { data.on('close', resolve); data.on('error', reject); });
+  // One transfer on a data connection: sends cmd and waits for the server's go-ahead (then calls
+  // go, which may start sending), for done (the data connection finished) and the closing reply.
+  // The control connection is quiet while the data flows, so its timeout is off until done; the
+  // whole transfer gets transferMs. If the transfer fails part way (too large, too slow, cut off),
+  // what the control connection will say next is unknown, so it is closed too.
+  async transfer(data, cmd, done, { go, refused } = {}) {
+    done.catch(() => {});   // it can fail before it is awaited
     try {
-      await this.send(`STOR ${name}`, [125, 150]);
+      await this.send(cmd, [125, 150]);
     } catch (err) {
       data.destroy();
+      if (refused) return refused(err);
       throw err;
     }
-    data.end(Buffer.from(bytes));
-    await closed;
+    this.socket.setTimeout(0);
+    const deadline = setTimeout(() => data.destroy(new FtpError('FTP: the transfer took too long')), this.transferMs);
+    try {
+      go?.();
+      await done;
+    } catch (err) {
+      data.destroy();
+      this.abandon(err);
+      throw err;
+    } finally {
+      clearTimeout(deadline);
+      if (!this.closed) this.socket.setTimeout(this.timeoutMs);
+    }
     await this.expect(null, [226, 250]);
   }
 
-  async get(name) {
+  abandon(err) {
+    this.fail(err);
+    this.socket.destroy();
+  }
+
+  async put(name, bytes) {
     const data = await this.dataConnection();
+    const done = new Promise((resolve, reject) => { data.on('close', resolve); data.on('error', reject); });
+    await this.transfer(data, `STOR ${name}`, done, { go: () => data.end(Buffer.from(bytes)) });
+  }
+
+  // Reads the data connection, at most maxBytes: past that it is cut off and this fails, so a
+  // server that streams without end can't fill the memory.
+  readAll(data, maxBytes, what) {
     const chunks = [];
+    let size = 0;
     const done = new Promise((resolve, reject) => {
-      data.on('data', (c) => chunks.push(c));
+      data.on('data', (c) => {
+        size += c.length;
+        if (size > maxBytes) data.destroy(new FtpError(`FTP: ${what} is larger than ${maxBytes} bytes`, 'too-large'));
+        else chunks.push(c);
+      });
       data.on('end', resolve);
       data.on('error', reject);
+      data.on('close', () => reject(new FtpError('FTP: data connection closed early')));   // no-op after end
     });
-    try {
-      await this.send(`RETR ${name}`, [125, 150]);
-    } catch (err) {
-      data.destroy();
-      throw err;
-    }
-    await done;
-    await this.expect(null, [226, 250]);
-    return new Uint8Array(Buffer.concat(chunks));
+    return { done, bytes: () => Buffer.concat(chunks) };
+  }
+
+  async get(name, { maxBytes = MAX_GET_BYTES } = {}) {
+    const data = await this.dataConnection();
+    const r = this.readAll(data, maxBytes, name);
+    await this.transfer(data, `RETR ${name}`, r.done);
+    return new Uint8Array(r.bytes());
   }
 
   // Names in the current directory.
   async list() {
     const data = await this.dataConnection();
-    let text = '';
-    const done = new Promise((resolve, reject) => {
-      data.setEncoding('latin1');
-      data.on('data', (c) => { text += c; });
-      data.on('end', resolve);
-      data.on('error', reject);
-    });
-    try {
-      await this.send('NLST', [125, 150]);
-    } catch (err) {
-      data.destroy();
-      if (err.code === 450 || err.code === 550) return [];   // empty or missing directory
-      throw err;
-    }
-    await done;
-    await this.expect(null, [226, 250]);
-    return text.split(/\r?\n/).map((l) => l.replace(/^.*\//, '')).filter(Boolean);
+    const r = this.readAll(data, MAX_LIST_BYTES, 'the directory listing');
+    let empty = false;
+    // 450/550: an empty or missing directory.
+    await this.transfer(data, 'NLST', r.done, { refused: (err) => { if (err.code === 450 || err.code === 550) empty = true; else throw err; } });
+    if (empty) return [];
+    return r.bytes().toString('latin1').split(/\r?\n/).map((l) => l.replace(/^.*\//, '')).filter(Boolean);
   }
 
   async delete(name) { await this.send(`DELE ${name}`, [250]); }
 
   async close() {
-    try { await this.send('QUIT', [221]); } catch {}
+    if (!this.closed) try { await this.send('QUIT', [221]); } catch {}
     this.socket.destroy();
   }
 }

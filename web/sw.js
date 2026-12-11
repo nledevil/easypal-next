@@ -19,7 +19,7 @@ const FILES = [
   // are saved on demand (ON_DEMAND below), English needs none
   'i18n-pages.js',
   // the EasyPal mode
-  'modes/easypal/index.js', 'modes/easypal/defaults.js', 'modes/easypal/modem.js', 'modes/easypal/hybrid.js',
+  'modes/easypal/index.js', 'modes/easypal/defaults.js', 'modes/easypal/modem.js', 'modes/easypal/file-waiters.js', 'modes/easypal/hybrid.js',
   'modes/easypal/bsr.js', 'modes/easypal/fix-mode.js', 'modes/easypal/hybrid-format.js', 'modes/easypal/resend.js',
   'modes/easypal/messages.js', 'modes/easypal/messages-format.js', 'modes/easypal/forms-panel.js',
   'modes/easypal/setups.js', 'modes/easypal/setups-panel.js', 'modes/easypal/effects-panel.js', 'modes/easypal/wf-picture.js',

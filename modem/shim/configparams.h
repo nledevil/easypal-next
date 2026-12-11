@@ -3,6 +3,10 @@
 #include "appglobal.h"
 // Only the settings the modem itself reads. Defined in src/globals.cpp.
 extern QString rxDRMImagesPath;
+#ifdef HAMDRM_SAFE_RX_JOIN
+#include "rxpath.h"
+#define rxDRMImagesPath (::hamdrm::detail::RxDir{})   // see rxpath.h
+#endif
 extern QString myCallsign;
 extern bool enableHybridRx;
 extern bool enableHybridNotify;

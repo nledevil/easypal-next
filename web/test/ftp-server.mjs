@@ -1,11 +1,13 @@
 // A tiny in-memory FTP server, for testing hybrid mode without a real one. Not for real use.
 //   const srv = await startFtpServer({ user: 'u', password: 'p', pasvOnly: false });
 //   srv.port; srv.files (Map "dir/name" -> Buffer); await srv.close();
+//   streams: { "dir/name": async (dataSocket) => {...} }   RETR of that path runs the function
+//            instead (to test servers that send slowly or without end); 226 follows once it returns.
 // Run alone for a manual test:  node web/test/ftp-server.mjs [port] [user] [password]
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 
-export function startFtpServer({ port = 0, user = 'test', password = 'test', pasvOnly = false, log = false } = {}) {
+export function startFtpServer({ port = 0, user = 'test', password = 'test', pasvOnly = false, log = false, streams = {} } = {}) {
   const files = new Map();
   const dirs = new Set(['']);
   const sockets = new Set();
@@ -97,6 +99,10 @@ export function startFtpServer({ port = 0, user = 'test', password = 'test', pas
           }
           case 'RETR': {
             const p = path(arg);
+            if (streams[p]) {
+              await withData(async (s) => { s.on('error', () => {}); await streams[p](s); if (!ctl.destroyed) reply('226 Transfer complete'); });
+              break;
+            }
             if (!files.has(p)) { dataReady?.then((s) => s.destroy()); dataReady = null; reply('550 No such file'); break; }
             await withData(async (s) => { s.end(files.get(p)); await new Promise((r) => s.on('close', r)); reply('226 Transfer complete'); });
             break;

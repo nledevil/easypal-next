@@ -390,7 +390,7 @@ export function repeaterHears(msg, { snr = null, source = 'air' } = {}) {
 }
 
 // Keep a file just received for the repeater? (Marks its gallery record.)
-export const repeaterKeeps = (msg) => settings.rptrOn && state.source === 'air' &&
+export const repeaterKeeps = (msg) => settings.rptrOn && (msg.source || state.source) === 'air' &&
   keepForRepeater(msg.name, msg.callsign, { banned: settings.rptrBanned, allowed: settings.rptrAllowed });
 export const repeaterStored = () => { if (settings.rptrOn) showOwn(); };
 

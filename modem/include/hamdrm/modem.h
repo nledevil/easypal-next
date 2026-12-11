@@ -66,8 +66,16 @@ struct BsrRequest {
     bool hasMode = false;
     TxParams mode;                 // valid when hasMode (callsign and reedSolomon unset)
 };
-// Parses a received bsr.bin. Returns false if it isn't one.
+// Parses a received bsr.bin. Returns false if it isn't one, or if it names segments outside the
+// protocol's range (0-32767) or more than kMaxBsrSegments of them: it comes off the air.
 bool parseBsr(const QByteArray& bsr, BsrRequest& out);
+inline constexpr int kMaxBsrSegment = 32767;    // MOT segment numbers are 15 bits
+inline constexpr int kMaxBsrSegments = 32768;
+
+// A file name received over the air, reduced to a plain name that is safe to put in a
+// directory: only the part after the last / or \, no control characters, no ':', not "." or
+// "..", at most 200 characters (the extension kept). The receiver saves files under this name.
+QString safeFileName(const QString& name);
 
 // Hybrid mode (EasyPal's): the picture goes to an FTP server, and the radio sends only a short
 // announcement, a file named "de_<call>-<n>-<name>" whose body is the server's details,
@@ -123,6 +131,7 @@ struct HybridRequest {
     QString directory;     // remote directory, already including HybridFiles1
     QString remoteName;    // file to fetch
     QString localPath;     // where the decoder expects it to be saved
+    unsigned id = 0;       // pass to hybridDownloadFinished(id, ok): downloads may overlap
 };
 
 // A file this receiver has only part of: something to send a BSR for.
@@ -170,10 +179,12 @@ public:
     QByteArray makeBsr(unsigned transportId, bool easypalFormat = true);
 
     // Hybrid mode. Return true if the download was started, then call
-    // hybridDownloadFinished() once it has been saved to request.localPath (or failed).
-    // With no handler, hybrid files are ignored.
+    // hybridDownloadFinished(request.id, ok) once it has been saved to request.localPath (or
+    // failed). A second announcement can arrive before the first download ends, so each request
+    // is finished by its id. With no handler, hybrid files are ignored.
     std::function<bool(const HybridRequest&)> onHybridRequest;
-    void hybridDownloadFinished(bool ok);
+    void hybridDownloadFinished(unsigned id, bool ok);
+    void hybridDownloadFinished(bool ok);   // finishes the oldest download still open
     // Hybrid is off by default, as in QSSTV/EasyPal.
     void setHybridEnabled(bool on);
 
