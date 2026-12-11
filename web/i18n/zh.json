@@ -1578,6 +1578,14 @@
   "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "关闭 PTT 失败:电台可能仍在发射。请检查,如是请手动切换到接收。",
   "Radio is receiving": "电台正在接收",
   "Send PTT off again": "再次发送 PTT 关闭",
-  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "电台的端口已断开,无法发送 PTT 关闭。请确认电台没有在发射,然后按此按钮。"
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "电台的端口已断开,无法发送 PTT 关闭。请确认电台没有在发射,然后按此按钮。",
+  "Not saved: the storage for this site is full. Download it now, or delete older files and retry.": "未保存：本站的存储空间已满。请立即下载，或删除较旧的文件后重试。",
+  "Not saved in this browser. Download it now, or retry.": "未保存在此浏览器中。请立即下载，或重试。",
+  "Download": "下载",
+  "Retry": "重试",
+  "{1} file not saved: download it to keep it": "{1} 个文件未保存：请下载以保留",
+  "{1} files not saved: download them to keep them": "{1} 个文件未保存：请下载以保留",
+  "{1} not saved in this browser: export the log to keep it": "{1} 条未保存在此浏览器中：请导出日志以保留",
+  "{1} not saved in this browser: export the log to keep them": "{1} 条未保存在此浏览器中：请导出日志以保留"
  }
 }

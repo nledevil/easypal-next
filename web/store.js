@@ -45,19 +45,26 @@ function db() {
       if (blocked) blockedHandler(false);
       resolve(d);
     };
-    req.onerror = () => { clearTimeout(slow); reject(req.error); };
+    // Not open (private mode, storage off, a broken profile): try again next time rather than keep failing.
+    req.onerror = () => { clearTimeout(slow); dbPromise = null; reject(req.error); };
   });
   return dbPromise;
 }
 
+// A write the browser won't keep fails the promise, never leaves it waiting: a full disk (quota)
+// aborts the transaction when it commits, with no error event, so "abort" fails it too (issue #31).
 function tx(store, mode, fn) {
   return db().then((d) => new Promise((resolve, reject) => {
     const t = d.transaction(store, mode);
     const result = fn(t.objectStore(store));
     t.oncomplete = () => resolve(result?.result ?? result);
     t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error || new globalThis.DOMException('The write was not kept.', 'AbortError'));
   }));
 }
+
+// The browser's storage for this site is full (the error a failed write gives).
+export const isQuotaError = (err) => err?.name === 'QuotaExceededError' || err?.name === 'NS_ERROR_DOM_QUOTA_REACHED';
 
 export const addReceived = (rec) => tx('received', 'readwrite', (s) => s.add(rec));   // -> new id
 export const allReceived = () => tx('received', 'readonly', (s) => s.getAll());       // oldest first

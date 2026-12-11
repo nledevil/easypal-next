@@ -5,17 +5,25 @@ import { formatFrequency } from './cat.js';
 import { addLog, allLog, clearLog } from './store.js';
 import { toAdif, toCsv } from './log-format.js';
 import { printLog } from './print.js';
-import { $, fmtTime, disableLink } from './ui.js';
+import { $, fmtTime, disableLink, setText } from './ui.js';
 import { t, plural } from './i18n.js';
 
 export let logEntries = [];
 const logListeners = new Set();
 export function onLogChange(fn) { logListeners.add(fn); }
 
+// Entries this browser would not keep (storage full, IndexedDB failing): still in the log and its
+// exports, and the count says so, so they can be exported before a reload loses them (issue #31).
+let unsaved = 0;
+
 export function log(entry) {
   const e = { time: Date.now(), callsign: '', ...entry };
   logEntries.push(e);
-  addLog(e).catch((err) => console.warn('log entry not saved:', err));
+  addLog(e).catch((err) => {
+    console.warn('log entry not saved:', err);
+    unsaved++;
+    renderLog();
+  });
   renderLog();
 }
 
@@ -57,7 +65,13 @@ function renderLog() {
     cell(r.freq);
   }
   const n = logEntries.length;
-  $('log-count').textContent = n ? plural(n, '{1} entry', '{1} entries') : '';
+  const count = $('log-count');
+  setText(count, [
+    n > 0 && plural(n, '{1} entry', '{1} entries'),
+    unsaved > 0 && ' · ',
+    unsaved > 0 && plural(unsaved, '{1} not saved in this browser: export the log to keep it', '{1} not saved in this browser: export the log to keep them'),
+  ]);
+  count.classList.toggle('bad', unsaved > 0);
   $('log-clear').disabled = !n;
   $('log-print').disabled = !n;
   // Export links, rebuilt with the log (it is small).
@@ -81,6 +95,7 @@ $('log-clear').onclick = async () => {
   if (!confirm(t('Delete the whole station log from this browser? Export it first to keep a copy.'))) return;
   await clearLog();
   logEntries = [];
+  unsaved = 0;
   renderLog();
 };
 

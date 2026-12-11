@@ -1578,6 +1578,14 @@
   "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "PTT aus fehlgeschlagen: Das Funkgerät sendet womöglich noch. Prüfen Sie es und schalten Sie es gegebenenfalls von Hand auf Empfang.",
   "Radio is receiving": "Funkgerät ist auf Empfang",
   "Send PTT off again": "PTT aus erneut senden",
-  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Der Port des Funkgeräts ist weg, daher kann PTT aus nicht gesendet werden. Prüfen Sie, dass das Funkgerät nicht sendet, und drücken Sie dann hier."
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Der Port des Funkgeräts ist weg, daher kann PTT aus nicht gesendet werden. Prüfen Sie, dass das Funkgerät nicht sendet, und drücken Sie dann hier.",
+  "Not saved: the storage for this site is full. Download it now, or delete older files and retry.": "Nicht gespeichert: Der Speicher für diese Website ist voll. Jetzt herunterladen oder ältere Dateien löschen und erneut versuchen.",
+  "Not saved in this browser. Download it now, or retry.": "Nicht in diesem Browser gespeichert. Jetzt herunterladen oder erneut versuchen.",
+  "Download": "Herunterladen",
+  "Retry": "Erneut versuchen",
+  "{1} file not saved: download it to keep it": "{1} Datei nicht gespeichert: herunterladen, um sie zu behalten",
+  "{1} files not saved: download them to keep them": "{1} Dateien nicht gespeichert: herunterladen, um sie zu behalten",
+  "{1} not saved in this browser: export the log to keep it": "{1} nicht in diesem Browser gespeichert: Log exportieren, um ihn zu behalten",
+  "{1} not saved in this browser: export the log to keep them": "{1} nicht in diesem Browser gespeichert: Log exportieren, um sie zu behalten"
  }
 }

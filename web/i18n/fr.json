@@ -1578,6 +1578,14 @@
   "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "Échec du relâchement du PTT : le poste émet peut-être encore. Vérifiez-le et passez-le en réception à la main si c'est le cas.",
   "Radio is receiving": "Le poste est en réception",
   "Send PTT off again": "Renvoyer l'arrêt du PTT",
-  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Le port du poste a disparu, l'arrêt du PTT ne peut donc pas être envoyé. Vérifiez que le poste n'émet pas, puis appuyez ici."
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Le port du poste a disparu, l'arrêt du PTT ne peut donc pas être envoyé. Vérifiez que le poste n'émet pas, puis appuyez ici.",
+  "Not saved: the storage for this site is full. Download it now, or delete older files and retry.": "Non enregistré : le stockage de ce site est plein. Téléchargez-le maintenant, ou supprimez des fichiers plus anciens et réessayez.",
+  "Not saved in this browser. Download it now, or retry.": "Non enregistré dans ce navigateur. Téléchargez-le maintenant, ou réessayez.",
+  "Download": "Télécharger",
+  "Retry": "Réessayer",
+  "{1} file not saved: download it to keep it": "{1} fichier non enregistré : téléchargez-le pour le garder",
+  "{1} files not saved: download them to keep them": "{1} fichiers non enregistrés : téléchargez-les pour les garder",
+  "{1} not saved in this browser: export the log to keep it": "{1} non enregistrée dans ce navigateur : exportez le journal pour la garder",
+  "{1} not saved in this browser: export the log to keep them": "{1} non enregistrées dans ce navigateur : exportez le journal pour les garder"
  }
 }

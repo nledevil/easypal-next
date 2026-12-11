@@ -1578,6 +1578,14 @@
   "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "PTT fra mislykkedes: radioen sender måske stadig. Tjek den, og sæt den på modtagelse i hånden, hvis den gør.",
   "Radio is receiving": "Radioen modtager",
   "Send PTT off again": "Send PTT fra igen",
-  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Radioens port er væk, så PTT fra kan ikke sendes. Tjek at radioen ikke sender, og tryk så her."
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Radioens port er væk, så PTT fra kan ikke sendes. Tjek at radioen ikke sender, og tryk så her.",
+  "Not saved: the storage for this site is full. Download it now, or delete older files and retry.": "Ikke gemt: lagerpladsen for dette websted er fuld. Download den nu, eller slet ældre filer og prøv igen.",
+  "Not saved in this browser. Download it now, or retry.": "Ikke gemt i denne browser. Download den nu, eller prøv igen.",
+  "Download": "Download",
+  "Retry": "Prøv igen",
+  "{1} file not saved: download it to keep it": "{1} fil ikke gemt: download den for at beholde den",
+  "{1} files not saved: download them to keep them": "{1} filer ikke gemt: download dem for at beholde dem",
+  "{1} not saved in this browser: export the log to keep it": "{1} ikke gemt i denne browser: eksportér loggen for at beholde den",
+  "{1} not saved in this browser: export the log to keep them": "{1} ikke gemt i denne browser: eksportér loggen for at beholde dem"
  }
 }

@@ -1578,6 +1578,14 @@
   "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "Не удалось выключить PTT: радиостанция, возможно, всё ещё передаёт. Проверьте её и при необходимости переключите на приём вручную.",
   "Radio is receiving": "Радиостанция на приёме",
   "Send PTT off again": "Ещё раз выключить PTT",
-  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Порт радиостанции пропал, поэтому выключение PTT отправить нельзя. Убедитесь, что радиостанция не передаёт, и нажмите здесь."
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "Порт радиостанции пропал, поэтому выключение PTT отправить нельзя. Убедитесь, что радиостанция не передаёт, и нажмите здесь.",
+  "Not saved: the storage for this site is full. Download it now, or delete older files and retry.": "Не сохранено: хранилище этого сайта заполнено. Скачайте файл сейчас или удалите старые файлы и повторите.",
+  "Not saved in this browser. Download it now, or retry.": "Не сохранено в этом браузере. Скачайте файл сейчас или повторите.",
+  "Download": "Скачать",
+  "Retry": "Повторить",
+  "{1} file not saved: download it to keep it": "{1} {1|one=файл не сохранён|few=файла не сохранены|many=файлов не сохранены|other=файла не сохранены}: скачайте, чтобы сохранить",
+  "{1} files not saved: download them to keep them": "{1} {1|one=файл не сохранён|few=файла не сохранены|many=файлов не сохранены|other=файла не сохранены}: скачайте, чтобы сохранить",
+  "{1} not saved in this browser: export the log to keep it": "{1} {1|one=запись не сохранена|few=записи не сохранены|many=записей не сохранены|other=записи не сохранены} в этом браузере: экспортируйте журнал, чтобы сохранить",
+  "{1} not saved in this browser: export the log to keep them": "{1} {1|one=запись не сохранена|few=записи не сохранены|many=записей не сохранены|other=записи не сохранены} в этом браузере: экспортируйте журнал, чтобы сохранить"
  }
 }

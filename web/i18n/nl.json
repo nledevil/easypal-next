@@ -1578,6 +1578,14 @@
   "PTT off failed: the radio may still be transmitting. Check it, and switch it to receive by hand if it is.": "PTT uit mislukt: de radio zendt mogelijk nog. Controleer hem en zet hem zo nodig met de hand op ontvangst.",
   "Radio is receiving": "Radio staat op ontvangst",
   "Send PTT off again": "PTT uit opnieuw sturen",
-  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "De poort van de radio is weg, dus PTT uit kan niet worden gestuurd. Controleer dat de radio niet zendt en druk dan hierop."
+  "The radio's port is gone, so PTT off can't be sent. Check the radio is not transmitting, then press this.": "De poort van de radio is weg, dus PTT uit kan niet worden gestuurd. Controleer dat de radio niet zendt en druk dan hierop.",
+  "Not saved: the storage for this site is full. Download it now, or delete older files and retry.": "Niet opgeslagen: de opslag voor deze site is vol. Download het nu, of verwijder oudere bestanden en probeer opnieuw.",
+  "Not saved in this browser. Download it now, or retry.": "Niet opgeslagen in deze browser. Download het nu, of probeer opnieuw.",
+  "Download": "Downloaden",
+  "Retry": "Opnieuw proberen",
+  "{1} file not saved: download it to keep it": "{1} bestand niet opgeslagen: download het om het te bewaren",
+  "{1} files not saved: download them to keep them": "{1} bestanden niet opgeslagen: download ze om ze te bewaren",
+  "{1} not saved in this browser: export the log to keep it": "{1} niet opgeslagen in deze browser: exporteer het log om het te bewaren",
+  "{1} not saved in this browser: export the log to keep them": "{1} niet opgeslagen in deze browser: exporteer het log om ze te bewaren"
  }
 }
