@@ -1,7 +1,7 @@
 // The QSO conversation (WSJT-X's Rx Frequency pane): which messages belong, order, trimming, and
 // when a new conversation starts:  node web/test/conversation.test.mjs
 import { parse, newQso, step, answer } from '../modes/ft8/qso.js';
-import { MAX_LINES, emptyConversation, belongs, addLine, addDecode, addSent, startsConversation, followQso } from '../modes/ft8/conversation.js';
+import { MAX_LINES, emptyConversation, belongs, addDecode, addSent, startsConversation, followQso } from '../modes/ft8/conversation.js';
 
 let failures = 0;
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures++; };

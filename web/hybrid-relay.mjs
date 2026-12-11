@@ -30,7 +30,7 @@ const MAX_BODY = 4 * 1024 * 1024;
 export const MAX_DOWNLOAD = 8 * 1024 * 1024;
 
 const join = (...parts) => parts.filter(Boolean).join('/');
-const safeName = (n) => typeof n === 'string' && n.length > 0 && n.length < 200 && !/[\/\\\r\n]/.test(n);
+const safeName = (n) => typeof n === 'string' && n.length > 0 && n.length < 200 && !/[/\\\r\n]/.test(n);
 // The web page writes only its own files: index.html, TX1.jpg and its pictures (and thumbnails).
 const webName = (n) => n === 'index.html' || n === TX1_NAME || (typeof n === 'string' && n.startsWith(WEB_PREFIX) && /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}$/.test(n) && !n.includes('..'));
 const safeHost = (h) => typeof h === 'string' && /^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(h);

@@ -29,7 +29,6 @@ console.log('Log export');
   check(recs[2].includes('<BAND:3>40m') && !recs[2].includes('RST_RCVD'), 'a BSR, no SNR');
   // Every length prefix matches its value in bytes.
   const bad = [...adif.matchAll(/<(\w+):(\d+)>/g)].filter((m) => {
-    const v = adif.slice(m.index + m[0].length, m.index + m[0].length + Number(m[2]));
     return adif[m.index + m[0].length + Number(m[2])] !== ' ';
   });
   check(bad.length === 0, 'every field length is right');

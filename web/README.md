@@ -174,6 +174,14 @@ HYBRID_FTP_PORT=2121 node web/serve.mjs 8080    # Station setup → Hybrid: serv
 
 Browsers allow microphone access and Web Serial on `localhost` without HTTPS. Any other host needs HTTPS.
 
+## Lint
+
+```bash
+cd web && npm install && npm run lint     # ESLint 10 with the settings in eslint.config.mjs
+```
+
+The only npm packages are ESLint and its two helpers, as dev dependencies pinned in `package-lock.json` (`node_modules/` is not committed, and nothing from npm reaches the page). CI runs the same lint before the tests. Each kind of file gets its own globals: the page's modules the browser's, `*-worker.js` a worker's, `capture-worklet.js` an AudioWorklet's, `sw.js` a service worker's, and the `.mjs` files and tests Node's. The vendored `modes/ft8/vendor/` is skipped. `no-control-regex` and `no-useless-assignment` are off on purpose (see the config).
+
 ## Publish
 
 The page is live at https://easypal.org/app/ as static files only. No hybrid relay runs there. For hybrid mode, users run the relay on their own computer, which the page offers as a download, `easypal-relay.mjs`.

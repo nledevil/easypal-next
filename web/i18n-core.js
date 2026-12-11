@@ -331,8 +331,8 @@ const PROSE_SKIP = new Set(['script', 'style', 'template', 'pre', 'svg', 'canvas
 const PROSE_ATTRS = new Set(ATTRS);
 const tagOf = (el) => String(el.tagName || '').toLowerCase();
 const keeps = (el) => el.getAttribute?.('translate') === 'no';
-const escText = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/ /g, '&nbsp;');
-const escAttr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/ /g, '&nbsp;');
+const escText = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\u00a0/g, '&nbsp;');
+const escAttr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\u00a0/g, '&nbsp;');
 
 function serialize(nodes, state) {
   let out = '';

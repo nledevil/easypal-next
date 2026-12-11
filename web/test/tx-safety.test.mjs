@@ -86,6 +86,7 @@ class FakeContext {
     };
   }
 }
+// eslint-disable-next-line no-self-assign -- makes setSinkId an own property, as the browser has it
 FakeContext.prototype.setSinkId = FakeContext.prototype.setSinkId;   // the browser has it
 globalThis.AudioContext = FakeContext;
 
