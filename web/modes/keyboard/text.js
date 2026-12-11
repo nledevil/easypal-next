@@ -52,3 +52,21 @@ export function qsoProblem({ call, rstSent, rstRcvd }, { rstOk = (r) => /^[1-5][
   for (const r of [rstSent, rstRcvd]) if (!rstOk(String(r ?? '').trim().toUpperCase())) return rstHint;
   return '';
 }
+
+// ---------------------------------------------------------------- receive
+// Received bytes as text, for the modes that print what fldigi's decoder gives (Olivia, Contestia,
+// THOR, DominoEX, MT63): UTF-8 (across pushes), a line ending CR, LF or CR LF as one new line (CR
+// LF even when split across pushes: a block may end with the CR and the next start with the LF),
+// tab and backspace (delete the last character) kept, other control characters dropped (the nulls
+// Olivia and MT63 idle with).
+export class RxText {
+  constructor() { this.decoder = new TextDecoder('utf-8'); this.cr = false; }
+  add(bytes) {
+    // Control characters out first, so an idle null between CR and LF doesn't part them.
+    let s = this.decoder.decode(bytes, { stream: true }).replace(/[\x00-\x07\x0b\x0c\x0e-\x1f\x7f]/g, '');
+    if (!s) return '';
+    if (this.cr && s.startsWith('\n')) s = s.slice(1);   // the LF of a CR LF split across pushes
+    this.cr = s.endsWith('\r');                         // ('' after that LF: nothing pending)
+    return s.replace(/\r\n?/g, '\n');
+  }
+}

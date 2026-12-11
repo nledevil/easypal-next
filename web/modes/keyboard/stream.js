@@ -43,10 +43,21 @@ export class TxFeeder {
     return r.pcm;
   }
 
+  // The audio for text, or (the modem failing) the error, the text kept as not sent: Stop's
+  // unsent() puts it back in the box rather than losing it.
+  async encodeOrKeep(text, opts) {
+    try {
+      return await this.encode(text, opts);
+    } catch (err) {
+      for (const ch of text) this.pending.push({ at: Infinity, ch });
+      throw err;
+    }
+  }
+
   async first() {
     const text = this.take();
     if (!text) return null;
-    return this.piece(text, await this.encode(text, { finish: false }));
+    return this.piece(text, await this.encodeOrKeep(text, { finish: false }));
   }
 
   // transmit.js asks for more while less than a second of audio is left: the next piece typed,
@@ -56,7 +67,7 @@ export class TxFeeder {
     const text = this.take();
     if (text) {
       this.idleSince = null;
-      return this.piece(text, await this.encode(text, { finish: false }));
+      return this.piece(text, await this.encodeOrKeep(text, { finish: false }));
     }
     this.idleSince ??= this.now();
     if (this.ending || this.now() - this.idleSince >= this.idleHoldMs) {
@@ -78,4 +89,35 @@ export class TxFeeder {
   }
 
   unsent() { return this.pending.map((p) => p.ch).join(''); }
+}
+
+// ---------------------------------------------------------------- settings held while sending
+// fldigi's modem settings are global: a new submode, bandwidth or frequency set while a streamed
+// transmission runs would change the transmitter part way through it (Olivia switched from 8/250
+// to 32/1000 mid-over sent minutes of garbage). holdWhileSending(modem) makes the modem's
+// configure() and setFrequency() calls made between txStart() and txEnd() wait, in order, until
+// txEnd(); the transmission keeps the settings it started with. The receiver doesn't hear during
+// our own transmission, so it misses nothing. setFrequency() held returns the frequency asked for.
+// Used by each streamed keyboard modem (Olivia, THOR, MT63, MFSK, FSQ, Hell, RTTY).
+export function holdWhileSending(modem, held = ['configure', 'setFrequency']) {
+  const real = {};
+  for (const k of [...held, 'txStart', 'txEnd']) real[k] = modem[k].bind(modem);
+  let waiting = null;   // [[name, args]] while a transmission runs
+  for (const k of held) {
+    modem[k] = (...args) => {
+      if (!waiting) return real[k](...args);
+      waiting.push([k, args]);
+      return k === 'setFrequency' ? args[0] : undefined;
+    };
+  }
+  modem.txStart = (...args) => { waiting ??= []; return real.txStart(...args); };
+  modem.txEnd = (...args) => {
+    const r = real.txEnd(...args);
+    const calls = waiting || [];
+    waiting = null;
+    for (const [k, a] of calls) real[k](...a);
+    return r;
+  };
+  Object.defineProperty(modem, 'sending', { get: () => !!waiting, configurable: true });
+  return modem;
 }

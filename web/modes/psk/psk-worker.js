@@ -5,7 +5,8 @@
 //      {type:'tune', hz, search}         move the receiver; search: find the signal near hz (a waterfall click)
 //      {type:'rxPort'} + MessagePort      live 48 kHz audio from the capture worklet
 //      {type:'rx', samples}               48 kHz audio from elsewhere (a recording)
-//      {type:'txActive', on}              ignore what the receiver hears while we transmit
+//      {type:'txActive', on}              ignore what the receiver hears while we transmit; afterwards a
+//                                         fresh receiver on the same frequency
 //      {type:'encode', id, text, submode, hz}   -> result: {pcm: Int16Array 48 kHz, starts, seconds}
 //      {type:'txStart', id, submode, hz}  -> result: true; a streamed transmission starts (psk-core.js PskTxStream)
 //      {type:'txAdd', id, text, minSamples, finish}   -> result: {pcm, starts}, its next piece
@@ -70,6 +71,7 @@ async function handle(e) {
       push(msg.samples);
       break;
     case 'txActive':
+      if (txActive && !msg.on) rx.reset();   // after our own transmission: start clean, same frequency
       txActive = !!msg.on;
       break;
     case 'encode':
@@ -95,6 +97,12 @@ async function handle(e) {
   }
 }
 
-// Messages are handled in order, each after the modem has loaded.
+// Messages are handled in order, each after the modem has loaded; if it did not load, a message
+// asking for an answer gets the error as its answer.
 let queue = Promise.resolve();
-onmessage = (e) => { queue = queue.then(() => handle(e)).catch((err) => console.error(err)); };
+onmessage = (e) => {
+  queue = queue.then(() => handle(e)).catch((err) => {
+    if (e.data?.id) postMessage({ type: 'error', id: e.data.id, message: err?.message || String(err) });
+    else console.error(err);
+  });
+};

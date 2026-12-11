@@ -8,6 +8,9 @@
 // receiver finds the signal's timing and frequency itself, within 4 tone spacings either way.
 // The price is speed, and a delay: the decoder prints a block about four blocks after hearing it.
 
+import { holdWhileSending } from '../keyboard/stream.js';
+import { RxText } from '../keyboard/text.js';
+
 export const PCM_SCALE = 29000;   // peak of the transmitted audio, as FT8's
 export const TONES = [4, 8, 16, 32, 64];
 export const BANDWIDTHS = [125, 250, 500, 1000, 2000];   // Hz
@@ -63,18 +66,9 @@ export function sendable(text, mode = 'olivia') {
 }
 
 // ---------------------------------------------------------------- receive
-// Received bytes as text: UTF-8 (across pushes), a line ending CR, LF or CR LF as one new line
-// (fldigi sends LF, Contestia can only send CR, other programs CR LF), tab and backspace (delete
-// the last character) kept, other control characters dropped.
-export class RxText {
-  constructor() { this.decoder = new TextDecoder('utf-8'); this.cr = false; }
-  add(bytes) {
-    let s = this.decoder.decode(bytes, { stream: true });
-    if (this.cr && s.startsWith('\n')) s = s.slice(1);
-    if (s) this.cr = s.endsWith('\r');
-    return s.replace(/\r\n?/g, '\n').replace(/[\x00-\x07\x0b-\x1f\x7f]/g, '');
-  }
-}
+// Received text: ../keyboard/text.js's RxText (UTF-8, CR, LF or CR LF as one new line; fldigi
+// sends LF, Contestia can only send CR, other programs CR LF), shared with THOR and MT63.
+export { RxText };
 
 export class OliviaModem {
   // m: the module from createOlivia(). Only one at a time: fldigi's settings are global.
@@ -84,6 +78,7 @@ export class OliviaModem {
     this.cfg = { mode: 'olivia', tones: 8, bandwidth: 250, reverse: false, squelch: true, squelchLevel: 5 };
     this.rx = new RxText();
     this.configure({});
+    holdWhileSending(this);   // a transmission keeps the settings it started with
   }
 
   // { mode: 'olivia' | 'contestia', tones, bandwidth (Hz), reverse, squelch, squelchLevel (0-100) }:

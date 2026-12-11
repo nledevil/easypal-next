@@ -31,7 +31,7 @@ const FILES = [
   'modes/keyboard/panel.js', 'modes/keyboard/text.js', 'modes/keyboard/stream.js', 'modes/keyboard/keyboard.css',
   'modes/keyboard/pictures.js', 'modes/keyboard/pictures-core.js',
   // RSID, fldigi's mode identifier (RxID and TxID)
-  'rsid.js', 'rsid-core.js', 'rsid-worker.js', 'wasm/rsid.mjs', 'wasm/rsid.wasm',
+  'rsid.js', 'rsid-core.js', 'rsid-worker.js', 'worker-client.js', 'wasm/rsid.mjs', 'wasm/rsid.wasm',
   // the PSK mode
   'modes/psk/index.js', 'modes/psk/defaults.js', 'modes/psk/psk-core.js', 'modes/psk/psk-worker.js', 'modes/psk/psk.css', 'wasm/psk.mjs', 'wasm/psk.wasm',
   // the CW mode

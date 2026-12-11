@@ -18,6 +18,7 @@ import { modeName, isDominoex, timing, airtime, sendable, prepare, cqText, callD
 const IDLE_SAMPLES = Math.round(0.25 * SAMPLE_RATE);   // idle sent at a time while the box is empty
 const sub = () => settings.thorSubmode;
 const txCfg = () => ({ submode: sub(), fec: settings.thorFec });
+let sending = null;   // txCfg() as a streamed transmission started, while it runs
 // The squelch level: THOR's and DominoEX's apart, as their metrics read differently.
 const squelchLevel = () => (isDominoex(sub()) ? settings.dominoexSquelchLevel : settings.thorSquelchLevel);
 
@@ -33,12 +34,13 @@ const kb = keyboardMode({
     // the secondary text (our callsign) while waiting for more, and fldigi's end of an over.
     async open() {
       await kb.worker.request({ type: 'txStart', hz: settings.thorFreq });
+      sending = txCfg();   // the worker holds setting changes until txEnd: so does prepare()
       return {
         encode: (text, { finish }) => kb.worker.request({ type: 'txAdd', text, minSamples: text ? 0 : IDLE_SAMPLES, finish }),
-        close: () => kb.worker.post({ type: 'txEnd' }),
+        close: () => { sending = null; kb.worker.post({ type: 'txEnd' }); },
       };
     },
-    prepare: (text) => prepare(text, txCfg()),
+    prepare: (text) => prepare(text, sending || txCfg()),
     note(text) {
       const { text: t, dropped } = sendable(text, txCfg());
       if (!t.trim()) return '';

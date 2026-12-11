@@ -63,6 +63,7 @@ import { morsePcm, joinPcm } from '../../ops.js';
 import { log } from '../../log.js';
 import { $, setStatus as setStatusOf, showHeaderState, openSetup, setText } from '../../ui.js';
 import { rsidAhead } from '../../rsid.js';
+import { workerClient } from '../../worker-client.js';
 import { withRsid } from '../../rsid-core.js';
 import { splitCalls, takePiece, insertAt, qsoProblem } from './text.js';
 import { TxFeeder } from './stream.js';
@@ -73,33 +74,11 @@ const SEGMENT_CHARS = 400;  // a piece is closed at the next space after this ma
 const ID_GAP = 0.5;         // seconds between the waterfall text or CW ID and the text
 
 // ---------------------------------------------------------------- the worker
-// Requests get an id and a promise; other messages go to onEvent.
+// Requests get an id and a promise; other messages go to onEvent. A worker that fails (its modem
+// did not load, or it crashed) rejects every request waiting and each one after
+// (../../worker-client.js), so a transmission waiting on it ends with a message instead of hanging.
 export function startWorker(url, { onEvent, onFailed }) {
-  const w = new Worker(url, { type: 'module' });
-  const pending = new Map();
-  let nextId = 1;
-  w.onmessage = (e) => {
-    const m = e.data;
-    if (m.type === 'failed') { onFailed(m.message); return; }
-    if ((m.type === 'result' || m.type === 'error') && pending.has(m.id)) {
-      const p = pending.get(m.id);
-      pending.delete(m.id);
-      if (m.type === 'error') p.reject(new Error(m.message)); else p.resolve(m.result);
-      return;
-    }
-    onEvent(m);
-  };
-  w.onerror = (e) => onFailed(e.message || 'unknown error');
-  return {
-    post: (msg, transfer = []) => w.postMessage(msg, transfer),
-    request(msg, transfer = []) {
-      const id = nextId++;
-      return new Promise((resolve, reject) => {
-        pending.set(id, { resolve, reject });
-        w.postMessage({ ...msg, id }, transfer);
-      });
-    },
-  };
+  return workerClient(new Worker(url, { type: 'module' }), { onEvent, onFailed });
 }
 
 export function keyboardMode(spec) {
@@ -147,6 +126,7 @@ export function keyboardMode(spec) {
       else spec.onMessage?.(m);
     },
     onFailed(why) {
+      ready = false;
       showHeaderState({ mode: id, ready: false, text: `${name} modem failed` });
       setStatus(`The ${name} modem did not load: ${why}`, 'bad');
     },
@@ -343,6 +323,7 @@ export function keyboardMode(spec) {
       return;
     }
     if (transmitting()) return;
+    if (worker.failed) { setTxStatus(`The ${name} modem did not load: ${worker.failed}`, 'bad'); return; }
     if (!ready) { setTxStatus(`The ${name} modem is still loading.`); return; }
     if (!box.value.trim()) { setTxStatus('Type something in the TX box to send.'); box.focus(); return; }
     if (!settings.callsign) { setTxStatus('Set your callsign in Station setup before transmitting.', 'bad'); openSetup('callsign'); return; }

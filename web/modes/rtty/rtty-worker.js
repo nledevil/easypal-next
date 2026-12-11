@@ -39,7 +39,13 @@ function heard(samples) {
 }
 
 let queue = loaded;
-onmessage = (e) => { queue = queue.then(() => handle(e)); };
+// A message asking for an answer after the modem failed to load gets the error as its answer.
+onmessage = (e) => {
+  queue = queue.then(() => handle(e), (err) => {
+    if (e.data?.id) postMessage({ type: 'error', id: e.data.id, message: err?.message || String(err) });
+    throw err;
+  });
+};
 
 function handle(e) {
   const m = e.data;
@@ -82,6 +88,7 @@ function handle(e) {
         break;
       }
       case 'txEnd':
+        modem.txEnd();
         break;
       case 'rx':
         heard(m.samples);

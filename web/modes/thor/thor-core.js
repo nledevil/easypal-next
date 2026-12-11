@@ -13,6 +13,7 @@
 import { RxText } from '../olivia/olivia-core.js';
 
 import { PictureFeed, sizeIndex } from '../keyboard/pictures-core.js';
+import { holdWhileSending } from '../keyboard/stream.js';
 
 export const PCM_SCALE = 29000;   // peak of the transmitted audio, as FT8's
 
@@ -178,6 +179,7 @@ export class ThorModem {
     this.rx = new RxText();
     this.pics = new PictureFeed(this.r);
     this.configure({});
+    holdWhileSending(this);   // a transmission keeps the settings it started with
   }
 
   // { submode ('thor-16', 'dominoex-11'…), reverse, squelch, squelchLevel (0-100), fec (DominoEX),

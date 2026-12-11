@@ -16,6 +16,7 @@ import { parseSubmode, modeName, timing, airtime, sendable, prepare, cqText, cal
 
 const IDLE_SAMPLES = Math.round(0.25 * SAMPLE_RATE);   // idle sent at a time while the box is empty
 const cfg = () => parseSubmode(settings.oliviaSubmode);
+let sending = null;   // the setting a streamed transmission started with, while it runs
 
 const kb = keyboardMode({
   id: 'olivia',
@@ -29,12 +30,13 @@ const kb = keyboardMode({
     // it is typed, null characters (which print nothing) while waiting for more, the stop tones.
     async open() {
       await kb.worker.request({ type: 'txStart', hz: settings.oliviaFreq });
+      sending = cfg();   // the worker holds setting changes until txEnd: so does prepare()
       return {
         encode: (text, { finish }) => kb.worker.request({ type: 'txAdd', text, minSamples: text ? 0 : IDLE_SAMPLES, finish }),
-        close: () => kb.worker.post({ type: 'txEnd' }),
+        close: () => { sending = null; kb.worker.post({ type: 'txEnd' }); },
       };
     },
-    prepare: (text) => prepare(text, cfg().mode),
+    prepare: (text) => prepare(text, (sending || cfg()).mode),
     note(text) {
       const c = cfg();
       const { text: t, dropped } = sendable(text, c.mode);

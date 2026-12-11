@@ -17,6 +17,7 @@ import { addInputTap, isListening } from './audio.js';
 import { onTxChange, transmitting } from './transmit.js';
 import { $ } from './ui.js';
 import { heardRsid, rsidFor } from './rsid-core.js';
+import { workerClient } from './worker-client.js';
 
 addDefaults({
   rsidRx: false,         // fldigi's RxID: listen for RSIDs
@@ -26,34 +27,20 @@ addDefaults({
 });
 
 // ---------------------------------------------------------------- the worker
-// Started when first needed: RxID or TxID turned on.
-let worker = null, failed = '';
-const pending = new Map();
-let nextId = 1;
+// Started when first needed: RxID or TxID turned on. If it fails (the RSID modem did not load, or
+// the worker crashed) it stays failed: requests waiting are rejected, and so is each one after
+// (./worker-client.js), so TxID ends a transmission with a message instead of waiting for ever.
+let client = null;
 function start() {
-  if (worker || failed) return worker;
-  worker = new Worker(new URL('./rsid-worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = (e) => {
-    const m = e.data;
-    if (m.type === 'heard') heard(heardRsid(m));
-    else if (m.type === 'failed') { failed = m.message; show({ text: `RSID did not load: ${m.message}` }); }
-    else if (pending.has(m.id)) {
-      const p = pending.get(m.id);
-      pending.delete(m.id);
-      if (m.type === 'error') p.reject(new Error(m.message)); else p.resolve(m.result);
-    }
-  };
-  addInputTap((port) => worker.postMessage({ type: 'rxPort' }, [port]));
-  return worker;
-}
-function request(msg) {
-  if (!start()) return Promise.reject(new Error(failed));
-  const id = nextId++;
-  return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject });
-    worker.postMessage({ ...msg, id });
+  if (client) return client;
+  client = workerClient(new Worker(new URL('./rsid-worker.js', import.meta.url), { type: 'module' }), {
+    onEvent(m) { if (m.type === 'heard') heard(heardRsid(m)); },
+    onFailed(why) { show({ text: `RSID did not load: ${why}` }); },
   });
+  addInputTap((port) => client.post({ type: 'rxPort' }, [port]));
+  return client;
 }
+const request = (msg) => start().request(msg);
 
 // ---------------------------------------------------------------- TxID
 // The RSID to send before an over in this mode (Int16Array, 48 kHz), or null: TxID off, or no RSID
@@ -62,7 +49,11 @@ export async function rsidAhead(modeId, tuning) {
   if (!settings.rsidTx || !tuning) return null;
   const name = rsidFor(modeId, tuning);
   if (!name) return null;
-  const pcm = await request({ type: 'encode', name, hz: tuning.hz }).catch(() => null);
+  // TxID on but no RSID to be had (the modem did not load): the transmission says so and doesn't
+  // start, rather than going out without the RSID asked for.
+  const pcm = await request({ type: 'encode', name, hz: tuning.hz }).catch((err) => {
+    throw new Error(client.failed ? `RSID did not load: ${client.failed}` : err.message);
+  });
   return pcm?.length ? pcm : null;
 }
 
@@ -85,7 +76,7 @@ export function setRsidMode(m) {
 function showListening() {
   const on = settings.rsidRx && !!active && (!!active.tuning || settings.rsidAllModes);
   if (on) start();
-  worker?.postMessage({ type: 'listen', on });
+  client?.post({ type: 'listen', on });
   document.body.classList.toggle('rsid-rx', on);
 }
 onSettingsChange((c) => {
@@ -94,7 +85,7 @@ onSettingsChange((c) => {
   if ('rsidRx' in c && !settings.rsidRx) show(null);
 });
 onTxChange((on) => {
-  worker?.postMessage({ type: 'txActive', on });
+  client?.post({ type: 'txActive', on });
   if ($('rsid-go')) $('rsid-go').disabled = on;
 });
 

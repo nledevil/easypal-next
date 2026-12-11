@@ -1,6 +1,8 @@
 // The RTTY modem as the worker uses it, and the Node test too: fldigi's RTTY compiled to
 // WebAssembly (../../wasm/rtty.mjs, built by modem/modes/rtty/build.sh), fed and read at 48 kHz.
 // The modem resamples to fldigi's 8 kHz inside (a 241-tap filter, by 6 each way).
+import { holdWhileSending } from '../keyboard/stream.js';
+
 export const SHIFTS = [85, 170, 425, 850];   // Hz
 export const BAUDS = [45.45, 50];
 export const PCM_SCALE = 29000;              // peak of the transmitted audio, as FT8's
@@ -10,6 +12,7 @@ export class RttyModem {
   constructor(m) {
     this.m = m;
     this.r = new m.Rtty();
+    holdWhileSending(this);   // a transmission keeps the settings it started with
   }
 
   // { shift, baud, reverse, usos, afc, squelch, squelchLevel (0-100) }: any of them
@@ -47,6 +50,8 @@ export class RttyModem {
     for (let i = 0; i < f.length; i++) pcm[i] = Math.max(-1, Math.min(1, f[i])) * PCM_SCALE;
     return { pcm, starts };
   }
+  // The transmission is over (finished, or stopped part way): settings changed meanwhile apply now.
+  txEnd() {}
 
   delete() { this.r.delete(); }
 }

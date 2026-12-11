@@ -65,6 +65,12 @@ async function handle(e) {
   }
 }
 
-// Messages are handled in order, each after the modem has loaded.
+// Messages are handled in order, each after the modem has loaded; if it did not load, a message
+// asking for an answer gets the error as its answer.
 let queue = Promise.resolve();
-onmessage = (e) => { queue = queue.then(() => handle(e)).catch((err) => console.error(err)); };
+onmessage = (e) => {
+  queue = queue.then(() => handle(e)).catch((err) => {
+    if (e.data?.id) postMessage({ type: 'error', id: e.data.id, message: err?.message || String(err) });
+    else console.error(err);
+  });
+};

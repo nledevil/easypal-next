@@ -9,6 +9,7 @@
 // within about half a tone spacing, and the AFC holds it there.
 
 import { PictureFeed } from '../keyboard/pictures-core.js';
+import { holdWhileSending } from '../keyboard/stream.js';
 
 export const PCM_SCALE = 29000;   // peak of the transmitted audio, as FT8's
 
@@ -156,6 +157,7 @@ export class MfskModem {
     this.rx = new RxText();
     this.pics = new PictureFeed(this.r);
     this.configure({});
+    holdWhileSending(this);   // a transmission keeps the settings it started with
   }
 
   // { submode: 'MFSK16'…, reverse, afc, squelch, squelchLevel (0-100) }: any of them. A new
